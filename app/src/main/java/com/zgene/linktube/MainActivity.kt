@@ -1125,7 +1125,7 @@ private fun LinkTubeBrowser(
         if (webView?.canGoBack() == true) webView?.goBack() else onBack()
     }
 
-    DisposableEffect(webView) {
+    DisposableEffect(Unit) {
         onDispose {
             CookieManager.getInstance().flush()
             webView?.let { view ->
