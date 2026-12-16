@@ -250,12 +250,12 @@ private fun LinkTubeRoot() {
 
     BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || platformPanelOpen) {
         when {
-            activeTab == "Features" -> activeTab = "Profile"
-            activeTab == "Profile" -> activeTab = "Home"
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
             }
+            activeTab == "Features" -> activeTab = "Profile"
+            activeTab == "Profile" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
             else -> platformPanelOpen = false
         }
