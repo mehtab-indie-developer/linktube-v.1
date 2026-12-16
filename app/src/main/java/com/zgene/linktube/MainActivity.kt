@@ -124,6 +124,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
@@ -289,7 +290,9 @@ private fun LinkTubeRoot() {
             drawerState = drawerState,
             gesturesEnabled = browserPlatform == null && activeTab != "Open Web",
             drawerContent = {
-                ModalDrawerSheet {
+                ModalDrawerSheet(
+                    modifier = Modifier.width(LocalConfiguration.current.screenWidthDp.dp * (2f / 3f))
+                ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
                         Image(
                             painter = painterResource(R.drawable.linktube_wordmark),
