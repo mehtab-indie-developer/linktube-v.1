@@ -224,12 +224,14 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || platformPanelOpen) {
-        if (browserPlatform != null) {
-            browserPlatform = null
-            activeTab = "Home"
-        } else {
-            platformPanelOpen = false
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || platformPanelOpen) {
+        when {
+            browserPlatform != null -> {
+                browserPlatform = null
+                activeTab = "Home"
+            }
+            activeTab == "Open Web" -> activeTab = "Home"
+            else -> platformPanelOpen = false
         }
     }
 
@@ -276,7 +278,7 @@ private fun LinkTubeRoot() {
                     )
 
                     if (!online) {
-                        OfflineNotice(onRetry = { })
+                        OfflineNotice()
                     }
 
                     if (searchVisible) {
@@ -847,7 +849,7 @@ private fun SectionPage(title: String, message: String) {
 }
 
 @Composable
-private fun OfflineNotice(onRetry: () -> Unit) {
+private fun OfflineNotice() {
     Row(
         modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF0F0)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
@@ -855,7 +857,6 @@ private fun OfflineNotice(onRetry: () -> Unit) {
         Text("●", color = LinkRed, fontSize = 12.sp)
         Spacer(modifier = Modifier.width(8.dp))
         Text("You're offline. Some features may be unavailable.", color = Color(0xFF8C2430), fontSize = 11.sp, modifier = Modifier.weight(1f))
-        Text("Retry", color = LinkBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onRetry))
     }
 }
 
@@ -871,13 +872,12 @@ private fun LinkTubeBrowser(
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var pageError by remember { mutableStateOf(false) }
-    var rememberSession by remember { mutableStateOf(true) }
 
     BackHandler(enabled = true) {
         if (webView?.canGoBack() == true) webView?.goBack() else onBack()
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(webView) {
         onDispose {
             CookieManager.getInstance().flush()
             webView?.let { view ->
