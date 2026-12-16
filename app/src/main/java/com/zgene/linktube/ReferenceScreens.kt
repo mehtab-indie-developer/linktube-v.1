@@ -72,6 +72,11 @@ internal fun LinkTubeReferenceHomeScreen(
     var searchOpen by remember { mutableStateOf(false) }
     var searchText by remember { mutableStateOf("") }
     var selectedCategory by remember { mutableStateOf("All") }
+    var liked by remember { mutableStateOf(false) }
+    var disliked by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    var downloadQueued by remember { mutableStateOf(false) }
+    val context = androidx.compose.ui.platform.LocalContext.current
     val categories = listOf("All", "Gaming", "Music", "Live", "Education", "Technology", "Sports")
 
     Column(
@@ -196,11 +201,36 @@ internal fun LinkTubeReferenceHomeScreen(
             }
             item {
                 Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HomeAction(Icons.Filled.ThumbUp, "245K", modifier = Modifier.weight(1.2f))
-                    HomeAction(Icons.Filled.ThumbDown, "Dislike", modifier = Modifier.weight(1f))
-                    HomeAction(Icons.Filled.Share, "Share", modifier = Modifier.weight(1f))
-                    HomeAction(Icons.Filled.Download, "Download", modifier = Modifier.weight(1f))
-                    HomeAction(Icons.Filled.BookmarkBorder, "Save", modifier = Modifier.weight(1f))
+                    HomeAction(
+                        Icons.Filled.ThumbUp, if (liked) "245K+" else "245K",
+                        modifier = Modifier.weight(1.2f), selected = liked,
+                        onClick = { liked = !liked; if (liked) disliked = false }
+                    )
+                    HomeAction(
+                        Icons.Filled.ThumbDown, "Dislike",
+                        modifier = Modifier.weight(1f), selected = disliked,
+                        onClick = { disliked = !disliked; if (disliked) liked = false }
+                    )
+                    HomeAction(
+                        Icons.Filled.Share, "Share", modifier = Modifier.weight(1f),
+                        onClick = {
+                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(android.content.Intent.EXTRA_TEXT, "Discover videos on LinkTube")
+                            }
+                            context.startActivity(android.content.Intent.createChooser(send, "Share LinkTube"))
+                        }
+                    )
+                    HomeAction(
+                        Icons.Filled.Download, if (downloadQueued) "Queued" else "Download",
+                        modifier = Modifier.weight(1f), selected = downloadQueued,
+                        onClick = { downloadQueued = !downloadQueued }
+                    )
+                    HomeAction(
+                        Icons.Filled.BookmarkBorder, if (saved) "Saved" else "Save",
+                        modifier = Modifier.weight(1f), selected = saved,
+                        onClick = { saved = !saved }
+                    )
                 }
             }
             item {
@@ -281,8 +311,20 @@ internal fun LinkTubeCreatorProfileScreen(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(166.dp)
-                    .background(Brush.linearGradient(listOf(Color(0xFF102C67), Color(0xFF0B77D8), Color(0xFFE50920))))
             ) {
+                Image(
+                    painter = painterResource(R.drawable.home_featured),
+                    contentDescription = "LinkTube creator channel banner",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(Color(0xCC07152F), Color(0x66071A38), Color(0xAA07152F))
+                        )
+                    )
+                )
                 Row(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
@@ -449,15 +491,32 @@ internal fun LinkTubeFeaturesReferenceScreen(
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Box(
-                modifier = Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(19.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0C2C68), Color(0xFF0874D8), Color(0xFFE50920)))),
+                modifier = Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(19.dp)),
                 contentAlignment = Alignment.Center
             ) {
+                Image(
+                    painter = painterResource(R.drawable.home_featured),
+                    contentDescription = "LinkTube features banner",
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize()
+                )
+                Box(
+                    modifier = Modifier.fillMaxSize().background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xE6071D48), Color(0x99075FEA), Color(0xCCB20C29))
+                        )
+                    )
+                )
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    RefBrandLogo(size = 42)
+                    Image(
+                        painter = painterResource(R.drawable.linktube_logo),
+                        contentDescription = "LinkTube",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.width(150.dp).height(48.dp)
+                    )
                     Spacer(Modifier.height(7.dp))
                     Text("One place. More to explore.", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                    Text("Your world of videos starts here", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp)
+                    Text("Your world of videos starts here", color = Color.White.copy(alpha = 0.92f), fontSize = 11.sp)
                 }
             }
             Text("Explore what you can do", color = RefInk, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
@@ -516,12 +575,12 @@ internal fun LinkTubeFeaturesReferenceScreen(
 
 @Composable
 private fun RefBrandLogo(size: Int = 34) {
-    Box(
-        modifier = Modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(listOf(RefRed, RefBlue))),
-        contentAlignment = Alignment.Center
-    ) {
-        Text("▶", color = Color.White, fontSize = (size * 0.44f).sp, fontWeight = FontWeight.ExtraBold)
-    }
+    Image(
+        painter = painterResource(R.drawable.linktube_mark),
+        contentDescription = "LinkTube logo",
+        contentScale = ContentScale.Fit,
+        modifier = Modifier.size(size.dp)
+    )
 }
 
 @Composable
@@ -530,11 +589,28 @@ private fun RefAvatar(initials: String, size: Int, border: Int = 0) {
         modifier = Modifier
             .size(size.dp)
             .clip(CircleShape)
-            .background(Brush.linearGradient(listOf(RefBlue, Color(0xFF47A8F5))))
-            .then(if (border > 0) Modifier.padding(border.dp) else Modifier),
+            .background(Color.White),
         contentAlignment = Alignment.Center
     ) {
-        Text(initials, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size * 0.29f).sp)
+        if (initials == "LT") {
+            Image(
+                painter = painterResource(R.drawable.linktube_mark),
+                contentDescription = "LinkTube creator avatar",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.fillMaxSize().padding((border + 2).dp)
+            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(border.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(RefBlue, Color(0xFF47A8F5)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(initials, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size * 0.29f).sp)
+            }
+        }
     }
 }
 
@@ -542,18 +618,20 @@ private fun RefAvatar(initials: String, size: Int, border: Int = 0) {
 private fun HomeAction(
     icon: androidx.compose.ui.graphics.vector.ImageVector,
     label: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    selected: Boolean = false,
+    onClick: () -> Unit
 ) {
     Surface(
-        modifier = modifier.height(39.dp).clickable { },
-        color = Color.White,
+        modifier = modifier.height(39.dp).clickable(onClick = onClick),
+        color = if (selected) Color(0xFFE7EEFF) else Color.White,
         shape = RoundedCornerShape(12.dp)
     ) {
         Row(
             horizontalArrangement = Arrangement.Center,
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Icon(icon, contentDescription = label, tint = RefBlue, modifier = Modifier.size(15.dp))
+            Icon(icon, contentDescription = label, tint = if (selected) RefRed else RefBlue, modifier = Modifier.size(15.dp))
             Spacer(Modifier.width(4.dp))
             Text(label, color = RefInk, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
         }
