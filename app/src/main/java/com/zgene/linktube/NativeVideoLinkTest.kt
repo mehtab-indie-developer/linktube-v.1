@@ -47,6 +47,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
@@ -68,6 +69,7 @@ private val TestBlue = Color(0xFF075CE5)
  * One isolated feed post that proves a direct video link can play in LinkTube
  * through Android Media3, without opening a browser or WebView.
  */
+@OptIn(UnstableApi::class)
 @Composable
 fun NativeVideoLinkTestPost() {
     val context = LocalContext.current
