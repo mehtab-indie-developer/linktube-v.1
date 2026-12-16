@@ -817,7 +817,7 @@ private fun ShortsStrip() {
     val shorts = listOf(
         Triple(R.drawable.short_creator, "Creator moments", "64M views"),
         Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
-        Triple(R.drawable.short_kitten, "Cute discoveries", "28M views")
+        Triple(R.drawable.short_kitten_art, "Cute discoveries", "28M views")
     )
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
