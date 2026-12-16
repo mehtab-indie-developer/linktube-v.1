@@ -74,6 +74,20 @@ import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Download
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.School
+import androidx.compose.material.icons.filled.Computer
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material.icons.filled.TrendingUp
+import androidx.compose.material.icons.filled.EmojiEvents
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
@@ -275,11 +289,12 @@ private fun LinkTubeRoot() {
             drawerContent = {
                 ModalDrawerSheet {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
-                            Image(painter = painterResource(R.drawable.linktube_logo), contentDescription = "LinkTube logo", modifier = Modifier.size(46.dp), contentScale = ContentScale.Fit)
-                            Spacer(modifier = Modifier.width(10.dp))
-                            Text("LinkTube", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.linktube_wordmark),
+                            contentDescription = "LinkTube",
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp).height(48.dp),
+                            contentScale = ContentScale.Fit
+                        )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
                         listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
@@ -295,7 +310,37 @@ private fun LinkTubeRoot() {
                                     scope.launch { drawerState.close() }
                                 },
                                 modifier = Modifier.padding(vertical = 2.dp),
-                                icon = { Text(when (destination) { "Home" -> "⌂"; "Trending" -> "♨"; "Shorts" -> "▣"; "Subscriptions" -> "▤"; "Profile" -> "●"; else -> "•" }, color = if (activeTab == destination) LinkRed else LinkBlue, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                                icon = {
+                                    val destinationIcon = when (destination) {
+                                        "Home" -> Icons.Filled.Home
+                                        "Trending" -> Icons.Filled.TrendingUp
+                                        "Shorts" -> Icons.Filled.PlayArrow
+                                        "Subscriptions" -> Icons.Filled.Subscriptions
+                                        "History" -> Icons.Filled.History
+                                        "Your Videos" -> Icons.Filled.VideoLibrary
+                                        "Watch Later" -> Icons.Filled.AccessTime
+                                        "Liked Videos" -> Icons.Filled.ThumbUp
+                                        "Downloads" -> Icons.Filled.Download
+                                        "Music" -> Icons.Filled.MusicNote
+                                        "Gaming" -> Icons.Filled.SportsEsports
+                                        "Movies" -> Icons.Filled.Movie
+                                        "Sports" -> Icons.Filled.EmojiEvents
+                                        "Education" -> Icons.Filled.School
+                                        "Technology" -> Icons.Filled.Computer
+                                        "Reviews" -> Icons.Filled.Star
+                                        "Profile" -> Icons.Filled.AccountCircle
+                                        "Features" -> Icons.Filled.Explore
+                                        "Platforms" -> Icons.Filled.Apps
+                                        "Settings" -> Icons.Filled.Settings
+                                        else -> Icons.Filled.MoreVert
+                                    }
+                                    Icon(
+                                        imageVector = destinationIcon,
+                                        contentDescription = destination,
+                                        tint = if (activeTab == destination) LinkRed else LinkBlue,
+                                        modifier = Modifier.size(21.dp)
+                                    )
+                                }
                             )
                         }
                     }
@@ -569,22 +614,15 @@ private fun LinkTubeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onMenu, modifier = Modifier.size(38.dp)) {
-                Text("☰", color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Filled.Menu, contentDescription = "Open navigation", tint = Ink, modifier = Modifier.size(24.dp))
             }
             Image(
-                painter = painterResource(R.drawable.linktube_logo),
-                contentDescription = "LinkTube app emblem",
-                modifier = Modifier.size(45.dp),
+                painter = painterResource(R.drawable.linktube_wordmark),
+                contentDescription = "LinkTube",
+                modifier = Modifier.width(158.dp).height(42.dp),
                 contentScale = ContentScale.Fit
             )
-            Spacer(modifier = Modifier.width(6.dp))
-            Row(
-                modifier = Modifier.weight(1f),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Text("Link", color = LinkBlue, fontSize = 24.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, letterSpacing = (-0.7).sp)
-                Text("Tube", color = LinkRed, fontSize = 24.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic, letterSpacing = (-0.7).sp)
-            }
+            Spacer(modifier = Modifier.weight(1f))
             HeaderAction(Icons.Filled.Search, "Search", onSearch)
             Box {
                 HeaderAction(Icons.Filled.Notifications, "Notifications", onNotifications)
