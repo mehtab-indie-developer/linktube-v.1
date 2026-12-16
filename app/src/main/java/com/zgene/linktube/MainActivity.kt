@@ -26,7 +26,12 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -288,10 +293,12 @@ private fun LinkTubeRoot() {
         ) {
         ModalNavigationDrawer(
             drawerState = drawerState,
+            scrimColor = Color(0xA61B2C67),
             gesturesEnabled = browserPlatform == null && activeTab != "Open Web",
             drawerContent = {
                 ModalDrawerSheet(
-                    modifier = Modifier.width(LocalConfiguration.current.screenWidthDp.dp * (2f / 3f))
+                    modifier = Modifier.width(LocalConfiguration.current.screenWidthDp.dp * (2f / 3f)),
+                    drawerContainerColor = Color.White
                 ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
                         Image(
@@ -607,63 +614,68 @@ private fun LinkTubeRoot() {
 
 @Composable
 private fun LinkTubeIntro() {
-    var formLogo by remember { mutableStateOf(false) }
     var taglineVisible by remember { mutableStateOf(false) }
-    val formation by animateFloatAsState(
-        targetValue = if (formLogo) 1f else 0f,
-        animationSpec = tween(durationMillis = 920, easing = FastOutSlowInEasing),
-        label = "originalLinkTubeLogoFormation"
+    val backgroundTransition = rememberInfiniteTransition(label = "linkTubeBrandBackground")
+    val backgroundMotion by backgroundTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "redBlueGradientMotion"
     )
 
     LaunchedEffect(Unit) {
-        delay(90)
-        formLogo = true
-        delay(620)
+        delay(180)
         taglineVisible = true
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFFF9FAFF), Color.White, Color(0xFFEAF1FF))
-                )
-            ),
+            .background(Brush.linearGradient(listOf(LinkRed, Color(0xFF8B35C8), LinkBlue))),
         contentAlignment = Alignment.Center
     ) {
+        // Moving color field only: the official logo asset below remains completely unchanged.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = (backgroundMotion - 0.5f) * 150.dp.toPx()
+                    translationY = (0.5f - backgroundMotion) * 70.dp.toPx()
+                }
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(LinkBlue.copy(alpha = 0.38f), LinkRed.copy(alpha = 0.22f), LinkBlue.copy(alpha = 0.42f))
+                    )
+                )
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 painter = painterResource(R.drawable.linktube_logo),
                 contentDescription = "Official LinkTube emblem",
-                modifier = Modifier
-                    .size(176.dp)
-                    .graphicsLayer {
-                        alpha = formation
-                        scaleX = 0.78f + 0.22f * formation
-                        scaleY = 0.78f + 0.22f * formation
-                        rotationZ = (1f - formation) * -3f
-                    },
+                modifier = Modifier.size(176.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.height(13.dp))
             AnimatedVisibility(
                 visible = taglineVisible,
-                enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 3 })
+                enter = fadeIn(tween(420)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Link", color = LinkBlue, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-                    Text("Tube", color = LinkRed, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                    Text("Link", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                    Text("Tube", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
                 }
             }
             Spacer(modifier = Modifier.height(13.dp))
             AnimatedVisibility(
                 visible = taglineVisible,
-                enter = fadeIn(tween(360)) + slideInVertically(initialOffsetY = { it / 3 })
+                enter = fadeIn(tween(520)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Text(
                     "MORE THAN JUST A VIDEO PLATFORM",
-                    color = LinkBlue,
+                    color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.8.sp
@@ -672,7 +684,6 @@ private fun LinkTubeIntro() {
         }
     }
 }
-
 
 @Composable
 private fun LinkTubeHeader(
