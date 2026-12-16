@@ -28,6 +28,9 @@ import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsHoveredAsState
+import androidx.compose.foundation.hoverable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
@@ -97,6 +100,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
@@ -706,8 +710,17 @@ private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
     ) {
         items(categories) { category ->
             val active = selected == category
+            val interaction = remember { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            val scale by animateFloatAsState(
+                targetValue = if (hovered || active) 1.04f else 1f,
+                animationSpec = tween(150),
+                label = "categoryHoverScale"
+            )
             Box(
                 modifier = Modifier
+                    .hoverable(interaction)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clip(RoundedCornerShape(22.dp))
                     .background(
                         if (active) Brush.horizontalGradient(listOf(LinkRed, LinkBlue))
@@ -745,6 +758,7 @@ private fun FeaturedVideoCard(
                 .fillMaxWidth()
                 .height(208.dp)
                 .clip(RoundedCornerShape(13.dp))
+                .hoverable(remember { MutableInteractionSource() })
                 .clickable(onClick = onSource)
         ) {
             Image(
@@ -893,10 +907,19 @@ private fun ShortsStrip() {
                     modifier = Modifier.width(116.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    val shortInteraction = remember { MutableInteractionSource() }
+                    val shortHovered by shortInteraction.collectIsHoveredAsState()
+                    val shortScale by animateFloatAsState(
+                        targetValue = if (shortHovered) 1.035f else 1f,
+                        animationSpec = tween(150),
+                        label = "shortHoverScale"
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(166.dp)
+                            .hoverable(shortInteraction)
+                            .graphicsLayer { scaleX = shortScale; scaleY = shortScale }
                             .clip(RoundedCornerShape(12.dp))
                     ) {
                         Image(
@@ -934,8 +957,18 @@ private fun LinkTubeVideoCard(
     onLike: () -> Unit,
     onSource: () -> Unit
 ) {
+    val cardInteraction = remember { MutableInteractionSource() }
+    val cardHovered by cardInteraction.collectIsHoveredAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (cardHovered) 1.012f else 1f,
+        animationSpec = tween(170),
+        label = "videoCardHoverScale"
+    )
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .hoverable(cardInteraction)
+            .graphicsLayer { scaleX = cardScale; scaleY = cardScale },
         shape = RoundedCornerShape(15.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
@@ -1059,25 +1092,66 @@ private fun PlatformPanel(
 
 @Composable
 private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    val scale by animateFloatAsState(
+        targetValue = if (hovered) 1.09f else 1f,
+        animationSpec = tween(160, easing = FastOutSlowInEasing),
+        label = "platformHoverScale"
+    )
     Column(
-        modifier = Modifier.width(55.dp).clickable(onClick = onClick),
+        modifier = Modifier
+            .width(55.dp)
+            .hoverable(interaction)
+            .graphicsLayer { scaleX = scale; scaleY = scale }
+            .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val brandIconRes = when (platform.name) {
+            "YouTube" -> R.drawable.ic_brand_youtube
+            "Instagram" -> R.drawable.ic_brand_instagram
+            "Facebook" -> R.drawable.ic_brand_facebook
+            "TikTok" -> R.drawable.ic_brand_tiktok
+            "X" -> R.drawable.ic_brand_x
+            "Reddit" -> R.drawable.ic_brand_reddit
+            "Twitch" -> R.drawable.ic_brand_twitch
+            "Vimeo" -> R.drawable.ic_brand_vimeo
+            "Discord" -> R.drawable.ic_brand_discord
+            "WhatsApp" -> R.drawable.ic_brand_whatsapp
+            "Telegram" -> R.drawable.ic_brand_telegram
+            else -> null
+        }
         Surface(
-            modifier = Modifier.size(38.dp),
-            shape = CircleShape,
-            color = platform.color
+            modifier = Modifier.size(40.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF4F6FA),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8EBF2))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    platform.symbol,
-                    color = Color.White,
-                    fontSize = if (platform.symbol.length > 1) 13.sp else 19.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                if (brandIconRes != null) {
+                    Image(
+                        painter = painterResource(brandIconRes),
+                        contentDescription = "${platform.name} official brand mark",
+                        modifier = Modifier.size(27.dp)
+                    )
+                } else {
+                    // Keep unavailable marks as text wordmarks rather than inventing logo glyphs.
+                    Text(
+                        when (platform.name) {
+                            "LinkedIn" -> "in"
+                            "Moj" -> "moj"
+                            "Josh" -> "JOSH"
+                            else -> platform.name.take(3)
+                        },
+                        color = platform.color,
+                        fontSize = if (platform.name == "Josh") 10.sp else 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(platform.name, color = Ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
@@ -1170,6 +1244,33 @@ private fun OfflineNotice(onRetry: (() -> Unit)? = null) {
 }
 
 @Composable
+private fun BrowserTool(symbol: String, label: String, onClick: () -> Unit) {
+    val interaction = remember { MutableInteractionSource() }
+    val hovered by interaction.collectIsHoveredAsState()
+    Surface(
+        modifier = Modifier
+            .hoverable(interaction)
+            .graphicsLayer {
+                scaleX = if (hovered) 1.06f else 1f
+                scaleY = if (hovered) 1.06f else 1f
+            }
+            .clickable(onClick = onClick),
+        shape = RoundedCornerShape(11.dp),
+        color = if (hovered) Color(0xFFEAF0FF) else Color.White,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5E8F0))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Text(symbol, color = LinkBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+            Text(label, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+        }
+    }
+}
+
+@Composable
 private fun LinkTubeBrowser(
     platform: LinkTubePlatform?,
     startUrl: String,
@@ -1195,36 +1296,64 @@ private fun LinkTubeBrowser(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) { Text("‹", color = Ink, fontSize = 30.sp) }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(platform?.name ?: "Open Web", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("In-app browser", color = Muted, fontSize = 10.sp)
-            }
-            Text(
-                "●",
-                color = if (online) Color(0xFF16A34A) else LinkRed,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-        }
+    Column(modifier = Modifier.fillMaxSize().background(Color(0xFFF7F8FC))) {
+        Surface(color = Color.White, shadowElevation = 2.dp) {
+            Column {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) { Text("‹", color = Ink, fontSize = 30.sp) }
+                    LinkTubeBrandMark(progress = 1f, modifier = Modifier.size(31.dp))
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text("LinkTube Browser", color = Ink, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                        Text(platform?.name?.let { "Browsing $it" } ?: "Browse any website", color = Muted, fontSize = 10.sp)
+                    }
+                    Surface(
+                        shape = RoundedCornerShape(20.dp),
+                        color = Color(0xFFEAF0FF)
+                    ) {
+                        Text(
+                            "IN-APP WEB VIEW",
+                            color = LinkBlue,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp)
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(7.dp))
+                    Text("●", color = if (online) Color(0xFF16A34A) else LinkRed, fontSize = 12.sp)
+                }
 
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("Enter website or video URL") },
-                shape = RoundedCornerShape(12.dp)
-            )
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Surface(
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(14.dp),
+                        color = Color(0xFFF1F3F8),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE1E5EF))
+                    ) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(start = 10.dp)) {
+                            Text("🔒", fontSize = 13.sp)
+                            OutlinedTextField(
+                                value = address,
+                                onValueChange = { address = it },
+                                modifier = Modifier.weight(1f),
+                                singleLine = true,
+                                placeholder = { Text("Search or enter website URL") },
+                                shape = RoundedCornerShape(14.dp),
+                                colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                                    unfocusedBorderColor = Color.Transparent,
+                                    focusedBorderColor = Color.Transparent,
+                                    unfocusedContainerColor = Color.Transparent,
+                                    focusedContainerColor = Color.Transparent
+                                )
+                            )
+                        }
+                    }
             Spacer(modifier = Modifier.width(6.dp))
             Button(
                 onClick = {
@@ -1244,21 +1373,36 @@ private fun LinkTubeBrowser(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp),
+            horizontalArrangement = Arrangement.spacedBy(9.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("‹ Back", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.goBack() })
-            Text("Forward ›", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.goForward() })
-            Text("↻ Reload", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.reload() })
-            Text("⌂ Home", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.loadUrl(startUrl) })
+            BrowserTool("‹", "Back") { webView?.goBack() }
+            BrowserTool("›", "Forward") { webView?.goForward() }
+            BrowserTool("↻", "Reload") { webView?.reload() }
+            BrowserTool("⌂", "Home") { webView?.loadUrl(startUrl) }
+            Spacer(modifier = Modifier.weight(1f))
+            Text("Private to this app", color = Muted, fontSize = 9.sp)
         }
 
         if (!online) {
             OfflineNotice(onRetry = { webView?.reload() })
         }
 
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
+        Surface(color = Color.White) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("●", color = Color(0xFF16A34A), fontSize = 8.sp)
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Website content is displayed inside LinkTube", color = Muted, fontSize = 9.sp)
+                Spacer(modifier = Modifier.weight(1f))
+                Text(platform?.name ?: "Web", color = LinkBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        Box(modifier = Modifier.weight(1f).fillMaxWidth().background(Color.White)) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
                 factory = { viewContext ->
@@ -1358,6 +1502,8 @@ private fun LinkTubeBrowser(
             )
         }
     }
+}
+}
 }
 
 internal fun normalizeWebAddress(input: String): String? {
