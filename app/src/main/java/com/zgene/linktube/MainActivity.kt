@@ -1496,6 +1496,7 @@ private fun LinkTubeBrowser(
     }
 }
 }
+}
 
 internal fun normalizeWebAddress(input: String): String? {
     val raw = input.trim()
