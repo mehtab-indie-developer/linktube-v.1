@@ -1075,12 +1075,17 @@ private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
 
 @Composable
 private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
+    val lastItem = if (selected == "Profile") {
+        Triple("Profile", Icons.Filled.AccountCircle, "Profile")
+    } else {
+        Triple("Library", Icons.Filled.VideoLibrary, "Library")
+    }
     val items = listOf(
         Triple("Home", Icons.Filled.Home, "Home"),
         Triple("Shorts", Icons.Filled.PlayArrow, "Shorts"),
         Triple("Create", Icons.Filled.Add, "Create"),
         Triple("Subscriptions", Icons.Filled.Subscriptions, "Subscriptions"),
-        Triple("Library", Icons.Filled.VideoLibrary, "Library")
+        lastItem
     )
     NavigationBar(containerColor = Color.White, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
         items.forEach { (label, icon, route) ->
