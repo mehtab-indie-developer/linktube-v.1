@@ -237,7 +237,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null) {
+                if (browserPlatform == null && activeTab != "Open Web") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = {
@@ -249,20 +249,25 @@ private fun LinkTubeRoot() {
             }
         ) { padding ->
             if (browserPlatform != null) {
-                LinkTubeBrowser(
-                    platform = browserPlatform,
-                    startUrl = browserStartUrl,
-                    online = online,
-                    onBack = {
-                        browserPlatform = null
-                        activeTab = "Home"
-                    }
-                )
+                Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                    LinkTubeBrowser(
+                        platform = browserPlatform,
+                        startUrl = browserStartUrl,
+                        online = online,
+                        onBack = {
+                            browserPlatform = null
+                            activeTab = "Home"
+                        }
+                    )
+                }
             } else {
-                Column(
+                Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .padding(padding)
+                ) {
+                Column(
+                    modifier = Modifier.fillMaxSize()
                 ) {
                     LinkTubeHeader(
                         onSearch = { searchVisible = !searchVisible },
@@ -422,6 +427,7 @@ private fun LinkTubeRoot() {
                         online = online,
                         onBack = { activeTab = "Home" }
                     )
+                }
                 }
             }
         }
