@@ -25,6 +25,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -237,6 +239,7 @@ private fun LinkTubeRoot() {
     var selectedCategory by remember { mutableStateOf("All") }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var sideNavigationOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
@@ -247,8 +250,9 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
+    BackHandler(enabled = sideNavigationOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
         when {
+            sideNavigationOpen -> sideNavigationOpen = false
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
@@ -296,6 +300,7 @@ private fun LinkTubeRoot() {
                 ) {
                 if (activeTab == "Home") {
                     LinkTubeReferenceHomeScreen(
+                        onMenu = { sideNavigationOpen = true },
                         onProfile = { activeTab = "Profile" },
                         onNotifications = { activeTab = "Notifications" },
                         onPlayVideo = {
@@ -443,6 +448,61 @@ private fun LinkTubeRoot() {
             }
         }
 
+        }
+
+        AnimatedVisibility(
+            visible = sideNavigationOpen,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(120))
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .clickable { sideNavigationOpen = false }
+                )
+                AnimatedVisibility(
+                    visible = sideNavigationOpen,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    enter = slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(220)
+                    ),
+                    exit = slideOutHorizontally(
+                        targetOffsetX = { -it },
+                        animationSpec = tween(180)
+                    )
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .width(294.dp)
+                            .fillMaxHeight()
+                            .padding(top = 24.dp, bottom = 20.dp),
+                        shape = RoundedCornerShape(
+                            topEnd = 20.dp,
+                            bottomEnd = 20.dp
+                        ),
+                        color = Color.White,
+                        shadowElevation = 18.dp
+                    ) {
+                        LinkTubeSideNavigation(
+                            selected = activeTab,
+                            onNavigate = { destination ->
+                                sideNavigationOpen = false
+                                if (destination == "Platforms") {
+                                    browserPlatform = null
+                                    browserStartUrl = "https://www.google.com"
+                                    activeTab = "Open Web"
+                                } else {
+                                    activeTab = destination
+                                }
+                            }
+                        )
+                    }
+                }
+            }
         }
 
         AnimatedVisibility(
