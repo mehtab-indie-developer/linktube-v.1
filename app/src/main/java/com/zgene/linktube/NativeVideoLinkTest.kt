@@ -69,7 +69,7 @@ private val TestBlue = Color(0xFF075CE5)
  * One isolated feed post that proves a direct video link can play in LinkTube
  * through Android Media3, without opening a browser or WebView.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 fun NativeVideoLinkTestPost() {
     val context = LocalContext.current
