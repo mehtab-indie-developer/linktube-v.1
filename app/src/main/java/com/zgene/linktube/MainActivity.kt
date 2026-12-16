@@ -25,9 +25,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
-import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -241,7 +240,7 @@ private fun LinkTubeRoot() {
     val likedIds = remember { mutableStateListOf<Int>() }
 
     LaunchedEffect(Unit) {
-        delay(2350)
+        delay(1450)
         showIntro = false
     }
 
@@ -257,6 +256,11 @@ private fun LinkTubeRoot() {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
+        AnimatedVisibility(
+            visible = !showIntro,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(180))
+        ) {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
@@ -473,11 +477,13 @@ private fun LinkTubeRoot() {
             }
         }
 
+        }
+
         AnimatedVisibility(
             visible = showIntro,
             modifier = Modifier.fillMaxSize(),
             enter = fadeIn(tween(180)),
-            exit = fadeOut(tween(420))
+            exit = fadeOut(tween(240))
         ) {
             LinkTubeIntro()
         }
@@ -489,14 +495,9 @@ private fun LinkTubeIntro() {
     var markReady by remember { mutableStateOf(false) }
     var wordReady by remember { mutableStateOf(false) }
     val logoScale by animateFloatAsState(
-        targetValue = if (markReady) 1f else 0.48f,
-        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        targetValue = if (markReady) 1f else 0.82f,
+        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
         label = "linkTubeLogoFormation"
-    )
-    val logoRotation by animateFloatAsState(
-        targetValue = if (markReady) 0f else -22f,
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
-        label = "linkTubeLogoRotation"
     )
     val orbitProgress by animateFloatAsState(
         targetValue = if (markReady) 270f else 0f,
@@ -505,9 +506,9 @@ private fun LinkTubeIntro() {
     )
 
     LaunchedEffect(Unit) {
-        delay(120)
+        delay(80)
         markReady = true
-        delay(520)
+        delay(430)
         wordReady = true
     }
 
@@ -545,21 +546,20 @@ private fun LinkTubeIntro() {
 
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                painter = painterResource(id = R.drawable.linktube_mark),
+                painter = painterResource(id = R.drawable.linktube_logo),
                 contentDescription = "LinkTube logo",
                 modifier = Modifier
                     .size(156.dp)
                     .graphicsLayer {
                         scaleX = logoScale
                         scaleY = logoScale
-                        rotationZ = logoRotation
                     },
                 contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.height(16.dp))
             AnimatedVisibility(
                 visible = wordReady,
-                enter = fadeIn(tween(420)) + slideInVertically(initialOffsetY = { it / 2 })
+                enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row {
@@ -595,10 +595,10 @@ private fun LinkTubeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painter = painterResource(id = R.drawable.linktube_mark),
+                painter = painterResource(id = R.drawable.linktube_logo),
                 contentDescription = "LinkTube logo",
                 modifier = Modifier.size(42.dp),
-                contentScale = ContentScale.Crop
+                contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.width(7.dp))
             Row(
@@ -734,7 +734,7 @@ private fun FeaturedVideoCard(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painter = painterResource(R.drawable.linktube_mark),
+                painter = painterResource(R.drawable.linktube_logo),
                 contentDescription = "LinkTube creator",
                 modifier = Modifier.size(42.dp).clip(CircleShape),
                 contentScale = ContentScale.Crop
