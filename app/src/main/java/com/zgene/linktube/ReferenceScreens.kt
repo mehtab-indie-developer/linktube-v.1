@@ -1,0 +1,596 @@
+package com.zgene.linktube
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ArrowBack
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.CloudUpload
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Explore
+import androidx.compose.material.icons.filled.FavoriteBorder
+import androidx.compose.material.icons.filled.Group
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Security
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Shield
+import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.FilterChip
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+private val RefBlue = Color(0xFF075FEA)
+private val RefRed = Color(0xFFE50920)
+private val RefInk = Color(0xFF151B2B)
+private val RefMuted = Color(0xFF778196)
+private val RefBackground = Color(0xFFF5F7FB)
+
+@Composable
+internal fun LinkTubeReferenceHomeScreen(
+    onProfile: () -> Unit,
+    onNotifications: () -> Unit,
+    onPlayVideo: () -> Unit,
+    onOpenShorts: () -> Unit
+) {
+    var searchOpen by remember { mutableStateOf(false) }
+    var searchText by remember { mutableStateOf("") }
+    var selectedCategory by remember { mutableStateOf("All") }
+    val categories = listOf("All", "Gaming", "Music", "Live", "Education", "Technology", "Sports")
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(RefBackground)
+    ) {
+        Surface(color = Color.White, shadowElevation = 2.dp) {
+            Column {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(start = 15.dp, end = 7.dp, top = 9.dp, bottom = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RefBrandLogo()
+                    Spacer(Modifier.width(8.dp))
+                    Text("Link", color = RefBlue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Tube", color = RefRed, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = { searchOpen = !searchOpen }) {
+                        Icon(Icons.Filled.Search, contentDescription = "Search", tint = RefInk)
+                    }
+                    IconButton(onClick = onNotifications) {
+                        Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = RefInk)
+                    }
+                    IconButton(onClick = onProfile) {
+                        Icon(Icons.Filled.AccountCircle, contentDescription = "Creator profile", tint = RefBlue, modifier = Modifier.size(30.dp))
+                    }
+                }
+                if (searchOpen) {
+                    OutlinedTextField(
+                        value = searchText,
+                        onValueChange = { searchText = it },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 14.dp, vertical = 5.dp),
+                        singleLine = true,
+                        placeholder = { Text("Search videos and creators") },
+                        shape = RoundedCornerShape(14.dp)
+                    )
+                }
+            }
+        }
+
+        LazyRow(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.White),
+            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            items(categories) { category ->
+                FilterChip(
+                    selected = selectedCategory == category,
+                    onClick = { selectedCategory = category },
+                    label = { Text(category, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
+                )
+            }
+        }
+
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 13.dp, bottom = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            item {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(218.dp)
+                        .clip(RoundedCornerShape(18.dp))
+                        .clickable(onClick = onPlayVideo)
+                ) {
+                    Image(
+                        painter = painterResource(R.drawable.home_featured),
+                        contentDescription = "Featured video thumbnail",
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.54f))))
+                    )
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopStart).padding(11.dp),
+                        color = RefRed,
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text("FEATURED", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
+                    }
+                    Surface(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
+                        color = Color.Black.copy(alpha = 0.82f),
+                        shape = RoundedCornerShape(5.dp)
+                    ) {
+                        Text("12:45", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                    Column(
+                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp)
+                    ) {
+                        Text("LINKTUBE ORIGINAL", color = Color.White.copy(alpha = 0.88f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
+                        Text("Discover a world of videos", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
+                    }
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    RefAvatar(initials = "LT", size = 43)
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("Welcome to LinkTube", color = RefInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Spacer(Modifier.width(4.dp))
+                            Icon(Icons.Filled.Verified, contentDescription = "Verified creator", tint = RefBlue, modifier = Modifier.size(15.dp))
+                        }
+                        Text("LinkTube Creators  •  24K views  •  1 hour ago", color = RefMuted, fontSize = 10.sp)
+                    }
+                    Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = RefMuted)
+                }
+            }
+            item {
+                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
+                    HomeAction(Icons.Filled.ThumbUp, "245K", modifier = Modifier.weight(1.2f))
+                    HomeAction(Icons.Filled.ThumbDown, "Dislike", modifier = Modifier.weight(1f))
+                    HomeAction(Icons.Filled.Share, "Share", modifier = Modifier.weight(1f))
+                    HomeAction(Icons.Filled.Download, "Download", modifier = Modifier.weight(1f))
+                    HomeAction(Icons.Filled.BookmarkBorder, "Save", modifier = Modifier.weight(1f))
+                }
+            }
+            item {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Shorts", color = RefInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.weight(1f))
+                    TextButton(onClick = onOpenShorts) { Text("See all  →", color = RefBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
+                }
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    items(
+                        listOf(
+                            Triple(R.drawable.short_creator, "Creator moments", "64M views"),
+                            Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
+                            Triple(R.drawable.short_kitten_art, "Cute discoveries", "28M views")
+                        )
+                    ) { short ->
+                        Column(modifier = Modifier.width(122.dp)) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(164.dp)
+                                    .clip(RoundedCornerShape(13.dp))
+                                    .clickable(onClick = onOpenShorts)
+                            ) {
+                                Image(painterResource(short.first), contentDescription = short.second, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
+                                Icon(Icons.Filled.PlayArrow, contentDescription = "Play short", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(34.dp))
+                                Text(short.third, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+                            }
+                            Spacer(Modifier.height(5.dp))
+                            Text(short.second, color = RefInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                        }
+                    }
+                }
+            }
+            item {
+                if (selectedCategory == "All" || selectedCategory == "Gaming" || selectedCategory == "Technology") {
+                    HomeFeedCard(
+                        title = "The biggest gaming moments you should not miss",
+                        creator = "GameVerse",
+                        views = "18K views  •  3 hours ago",
+                        image = R.drawable.short_gaming,
+                        onClick = onPlayVideo
+                    )
+                }
+            }
+            item {
+                if (selectedCategory == "All" || selectedCategory == "Music" || selectedCategory == "Live") {
+                    HomeFeedCard(
+                        title = "Live music and performances from around the world",
+                        creator = "Music Studio",
+                        views = "8.6K watching  •  Live now",
+                        image = R.drawable.short_creator,
+                        onClick = onPlayVideo
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LinkTubeCreatorProfileScreen(
+    onBack: () -> Unit,
+    onFeatures: () -> Unit,
+    onOpenVideo: () -> Unit
+) {
+    var subscribed by remember { mutableStateOf(false) }
+    var joined by remember { mutableStateOf(false) }
+    var selectedTab by remember { mutableStateOf("Videos") }
+    var sortOrder by remember { mutableStateOf("Latest") }
+
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().background(RefBackground),
+        contentPadding = PaddingValues(bottom = 20.dp)
+    ) {
+        item {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(166.dp)
+                    .background(Brush.linearGradient(listOf(Color(0xFF102C67), Color(0xFF0B77D8), Color(0xFFE50920))))
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Color.White) }
+                    Spacer(Modifier.weight(1f))
+                    IconButton(onClick = onFeatures) { Icon(Icons.Filled.Explore, contentDescription = "Features", tint = Color.White) }
+                    IconButton(onClick = onFeatures) { Icon(Icons.Filled.MoreVert, contentDescription = "More", tint = Color.White) }
+                }
+                Text("CREATOR CHANNEL", color = Color.White.copy(alpha = 0.78f), fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 2.sp, modifier = Modifier.align(Alignment.Center))
+            }
+        }
+        item {
+            Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp)) {
+                Row(
+                    modifier = Modifier.offset(y = (-35).dp),
+                    verticalAlignment = Alignment.Bottom
+                ) {
+                    RefAvatar(initials = "LT", size = 84, border = 4)
+                    Spacer(Modifier.width(12.dp))
+                    Column(modifier = Modifier.padding(bottom = 6.dp)) {
+                        Text("LinkTube Creators", color = RefInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("@linktube_official", color = RefMuted, fontSize = 12.sp)
+                    }
+                }
+                Row(
+                    modifier = Modifier.offset(y = (-21).dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly
+                ) {
+                    ProfileMetric("128", "Videos")
+                    ProfileMetric("2.4M", "Subscribers")
+                    ProfileMetric("86M", "Views")
+                }
+                Row(
+                    modifier = Modifier.offset(y = (-9).dp).fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Button(
+                        onClick = { subscribed = !subscribed },
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = if (subscribed) Color(0xFFE9EFFB) else RefBlue, contentColor = if (subscribed) RefBlue else Color.White)
+                    ) {
+                        Text(if (subscribed) "Subscribed" else "Subscribe", fontWeight = FontWeight.Bold)
+                    }
+                    Button(
+                        onClick = { joined = !joined },
+                        modifier = Modifier.weight(1f).height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFF0F1), contentColor = RefRed)
+                    ) {
+                        Text(if (joined) "Joined ✓" else "Join", fontWeight = FontWeight.Bold)
+                    }
+                }
+                Text(
+                    "Bringing creators and communities together. Discover videos, share your work and explore a universe of content in one place.",
+                    color = RefInk,
+                    fontSize = 12.sp,
+                    lineHeight = 18.sp,
+                    modifier = Modifier.padding(bottom = 6.dp)
+                )
+                Text("www.linktube.app", color = RefBlue, fontWeight = FontWeight.SemiBold, fontSize = 12.sp, modifier = Modifier.padding(bottom = 14.dp))
+                TextButton(onClick = onFeatures, modifier = Modifier.align(Alignment.Start)) {
+                    Text("Explore LinkTube features  →", color = RefBlue, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+        item {
+            Column(modifier = Modifier.background(Color.White).padding(top = 7.dp, bottom = 9.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 9.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    listOf("Videos", "Shorts", "Playlists", "Community").forEach { tab ->
+                        FilterChip(selected = selectedTab == tab, onClick = { selectedTab = tab }, label = { Text(tab, fontSize = 12.sp) })
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 7.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    listOf("Latest", "Popular", "Oldest").forEach { sort ->
+                        FilterChip(selected = sortOrder == sort, onClick = { sortOrder = sort }, label = { Text(sort, fontSize = 11.sp) })
+                    }
+                }
+            }
+        }
+        items(
+            if (selectedTab == "Shorts") {
+                listOf(
+                    Triple("Creator moments in 30 seconds", "64K views", R.drawable.short_creator),
+                    Triple("Gaming highlights", "52K views", R.drawable.short_gaming)
+                )
+            } else {
+                listOf(
+                    Triple("Welcome to LinkTube — discover more in one place", "24K views  •  1 hour ago", R.drawable.home_featured),
+                    Triple("The biggest gaming moments you should not miss", "18K views  •  3 hours ago", R.drawable.short_gaming)
+                )
+            }
+        ) { video ->
+            Card(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 6.dp).clickable(onClick = onOpenVideo),
+                shape = RoundedCornerShape(15.dp),
+                colors = CardDefaults.cardColors(containerColor = Color.White)
+            ) {
+                Row(modifier = Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Image(painterResource(video.third), contentDescription = video.first, contentScale = ContentScale.Crop, modifier = Modifier.width(136.dp).height(84.dp).clip(RoundedCornerShape(10.dp)))
+                    Spacer(Modifier.width(10.dp))
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(video.first, color = RefInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                        Spacer(Modifier.height(5.dp))
+                        Text(video.second, color = RefMuted, fontSize = 10.sp)
+                        Text("LinkTube Creators", color = RefBlue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun LinkTubeFeaturesReferenceScreen(
+    onBack: () -> Unit,
+    onJoin: () -> Unit
+) {
+    var search by remember { mutableStateOf("") }
+    val features = listOf(
+        Triple("Watch Videos", "Explore videos from creators and platforms.", Icons.Filled.PlayArrow),
+        Triple("Upload Videos", "Share your own videos and creative work.", Icons.Filled.CloudUpload),
+        Triple("Creator Program", "Grow your audience and build a community.", Icons.Filled.Group),
+        Triple("Follow Creators", "Keep up with channels you enjoy.", Icons.Filled.FavoriteBorder),
+        Triple("Premium Membership", "Discover premium tools and experiences.", Icons.Filled.Star),
+        Triple("Safe & Secure", "Your experience and privacy matter.", Icons.Filled.Shield)
+    )
+    val visibleFeatures = features.filter { it.first.contains(search, true) || it.second.contains(search, true) }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(RefBackground)
+    ) {
+        Surface(color = Color.White, shadowElevation = 1.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = RefInk) }
+                Text("Features", color = RefInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f), textAlign = TextAlign.Center)
+                Spacer(Modifier.width(48.dp))
+            }
+        }
+        OutlinedTextField(
+            value = search,
+            onValueChange = { search = it },
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 15.dp, vertical = 12.dp),
+            singleLine = true,
+            leadingIcon = { Icon(Icons.Filled.Search, contentDescription = "Search features") },
+            placeholder = { Text("Search features") },
+            shape = RoundedCornerShape(14.dp)
+        )
+        Column(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 15.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Box(
+                modifier = Modifier.fillMaxWidth().height(156.dp).clip(RoundedCornerShape(19.dp))
+                    .background(Brush.linearGradient(listOf(Color(0xFF0C2C68), Color(0xFF0874D8), Color(0xFFE50920)))),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    RefBrandLogo(size = 42)
+                    Spacer(Modifier.height(7.dp))
+                    Text("One place. More to explore.", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
+                    Text("Your world of videos starts here", color = Color.White.copy(alpha = 0.86f), fontSize = 11.sp)
+                }
+            }
+            Text("Explore what you can do", color = RefInk, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                visibleFeatures.chunked(2).forEach { rowItems ->
+                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        rowItems.forEach { feature ->
+                            Card(
+                                modifier = Modifier.weight(1f).height(137.dp),
+                                shape = RoundedCornerShape(15.dp),
+                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.fillMaxSize().padding(12.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Surface(shape = RoundedCornerShape(11.dp), color = Color(0xFFEAF0FF)) {
+                                        Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
+                                            Icon(feature.third, contentDescription = feature.first, tint = RefBlue, modifier = Modifier.size(22.dp))
+                                        }
+                                    }
+                                    Text(feature.first, color = RefInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                    Text(feature.second, color = RefMuted, fontSize = 9.sp, lineHeight = 13.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                }
+                            }
+                        }
+                        if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+            Surface(
+                modifier = Modifier.fillMaxWidth().padding(bottom = 18.dp),
+                color = Color.White,
+                shape = RoundedCornerShape(17.dp)
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text("Join LinkTube Today!", color = RefInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Discover, create and connect with a growing community.", color = RefMuted, fontSize = 11.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(top = 5.dp, bottom = 12.dp))
+                    Button(
+                        onClick = onJoin,
+                        modifier = Modifier.fillMaxWidth().height(44.dp),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = RefRed)
+                    ) {
+                        Text("Get started", color = Color.White, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun RefBrandLogo(size: Int = 34) {
+    Box(
+        modifier = Modifier.size(size.dp).clip(CircleShape).background(Brush.linearGradient(listOf(RefRed, RefBlue))),
+        contentAlignment = Alignment.Center
+    ) {
+        Text("▶", color = Color.White, fontSize = (size * 0.44f).sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
+private fun RefAvatar(initials: String, size: Int, border: Int = 0) {
+    Box(
+        modifier = Modifier
+            .size(size.dp)
+            .clip(CircleShape)
+            .background(Brush.linearGradient(listOf(RefBlue, Color(0xFF47A8F5))))
+            .then(if (border > 0) Modifier.padding(border.dp) else Modifier),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(initials, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = (size * 0.29f).sp)
+    }
+}
+
+@Composable
+private fun HomeAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.height(39.dp).clickable { },
+        color = Color.White,
+        shape = RoundedCornerShape(12.dp)
+    ) {
+        Row(
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(icon, contentDescription = label, tint = RefBlue, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.width(4.dp))
+            Text(label, color = RefInk, fontSize = 9.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun HomeFeedCard(
+    title: String,
+    creator: String,
+    views: String,
+    image: Int,
+    onClick: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        shape = RoundedCornerShape(15.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White)
+    ) {
+        Column {
+            Image(painterResource(image), contentDescription = title, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxWidth().height(190.dp))
+            Row(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                RefAvatar(initials = creator.take(1), size = 38)
+                Spacer(Modifier.width(9.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(title, color = RefInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                    Text("$creator  •  $views", color = RefMuted, fontSize = 10.sp)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun ProfileMetric(value: String, label: String) {
+    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(value, color = RefInk, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+        Text(label, color = RefMuted, fontSize = 10.sp)
+    }
+}
