@@ -1,6 +1,8 @@
 package com.zgene.linktube
 
 import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Image
@@ -103,7 +105,7 @@ internal fun LinkTubeReelsViewer(
 
     // Hide Android system bars while the Reels viewer is open.
     val view = LocalView.current
-    val activityWindow = (view.context as? Activity)?.window
+    val activityWindow = view.context.findActivity()?.window
     DisposableEffect(activityWindow, view) {
         val controller = activityWindow?.let { WindowInsetsControllerCompat(it, view) }
         controller?.systemBarsBehavior =
@@ -138,7 +140,6 @@ internal fun LinkTubeReelsViewer(
                     if (reel.id in followedReels) followedReels.remove(reel.id)
                     else followedReels.add(reel.id)
                 },
-                onComment = { /* handled inside the reel page */ },
                 onShare = {
                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
                         type = "text/plain"
@@ -195,7 +196,6 @@ private fun LinkTubeReelPage(
     followed: Boolean,
     onLike: () -> Unit,
     onFollow: () -> Unit,
-    onComment: () -> Unit,
     onShare: () -> Unit
 ) {
     var commentsOpen by remember(reel.id) { mutableStateOf(false) }
@@ -380,4 +380,10 @@ private fun ReelAction(
             fontWeight = FontWeight.SemiBold
         )
     }
+}
+
+private tailrec fun Context.findActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.findActivity()
+    else -> null
 }
