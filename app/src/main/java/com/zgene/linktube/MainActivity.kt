@@ -386,7 +386,9 @@ private fun LinkTubeRoot() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
+                        .then(
+                            if (activeTab == "Reels") Modifier else Modifier.padding(padding)
+                        )
                 ) {
                 if (activeTab == "Reels") {
                     LinkTubeReelsViewer(
