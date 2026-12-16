@@ -26,7 +26,12 @@ import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.LinearEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -124,6 +129,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
@@ -253,6 +259,7 @@ private fun LinkTubeRoot() {
     var selectedCategory by remember { mutableStateOf("All") }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var platformPanelOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
@@ -265,8 +272,9 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
+    BackHandler(enabled = platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
         when {
+            platformPanelOpen -> platformPanelOpen = false
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
@@ -285,9 +293,13 @@ private fun LinkTubeRoot() {
         ) {
         ModalNavigationDrawer(
             drawerState = drawerState,
+            scrimColor = Color(0xA61B2C67),
             gesturesEnabled = browserPlatform == null && activeTab != "Open Web",
             drawerContent = {
-                ModalDrawerSheet {
+                ModalDrawerSheet(
+                    modifier = Modifier.width(LocalConfiguration.current.screenWidthDp.dp * (2f / 3f)),
+                    drawerContainerColor = Color.White
+                ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
                         Image(
                             painter = painterResource(R.drawable.linktube_wordmark),
@@ -307,6 +319,7 @@ private fun LinkTubeRoot() {
                                     } else {
                                         activeTab = destination
                                     }
+                                    platformPanelOpen = false
                                     scope.launch { drawerState.close() }
                                 },
                                 modifier = Modifier.padding(vertical = 2.dp),
@@ -353,7 +366,7 @@ private fun LinkTubeRoot() {
                 if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
                     LinkTubeNavigation(
                         selected = activeTab,
-                        onSelected = { activeTab = it }
+                        onSelected = { activeTab = it; platformPanelOpen = false }
                     )
                 }
             }
@@ -512,6 +525,75 @@ private fun LinkTubeRoot() {
                         onBack = { activeTab = "Home" }
                     )
                 }
+
+                // Floating platform launcher stays above bottom navigation on the Home experience.
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AnimatedVisibility(
+                                visible = platformPanelOpen,
+                                enter = slideInVertically(
+                                    initialOffsetY = { it },
+                                    animationSpec = tween(260)
+                                ) + fadeIn(tween(220)) + scaleIn(initialScale = 0.94f),
+                                exit = slideOutVertically(
+                                    targetOffsetY = { it },
+                                    animationSpec = tween(200)
+                                ) + fadeOut(tween(160)) + scaleOut(targetScale = 0.96f)
+                            ) {
+                                PlatformPanel(
+                                    onPlatform = { platform ->
+                                        platformPanelOpen = false
+                                        browserPlatform = platform
+                                        browserStartUrl = platform.url
+                                    },
+                                    onOpenWeb = {
+                                        platformPanelOpen = false
+                                        browserPlatform = null
+                                        browserStartUrl = "https://www.google.com"
+                                        activeTab = "Open Web"
+                                    }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Surface(
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .clickable { platformPanelOpen = !platformPanelOpen },
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                shadowElevation = 12.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Brush.linearGradient(listOf(LinkRed, LinkBlue))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Apps,
+                                        contentDescription = "Show all platforms",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(27.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Platforms",
+                                color = Ink,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 }
             }
         }
@@ -532,63 +614,68 @@ private fun LinkTubeRoot() {
 
 @Composable
 private fun LinkTubeIntro() {
-    var formLogo by remember { mutableStateOf(false) }
     var taglineVisible by remember { mutableStateOf(false) }
-    val formation by animateFloatAsState(
-        targetValue = if (formLogo) 1f else 0f,
-        animationSpec = tween(durationMillis = 920, easing = FastOutSlowInEasing),
-        label = "originalLinkTubeLogoFormation"
+    val backgroundTransition = rememberInfiniteTransition(label = "linkTubeBrandBackground")
+    val backgroundMotion by backgroundTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 3200, easing = LinearEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "redBlueGradientMotion"
     )
 
     LaunchedEffect(Unit) {
-        delay(90)
-        formLogo = true
-        delay(620)
+        delay(180)
         taglineVisible = true
     }
 
     Box(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(Color(0xFFF9FAFF), Color.White, Color(0xFFEAF1FF))
-                )
-            ),
+            .background(Brush.linearGradient(listOf(LinkRed, Color(0xFF8B35C8), LinkBlue))),
         contentAlignment = Alignment.Center
     ) {
+        // Moving color field only: the official logo asset below remains completely unchanged.
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .graphicsLayer {
+                    translationX = (backgroundMotion - 0.5f) * 150.dp.toPx()
+                    translationY = (0.5f - backgroundMotion) * 70.dp.toPx()
+                }
+                .background(
+                    Brush.linearGradient(
+                        colors = listOf(LinkBlue.copy(alpha = 0.38f), LinkRed.copy(alpha = 0.22f), LinkBlue.copy(alpha = 0.42f))
+                    )
+                )
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 painter = painterResource(R.drawable.linktube_logo),
                 contentDescription = "Official LinkTube emblem",
-                modifier = Modifier
-                    .size(176.dp)
-                    .graphicsLayer {
-                        alpha = formation
-                        scaleX = 0.78f + 0.22f * formation
-                        scaleY = 0.78f + 0.22f * formation
-                        rotationZ = (1f - formation) * -3f
-                    },
+                modifier = Modifier.size(176.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.height(13.dp))
             AnimatedVisibility(
                 visible = taglineVisible,
-                enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 3 })
+                enter = fadeIn(tween(420)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Link", color = LinkBlue, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-                    Text("Tube", color = LinkRed, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                    Text("Link", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                    Text("Tube", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
                 }
             }
             Spacer(modifier = Modifier.height(13.dp))
             AnimatedVisibility(
                 visible = taglineVisible,
-                enter = fadeIn(tween(360)) + slideInVertically(initialOffsetY = { it / 3 })
+                enter = fadeIn(tween(520)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Text(
                     "MORE THAN JUST A VIDEO PLATFORM",
-                    color = LinkBlue,
+                    color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.8.sp
@@ -597,7 +684,6 @@ private fun LinkTubeIntro() {
         }
     }
 }
-
 
 @Composable
 private fun LinkTubeHeader(
@@ -614,7 +700,7 @@ private fun LinkTubeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onMenu, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Filled.Menu, contentDescription = "Open navigation", tint = Ink, modifier = Modifier.size(24.dp))
+                Icon(Icons.Filled.MoreVert, contentDescription = "Open left navigation", tint = Ink, modifier = Modifier.size(27.dp))
             }
             Image(
                 painter = painterResource(R.drawable.linktube_wordmark),
