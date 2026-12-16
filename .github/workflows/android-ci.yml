@@ -41,7 +41,9 @@ jobs:
             echo "Android SDK command-line tools were not found."
             exit 1
           fi
+          set +o pipefail
           yes | "$sdkmanager_path" --licenses
+          set -o pipefail
           "$sdkmanager_path" "platform-tools" "platforms;android-36" "build-tools;35.0.0"
 
       - name: Configure Gradle
