@@ -554,10 +554,10 @@ private fun LinkTubeIntro() {
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                painter = painterResource(R.drawable.linktube_full_brand),
-                contentDescription = "Official LinkTube logo",
+                painter = painterResource(R.drawable.linktube_logo),
+                contentDescription = "Official LinkTube emblem",
                 modifier = Modifier
-                    .size(226.dp)
+                    .size(176.dp)
                     .graphicsLayer {
                         alpha = formation
                         scaleX = 0.78f + 0.22f * formation
@@ -566,7 +566,17 @@ private fun LinkTubeIntro() {
                     },
                 contentScale = ContentScale.Fit
             )
-            Spacer(modifier = Modifier.height(18.dp))
+            Spacer(modifier = Modifier.height(13.dp))
+            AnimatedVisibility(
+                visible = taglineVisible,
+                enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 3 })
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Link", color = LinkBlue, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                    Text("Tube", color = LinkRed, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                }
+            }
+            Spacer(modifier = Modifier.height(13.dp))
             AnimatedVisibility(
                 visible = taglineVisible,
                 enter = fadeIn(tween(360)) + slideInVertically(initialOffsetY = { it / 3 })
