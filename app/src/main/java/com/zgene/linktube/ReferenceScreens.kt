@@ -576,7 +576,7 @@ internal fun LinkTubeFeaturesReferenceScreen(
 @Composable
 private fun RefBrandLogo(size: Int = 34) {
     Image(
-        painter = painterResource(R.drawable.linktube_mark),
+        painter = painterResource(R.drawable.linktube_logo),
         contentDescription = "LinkTube logo",
         contentScale = ContentScale.Fit,
         modifier = Modifier.size(size.dp)
@@ -594,7 +594,7 @@ private fun RefAvatar(initials: String, size: Int, border: Int = 0) {
     ) {
         if (initials == "LT") {
             Image(
-                painter = painterResource(R.drawable.linktube_mark),
+                painter = painterResource(R.drawable.linktube_logo),
                 contentDescription = "LinkTube creator avatar",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize().padding((border + 2).dp)
