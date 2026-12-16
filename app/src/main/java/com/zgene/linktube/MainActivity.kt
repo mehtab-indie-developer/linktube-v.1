@@ -43,6 +43,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
@@ -50,6 +51,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.AlertDialog
@@ -78,9 +80,6 @@ import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Surface
@@ -97,13 +96,16 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -259,21 +261,45 @@ private fun LinkTubeRoot() {
             enter = fadeIn(tween(180))
         ) {
         Scaffold(
-            containerColor = PageBackground,
-            bottomBar = {
+            containerColor = PageBackground
+        ) { padding ->
+            Row(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(padding)
+            ) {
                 if (browserPlatform == null && activeTab != "Open Web") {
                     LinkTubeNavigation(
                         selected = activeTab,
-                        onSelected = {
-                            activeTab = it
+                        selectedCategory = selectedCategory,
+                        onSelected = { route ->
+                            when (route) {
+                                "Home" -> {
+                                    activeTab = "Home"
+                                    selectedCategory = "All"
+                                }
+                                "Trending" -> {
+                                    activeTab = "Home"
+                                    selectedCategory = "Trending"
+                                }
+                                "Music", "Gaming", "Education", "Technology" -> {
+                                    activeTab = "Home"
+                                    selectedCategory = route
+                                }
+                                else -> activeTab = route
+                            }
                             platformPanelOpen = false
                         }
                     )
                 }
-            }
-        ) { padding ->
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .fillMaxHeight()
+                ) {
             if (browserPlatform != null) {
-                Box(modifier = Modifier.fillMaxSize().padding(padding)) {
+                Box(modifier = Modifier.fillMaxSize()) {
                     LinkTubeBrowser(
                         platform = browserPlatform,
                         startUrl = browserStartUrl,
@@ -288,7 +314,6 @@ private fun LinkTubeRoot() {
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .padding(padding)
                 ) {
                 Column(
                     modifier = Modifier.fillMaxSize()
@@ -475,6 +500,9 @@ private fun LinkTubeRoot() {
         }
 
         }
+                }
+            }
+        }
 
         AnimatedVisibility(
             visible = showIntro,
@@ -490,15 +518,18 @@ private fun LinkTubeRoot() {
 @Composable
 private fun LinkTubeIntro() {
     var assemble by remember { mutableStateOf(false) }
+    var wordReady by remember { mutableStateOf(false) }
     val progress by animateFloatAsState(
         targetValue = if (assemble) 1f else 0f,
         animationSpec = tween(durationMillis = 980, easing = FastOutSlowInEasing),
-        label = "originalLinkTubeLogoAssembly"
+        label = "originalLinkTubeMarkAssembly"
     )
 
     LaunchedEffect(Unit) {
-        delay(70)
+        delay(60)
         assemble = true
+        delay(620)
+        wordReady = true
     }
 
     Box(
@@ -511,50 +542,73 @@ private fun LinkTubeIntro() {
             ),
         contentAlignment = Alignment.Center
     ) {
-        // These three slices are literal pixels from the original LinkTube logo.
-        // They slide into place and form the exact full brand lock-up.
-        Box(
-            modifier = Modifier.size(210.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Image(
-                painter = painterResource(R.drawable.linktube_brand_left),
-                contentDescription = null,
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            val fullMarkWidth = 228.dp
+            val fullMarkHeight = 120.dp
+            val sliceWidth = fullMarkWidth / 3
+            Row(
                 modifier = Modifier
-                    .size(width = 70.dp, height = 210.dp)
-                    .graphicsLayer {
-                        translationX = -70.dp.toPx() - (1f - progress) * 104.dp.toPx()
-                        translationY = (1f - progress) * 24.dp.toPx()
-                        rotationZ = -(1f - progress) * 7f
-                        alpha = progress
-                    },
-                contentScale = ContentScale.FillBounds
-            )
-            Image(
-                painter = painterResource(R.drawable.linktube_brand_center),
-                contentDescription = null,
-                modifier = Modifier
-                    .size(width = 70.dp, height = 210.dp)
-                    .graphicsLayer {
-                        translationY = -(1f - progress) * 92.dp.toPx()
-                        scaleX = 0.94f + progress * 0.06f
-                        alpha = progress
-                    },
-                contentScale = ContentScale.FillBounds
-            )
-            Image(
-                painter = painterResource(R.drawable.linktube_brand_right),
-                contentDescription = "LinkTube",
-                modifier = Modifier
-                    .size(width = 70.dp, height = 210.dp)
-                    .graphicsLayer {
-                        translationX = 70.dp.toPx() + (1f - progress) * 104.dp.toPx()
-                        translationY = -(1f - progress) * 24.dp.toPx()
-                        rotationZ = (1f - progress) * 7f
-                        alpha = progress
-                    },
-                contentScale = ContentScale.FillBounds
-            )
+                    .width(fullMarkWidth)
+                    .height(fullMarkHeight)
+            ) {
+                (0..2).forEach { index ->
+                    val startOffset = when (index) {
+                        0 -> -58f
+                        1 -> 0f
+                        else -> 58f
+                    }
+                    val verticalOffset = when (index) {
+                        0 -> 18f
+                        1 -> -22f
+                        else -> 18f
+                    }
+                    Box(
+                        modifier = Modifier
+                            .width(sliceWidth)
+                            .height(fullMarkHeight)
+                            .clipToBounds()
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.linktube_mark),
+                            contentDescription = null,
+                            modifier = Modifier
+                                .width(fullMarkWidth)
+                                .height(fullMarkHeight)
+                                .offset(
+                                    x = (-sliceWidth * index) + (startOffset * (1f - progress)).dp,
+                                    y = (verticalOffset * (1f - progress)).dp
+                                )
+                                .graphicsLayer {
+                                    alpha = 0.18f + 0.82f * progress
+                                },
+                            contentScale = ContentScale.Fit
+                        )
+                    }
+                }
+            }
+
+            Spacer(modifier = Modifier.height(16.dp))
+            AnimatedVisibility(
+                visible = wordReady,
+                enter = fadeIn(tween(340)) + slideInVertically(initialOffsetY = { it / 3 })
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Link",
+                        color = LinkBlue,
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontStyle = FontStyle.Italic
+                    )
+                    Text(
+                        "Tube",
+                        color = LinkRed,
+                        fontSize = 38.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        fontStyle = FontStyle.Italic
+                    )
+                }
+            }
         }
     }
 }
@@ -574,9 +628,9 @@ private fun LinkTubeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painter = painterResource(R.drawable.linktube_brand_symbol),
+                painter = painterResource(R.drawable.linktube_mark),
                 contentDescription = "LinkTube original brand symbol",
-                modifier = Modifier.size(width = 44.dp, height = 32.dp),
+                modifier = Modifier.size(width = 54.dp, height = 38.dp),
                 contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.width(7.dp))
@@ -720,7 +774,7 @@ private fun FeaturedVideoCard(
                 contentAlignment = Alignment.Center
             ) {
                 Image(
-                    painter = painterResource(R.drawable.linktube_brand_symbol),
+                    painter = painterResource(R.drawable.linktube_logo),
                     contentDescription = "LinkTube creator emblem",
                     modifier = Modifier.size(32.dp),
                     contentScale = ContentScale.Fit
@@ -1010,36 +1064,153 @@ private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
 }
 
 @Composable
-private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
-    val items = listOf(
+private fun LinkTubeNavigation(
+    selected: String,
+    selectedCategory: String,
+    onSelected: (String) -> Unit
+) {
+    val compact = LocalConfiguration.current.screenWidthDp < 600
+    val mainItems = listOf(
         Triple("Home", Icons.Filled.Home, "Home"),
+        Triple("Trending", Icons.Filled.PlayArrow, "Trending"),
         Triple("Shorts", Icons.Filled.PlayArrow, "Shorts"),
-        Triple("Create", Icons.Filled.Add, "Create"),
-        Triple("Subscriptions", Icons.Filled.Subscriptions, "Subscriptions"),
-        Triple("Library", Icons.Filled.VideoLibrary, "Library")
+        Triple("Subscriptions", Icons.Filled.Subscriptions, "Subscriptions")
     )
-    NavigationBar(containerColor = Color.White, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
-        items.forEach { (label, icon, route) ->
-            NavigationBarItem(
-                selected = selected == route,
-                onClick = { onSelected(route) },
-                icon = {
-                    Icon(
-                        imageVector = icon,
-                        contentDescription = label,
-                        tint = if (route == "Create") LinkRed else if (selected == route) LinkBlue else Muted,
-                        modifier = Modifier.size(if (route == "Create") 27.dp else 22.dp)
-                    )
-                },
-                label = { Text(label, fontSize = 9.sp, maxLines = 1) },
-                colors = NavigationBarItemDefaults.colors(
-                    selectedIconColor = LinkBlue,
-                    selectedTextColor = LinkBlue,
-                    indicatorColor = Color(0xFFEAF0FF),
-                    unselectedIconColor = Muted,
-                    unselectedTextColor = Muted
-                )
+    val libraryItems = listOf(
+        Triple("History", Icons.Filled.VideoLibrary, "History"),
+        Triple("Your Videos", Icons.Filled.VideoLibrary, "Your Videos"),
+        Triple("Watch Later", Icons.Filled.BookmarkBorder, "Watch Later"),
+        Triple("Liked Videos", Icons.Filled.ThumbUp, "Liked Videos"),
+        Triple("Downloads", Icons.Filled.Download, "Downloads")
+    )
+    val exploreItems = listOf(
+        Triple("Music", Icons.Filled.PlayArrow, "Music"),
+        Triple("Gaming", Icons.Filled.PlayArrow, "Gaming"),
+        Triple("Movies", Icons.Filled.VideoLibrary, "Movies"),
+        Triple("Sports", Icons.Filled.Subscriptions, "Sports"),
+        Triple("More", Icons.Filled.Add, "More")
+    )
+
+    Surface(
+        modifier = Modifier
+            .width(if (compact) 78.dp else 218.dp)
+            .fillMaxHeight(),
+        color = Color.White,
+        shadowElevation = 2.dp
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = if (compact) 4.dp else 10.dp, vertical = 10.dp)
+        ) {
+            mainItems.forEach { (label, icon, route) ->
+                val isSelected = when (route) {
+                    "Home" -> selected == "Home" && selectedCategory == "All"
+                    "Trending" -> selected == "Home" && selectedCategory == "Trending"
+                    else -> selected == route
+                }
+                SideNavigationItem(label, icon, isSelected, compact) { onSelected(route) }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .height(1.dp)
+                    .background(Color(0xFFE4E7EF))
             )
+
+            libraryItems.forEach { (label, icon, route) ->
+                SideNavigationItem(label, icon, selected == route, compact) { onSelected(route) }
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 8.dp)
+                    .height(1.dp)
+                    .background(Color(0xFFE4E7EF))
+            )
+
+            Text(
+                "Explore",
+                color = Ink,
+                fontSize = if (compact) 9.sp else 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.padding(start = if (compact) 3.dp else 8.dp, top = 4.dp, bottom = 6.dp)
+            )
+            exploreItems.forEach { (label, icon, route) ->
+                val isSelected = selected == "Home" && selectedCategory == route
+                SideNavigationItem(label, icon, isSelected, compact) { onSelected(route) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SideNavigationItem(
+    label: String,
+    icon: ImageVector,
+    selected: Boolean,
+    compact: Boolean,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 2.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .background(if (selected) Color(0xFFEAF0FF) else Color.Transparent)
+            .clickable(onClick = onClick)
+            .padding(
+                horizontal = if (compact) 2.dp else 10.dp,
+                vertical = if (compact) 8.dp else 10.dp
+            )
+    ) {
+        if (compact) {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (selected) LinkBlue else Muted,
+                    modifier = Modifier.size(21.dp)
+                )
+                Text(
+                    text = label,
+                    color = if (selected) LinkBlue else Ink,
+                    fontSize = 8.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 2,
+                    textAlign = TextAlign.Center,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        } else {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = label,
+                    tint = if (selected) LinkBlue else Muted,
+                    modifier = Modifier.size(21.dp)
+                )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = label,
+                    color = if (selected) LinkBlue else Ink,
+                    fontSize = 12.sp,
+                    fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
         }
     }
 }
