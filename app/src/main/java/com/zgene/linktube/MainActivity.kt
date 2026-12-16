@@ -294,6 +294,143 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
+                if (activeTab == "Home") {
+                    LinkTubeReferenceHomeScreen(
+                        onProfile = { activeTab = "Profile" },
+                        onNotifications = { activeTab = "Notifications" },
+                        onPlayVideo = {
+                            browserPlatform = platforms.first()
+                            browserStartUrl = platforms.first().url
+                        },
+                        onOpenShorts = { activeTab = "Shorts" }
+                    )
+                } else if (activeTab == "Profile") {
+                    LinkTubeCreatorProfileScreen(
+                        onBack = { activeTab = "Home" },
+                        onFeatures = { activeTab = "Features" },
+                        onOpenVideo = {
+                            browserPlatform = platforms.first()
+                            browserStartUrl = platforms.first().url
+                        }
+                    )
+                } else if (activeTab == "Features") {
+                    LinkTubeFeaturesReferenceScreen(
+                        onBack = { activeTab = "Profile" },
+                        onJoin = { activeTab = "Home" }
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
+                    LinkTubeHeader(
+                        onSearch = { searchVisible = !searchVisible },
+                        onNotifications = { activeTab = "Notifications" },
+                        onProfile = { activeTab = "Profile" }
+                    )
+
+                    if (!online) {
+                        OfflineNotice()
+                    }
+
+                    if (searchVisible) {
+                        OutlinedTextField(
+                            value = searchQuery,
+                            onValueChange = { searchQuery = it },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 14.dp, vertical = 8.dp),
+                            singleLine = true,
+                            placeholder = { Text("Search videos, creators and platforms") },
+                            shape = RoundedCornerShape(14.dp)
+                        )
+                    }
+
+                    when (activeTab) {
+                        "Home" -> {
+                            LinkTubeCategories(
+                                selected = selectedCategory,
+                                onSelect = { selectedCategory = it }
+                            )
+                            val visible = demoVideos.filter { video ->
+                                (selectedCategory == "All" ||
+                                    video.category == selectedCategory ||
+                                    (selectedCategory == "Trending" && video.views.contains("K"))) &&
+                                    (searchQuery.isBlank() ||
+                                        video.title.contains(searchQuery, true) ||
+                                        video.creator.contains(searchQuery, true) ||
+                                        video.source.contains(searchQuery, true))
+                            }
+                            LazyColumn(
+                                modifier = Modifier.fillMaxSize(),
+                                contentPadding = PaddingValues(
+                                    start = 12.dp,
+                                    end = 12.dp,
+                                    top = 12.dp,
+                                    bottom = 92.dp
+                                ),
+                                verticalArrangement = Arrangement.spacedBy(14.dp)
+                            ) {
+                                if (visible.isNotEmpty()) {
+                                    item {
+                                        FeaturedVideoCard(
+                                            video = visible.first(),
+                                            liked = visible.first().id in likedIds,
+                                            onLike = {
+                                                val id = visible.first().id
+                                                if (id in likedIds) likedIds.remove(id) else likedIds.add(id)
+                                            },
+                                            onSource = {
+                                                val platform = platforms.firstOrNull { it.name.equals(visible.first().source, true) }
+                                                    ?: platforms.first()
+                                                browserPlatform = platform
+                                                browserStartUrl = platform.url
+                                            }
+                                        )
+                                    }
+                                }
+                                item { ShortsStrip() }
+                                items(visible.drop(1), key = { it.id }) { video ->
+                                    LinkTubeVideoCard(
+                                        video = video,
+                                        liked = video.id in likedIds,
+                                        onLike = {
+                                            if (video.id in likedIds) likedIds.remove(video.id)
+                                            else likedIds.add(video.id)
+                                        },
+                                        onSource = {
+                                            val platform = platforms.firstOrNull {
+                                                it.name.equals(video.source, true)
+                                            } ?: platforms.first()
+                                            browserPlatform = platform
+                                            browserStartUrl = platform.url
+                                        }
+                                    )
+                                }
+                                if (visible.isEmpty()) {
+                                    item {
+                                        Text(
+                                            "No matching videos. Try another search.",
+                                            modifier = Modifier
+                                                .fillMaxWidth()
+                                                .padding(32.dp),
+                                            color = Muted,
+                                            textAlign = TextAlign.Center
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                        "Shorts" -> ShortsPage()
+                        "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
+                        "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
+                        "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
+                        "Profile" -> SectionPage("Your profile", "Your creator profile, videos and account settings.")
+                        "Notifications" -> SectionPage("Notifications", "Your LinkTube notifications will appear here.")
+                        else -> SectionPage(activeTab, "This LinkTube section will be built in the next UI stages.")
+                    }
+                }
+                }
+
                 if (activeTab == "Open Web") {
                     LinkTubeBrowser(
                         platform = null,
