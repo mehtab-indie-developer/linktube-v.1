@@ -248,8 +248,10 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || platformPanelOpen) {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || platformPanelOpen) {
         when {
+            activeTab == "Features" -> activeTab = "Profile"
+            activeTab == "Profile" -> activeTab = "Home"
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
@@ -268,7 +270,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = {
@@ -297,9 +299,34 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
+                if (activeTab == "Home") {
+                    LinkTubeReferenceHomeScreen(
+                        onProfile = { activeTab = "Profile" },
+                        onNotifications = { activeTab = "Notifications" },
+                        onPlayVideo = {
+                            browserPlatform = platforms.first()
+                            browserStartUrl = platforms.first().url
+                        },
+                        onOpenShorts = { activeTab = "Shorts" }
+                    )
+                } else if (activeTab == "Profile") {
+                    LinkTubeCreatorProfileScreen(
+                        onBack = { activeTab = "Home" },
+                        onFeatures = { activeTab = "Features" },
+                        onOpenVideo = {
+                            browserPlatform = platforms.first()
+                            browserStartUrl = platforms.first().url
+                        }
+                    )
+                } else if (activeTab == "Features") {
+                    LinkTubeFeaturesReferenceScreen(
+                        onBack = { activeTab = "Profile" },
+                        onJoin = { activeTab = "Home" }
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                     LinkTubeHeader(
                         onSearch = { searchVisible = !searchVisible },
                         onNotifications = { activeTab = "Notifications" },
@@ -407,7 +434,9 @@ private fun LinkTubeRoot() {
                         else -> SectionPage(activeTab, "This LinkTube section will be built in the next UI stages.")
                     }
                 }
+                }
 
+                if (activeTab == "Home") {
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomEnd)
@@ -467,6 +496,7 @@ private fun LinkTubeRoot() {
                             modifier = Modifier.padding(top = 2.dp)
                         )
                     }
+                }
                 }
 
                 if (activeTab == "Open Web") {
