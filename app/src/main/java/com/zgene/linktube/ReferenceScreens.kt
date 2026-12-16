@@ -22,6 +22,14 @@ import androidx.compose.material.icons.filled.Explore
 import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.Group
 import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.AccessTime
+import androidx.compose.material.icons.filled.MusicNote
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.SportsEsports
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.material.icons.filled.Notifications
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Search
@@ -64,6 +72,7 @@ private val RefBackground = Color.White
 
 @Composable
 internal fun LinkTubeReferenceHomeScreen(
+    onMenu: () -> Unit,
     onProfile: () -> Unit,
     onNotifications: () -> Unit,
     onPlayVideo: () -> Unit,
@@ -92,32 +101,40 @@ internal fun LinkTubeReferenceHomeScreen(
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
+                        .padding(start = 5.dp, end = 5.dp, top = 7.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RefBrandLogo(size = 36)
-                    Spacer(Modifier.width(7.dp))
-                    Text("Link", color = RefBlue, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Tube", color = RefRed, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                    IconButton(
+                        onClick = onMenu,
+                        modifier = Modifier.size(36.dp)
+                    ) {
+                        Icon(Icons.Filled.Menu, contentDescription = "Open navigation", tint = RefInk, modifier = Modifier.size(25.dp))
+                    }
+                    Image(
+                        painter = painterResource(R.drawable.linktube_wordmark),
+                        contentDescription = "LinkTube",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.width(148.dp).height(42.dp)
+                    )
                     Spacer(Modifier.weight(1f))
-                    IconButton(onClick = { searchOpen = !searchOpen }) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search", tint = RefInk, modifier = Modifier.size(26.dp))
+                    IconButton(onClick = { searchOpen = !searchOpen }, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.Search, contentDescription = "Search", tint = RefInk, modifier = Modifier.size(25.dp))
                     }
                     Box {
-                        IconButton(onClick = onNotifications) {
-                            Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = RefInk, modifier = Modifier.size(25.dp))
+                        IconButton(onClick = onNotifications, modifier = Modifier.size(36.dp)) {
+                            Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = RefInk, modifier = Modifier.size(24.dp))
                         }
                         Box(
                             modifier = Modifier
                                 .align(Alignment.TopEnd)
-                                .padding(top = 5.dp, end = 5.dp)
+                                .padding(top = 2.dp, end = 3.dp)
                                 .size(8.dp)
                                 .clip(CircleShape)
                                 .background(RefRed)
                         )
                     }
-                    IconButton(onClick = onProfile) {
-                        Icon(Icons.Filled.AccountCircle, contentDescription = "Creator profile", tint = RefBlue, modifier = Modifier.size(33.dp))
+                    IconButton(onClick = onProfile, modifier = Modifier.size(36.dp)) {
+                        Icon(Icons.Filled.AccountCircle, contentDescription = "Creator profile", tint = RefBlue, modifier = Modifier.size(29.dp))
                     }
                 }
                 if (searchOpen) {
@@ -679,9 +696,126 @@ internal fun LinkTubeFeaturesReferenceScreen(
 }
 
 @Composable
+internal fun LinkTubeSideNavigation(
+    selected: String,
+    onNavigate: (String) -> Unit
+) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.White)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 20.dp, bottom = 16.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(R.drawable.linktube_logo),
+                contentDescription = "LinkTube logo",
+                contentScale = ContentScale.Fit,
+                modifier = Modifier.size(48.dp)
+            )
+            Spacer(Modifier.width(10.dp))
+            Column {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Link", color = RefInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Tube", color = RefRed, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Text("Watch • Explore • Enjoy", color = RefMuted, fontSize = 10.sp)
+            }
+        }
+        DrawerSectionTitle("LIBRARY")
+        DrawerNavigationItem(Icons.Filled.Home, "Home", selected == "Home") { onNavigate("Home") }
+        DrawerNavigationItem(Icons.Filled.Star, "Trending", selected == "Trending") { onNavigate("Trending") }
+        DrawerNavigationItem(Icons.Filled.PlayArrow, "Shorts", selected == "Shorts") { onNavigate("Shorts") }
+        DrawerNavigationItem(Icons.Filled.Subscriptions, "Subscriptions", selected == "Subscriptions") { onNavigate("Subscriptions") }
+        DrawerNavigationDivider()
+        DrawerNavigationItem(Icons.Filled.History, "History", selected == "History") { onNavigate("History") }
+        DrawerNavigationItem(Icons.Filled.VideoLibrary, "Your Videos", selected == "Your Videos") { onNavigate("Your Videos") }
+        DrawerNavigationItem(Icons.Filled.AccessTime, "Watch Later", selected == "Watch Later") { onNavigate("Watch Later") }
+        DrawerNavigationItem(Icons.Filled.ThumbUp, "Liked Videos", selected == "Liked Videos") { onNavigate("Liked Videos") }
+        DrawerNavigationItem(Icons.Filled.Download, "Downloads", selected == "Downloads") { onNavigate("Downloads") }
+        DrawerNavigationDivider()
+        DrawerSectionTitle("EXPLORE")
+        DrawerNavigationItem(Icons.Filled.MusicNote, "Music", selected == "Music") { onNavigate("Music") }
+        DrawerNavigationItem(Icons.Filled.SportsEsports, "Gaming", selected == "Gaming") { onNavigate("Gaming") }
+        DrawerNavigationItem(Icons.Filled.Movie, "Movies", selected == "Movies") { onNavigate("Movies") }
+        DrawerNavigationItem(Icons.Filled.Star, "Sports", selected == "Sports") { onNavigate("Sports") }
+        DrawerNavigationItem(Icons.Filled.MoreVert, "More", selected == "More") { onNavigate("More") }
+        DrawerNavigationDivider()
+        DrawerSectionTitle("LINKTUBE")
+        DrawerNavigationItem(Icons.Filled.AccountCircle, "Profile", selected == "Profile") { onNavigate("Profile") }
+        DrawerNavigationItem(Icons.Filled.Explore, "Features", selected == "Features") { onNavigate("Features") }
+        DrawerNavigationItem(Icons.Filled.MoreVert, "Platforms", selected == "Platforms") { onNavigate("Platforms") }
+        Spacer(Modifier.height(18.dp))
+        Text(
+            "LinkTube  •  Watch. Explore. Enjoy.",
+            color = RefMuted,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(start = 10.dp, bottom = 18.dp)
+        )
+    }
+}
+
+@Composable
+private fun DrawerSectionTitle(title: String) {
+    Text(
+        title,
+        color = RefMuted,
+        fontSize = 10.sp,
+        fontWeight = FontWeight.Bold,
+        letterSpacing = 1.3.sp,
+        modifier = Modifier.padding(start = 11.dp, top = 14.dp, bottom = 5.dp)
+    )
+}
+
+@Composable
+private fun DrawerNavigationItem(
+    icon: ImageVector,
+    label: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(12.dp),
+        color = if (selected) Color(0xFFEAF0FF) else Color.Transparent
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) RefBlue else RefInk,
+                modifier = Modifier.size(21.dp)
+            )
+            Spacer(Modifier.width(17.dp))
+            Text(
+                label,
+                color = if (selected) RefBlue else RefInk,
+                fontSize = 13.sp,
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+            )
+        }
+    }
+}
+
+@Composable
+private fun DrawerNavigationDivider() {
+    androidx.compose.material3.HorizontalDivider(
+        color = Color(0xFFE9EBF0),
+        modifier = Modifier.padding(vertical = 8.dp)
+    )
+}
+
+@Composable
 private fun RefBrandLogo(size: Int = 34) {
     Image(
-        painter = painterResource(R.drawable.linktube_mark),
+        painter = painterResource(R.drawable.linktube_logo),
         contentDescription = "LinkTube logo",
         contentScale = ContentScale.Fit,
         modifier = Modifier.size(size.dp)
@@ -700,7 +834,7 @@ private fun RefAvatar(initials: String, size: Int, border: Int = 0) {
     ) {
         if (initials == "LT") {
             Image(
-                painter = painterResource(R.drawable.linktube_mark),
+                painter = painterResource(R.drawable.linktube_logo),
                 contentDescription = "LinkTube creator avatar",
                 contentScale = ContentScale.Fit,
                 modifier = Modifier.fillMaxSize()
