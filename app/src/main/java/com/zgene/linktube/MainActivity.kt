@@ -547,11 +547,69 @@ private fun LinkTubeIntro() {
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFFF9FAFF), Color.White, Color(0xFFEAF1FF))
+                    colors = listOf(
+                        Color(0xFFFF1744),
+                        Color(0xFFD41472),
+                        Color(0xFF5937C8),
+                        Color(0xFF075CE5)
+                    )
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
+        // Animated red and blue light fields create a branded shader-like glow.
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopStart)
+                .size(390.dp)
+                .graphicsLayer {
+                    translationX = -100.dp.toPx() + formation * 38.dp.toPx()
+                    translationY = -120.dp.toPx() + formation * 24.dp.toPx()
+                    alpha = 0.88f
+                }
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xAAFF365B),
+                            Color(0x66FF1744),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.BottomEnd)
+                .size(430.dp)
+                .graphicsLayer {
+                    translationX = 130.dp.toPx() - formation * 44.dp.toPx()
+                    translationY = 130.dp.toPx() - formation * 30.dp.toPx()
+                    alpha = 0.94f
+                }
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0xAA2F8BFF),
+                            Color(0x6670A9FF),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
+        Box(
+            modifier = Modifier
+                .align(Alignment.Center)
+                .size(310.dp)
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(
+                            Color(0x66FFFFFF),
+                            Color(0x22FFFFFF),
+                            Color.Transparent
+                        )
+                    )
+                )
+        )
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
                 painter = painterResource(R.drawable.linktube_logo),
@@ -572,8 +630,8 @@ private fun LinkTubeIntro() {
                 enter = fadeIn(tween(320)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Link", color = LinkBlue, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-                    Text("Tube", color = LinkRed, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                    Text("Link", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
+                    Text("Tube", color = Color(0xFFFFE8EE), fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
                 }
             }
             Spacer(modifier = Modifier.height(13.dp))
@@ -583,7 +641,7 @@ private fun LinkTubeIntro() {
             ) {
                 Text(
                     "MORE THAN JUST A VIDEO PLATFORM",
-                    color = LinkBlue,
+                    color = Color.White,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.ExtraBold,
                     letterSpacing = 1.8.sp
