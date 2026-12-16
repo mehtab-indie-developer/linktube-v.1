@@ -1496,6 +1496,8 @@ private fun LinkTubeBrowser(
     }
 }
 
+}
+
 internal fun normalizeWebAddress(input: String): String? {
     val raw = input.trim()
     if (raw.isEmpty() || raw.any(Char::isWhitespace)) return null
