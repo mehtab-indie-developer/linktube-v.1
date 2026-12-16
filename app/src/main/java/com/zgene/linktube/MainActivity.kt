@@ -533,7 +533,7 @@ private fun LinkTubeIntro() {
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Link", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Link", color = LinkBlue, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Tube", color = LinkRed, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Spacer(modifier = Modifier.height(6.dp))
