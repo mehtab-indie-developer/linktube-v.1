@@ -105,8 +105,12 @@ internal fun LinkTubeCreatorProfileScreen(
                     modifier = Modifier.align(Alignment.Center).padding(top = 14.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    CreatorBrandLogo(size = 74)
-                    Text("LinkTube", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Image(
+                        painter = painterResource(R.drawable.linktube_wordmark),
+                        contentDescription = "LinkTube",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.width(194.dp).height(54.dp)
+                    )
                     Text("MORE THAN JUST A VIDEO PLATFORM", color = Color.White.copy(alpha = 0.9f), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp)
                 }
             }
@@ -277,12 +281,12 @@ internal fun LinkTubeFeaturesReferenceScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CreatorBrandLogo(size = 54)
-                    Spacer(Modifier.height(5.dp))
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("Link", color = Color.White, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Tube", color = Color(0xFFFFD9E0), fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-                    }
+                    Image(
+                        painter = painterResource(R.drawable.linktube_wordmark),
+                        contentDescription = "LinkTube",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.width(194.dp).height(54.dp)
+                    )
                     Text("More Than Just a Video Platform", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
