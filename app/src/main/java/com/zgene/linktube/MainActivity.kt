@@ -61,6 +61,23 @@ import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
+import androidx.compose.material3.Icon
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.MoreVert
+import androidx.compose.material.icons.filled.Notifications
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Search
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Subscriptions
+import androidx.compose.material.icons.filled.ThumbDown
+import androidx.compose.material.icons.filled.ThumbUp
+import androidx.compose.material.icons.filled.Verified
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -83,6 +100,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
@@ -94,6 +114,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.Canvas
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.zgene.linktube.ui.theme.LinktubeTheme
@@ -319,8 +340,26 @@ private fun LinkTubeRoot() {
                                 ),
                                 verticalArrangement = Arrangement.spacedBy(14.dp)
                             ) {
+                                if (visible.isNotEmpty()) {
+                                    item {
+                                        FeaturedVideoCard(
+                                            video = visible.first(),
+                                            liked = visible.first().id in likedIds,
+                                            onLike = {
+                                                val id = visible.first().id
+                                                if (id in likedIds) likedIds.remove(id) else likedIds.add(id)
+                                            },
+                                            onSource = {
+                                                val platform = platforms.firstOrNull { it.name.equals(visible.first().source, true) }
+                                                    ?: platforms.first()
+                                                browserPlatform = platform
+                                                browserStartUrl = platform.url
+                                            }
+                                        )
+                                    }
+                                }
                                 item { ShortsStrip() }
-                                items(visible, key = { it.id }) { video ->
+                                items(visible.drop(1), key = { it.id }) { video ->
                                     LinkTubeVideoCard(
                                         video = video,
                                         liked = video.id in likedIds,
@@ -447,18 +486,29 @@ private fun LinkTubeRoot() {
 
 @Composable
 private fun LinkTubeIntro() {
-    var logoReady by remember { mutableStateOf(false) }
-    var titleReady by remember { mutableStateOf(false) }
+    var markReady by remember { mutableStateOf(false) }
+    var wordReady by remember { mutableStateOf(false) }
     val logoScale by animateFloatAsState(
-        targetValue = if (logoReady) 1f else 0.62f,
-        animationSpec = spring(dampingRatio = 0.58f, stiffness = Spring.StiffnessMedium),
-        label = "introLogoScale"
+        targetValue = if (markReady) 1f else 0.48f,
+        animationSpec = spring(dampingRatio = 0.62f, stiffness = Spring.StiffnessMedium),
+        label = "linkTubeLogoFormation"
     )
+    val logoRotation by animateFloatAsState(
+        targetValue = if (markReady) 0f else -22f,
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
+        label = "linkTubeLogoRotation"
+    )
+    val orbitProgress by animateFloatAsState(
+        targetValue = if (markReady) 270f else 0f,
+        animationSpec = tween(durationMillis = 850),
+        label = "linkTubeOrbit"
+    )
+
     LaunchedEffect(Unit) {
-        delay(140)
-        logoReady = true
-        delay(360)
-        titleReady = true
+        delay(120)
+        markReady = true
+        delay(520)
+        wordReady = true
     }
 
     Box(
@@ -466,38 +516,60 @@ private fun LinkTubeIntro() {
             .fillMaxSize()
             .background(
                 Brush.linearGradient(
-                    colors = listOf(Color(0xFF090D19), Color(0xFF111B38), Color(0xFF080A14))
+                    colors = listOf(Color(0xFF071126), Color(0xFF102A57), Color(0xFF080D1D))
                 )
             ),
         contentAlignment = Alignment.Center
     ) {
+        Canvas(modifier = Modifier.size(218.dp)) {
+            val stroke = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
+            drawArc(
+                color = LinkRed,
+                startAngle = -150f,
+                sweepAngle = orbitProgress * 0.58f,
+                useCenter = false,
+                style = stroke,
+                topLeft = androidx.compose.ui.geometry.Offset(9.dp.toPx(), 9.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(size.width - 18.dp.toPx(), size.height - 18.dp.toPx())
+            )
+            drawArc(
+                color = LinkBlue,
+                startAngle = 35f,
+                sweepAngle = orbitProgress * 0.58f,
+                useCenter = false,
+                style = stroke,
+                topLeft = androidx.compose.ui.geometry.Offset(9.dp.toPx(), 9.dp.toPx()),
+                size = androidx.compose.ui.geometry.Size(size.width - 18.dp.toPx(), size.height - 18.dp.toPx())
+            )
+        }
+
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             Image(
-                painter = painterResource(id = R.drawable.linktube_logo),
+                painter = painterResource(id = R.drawable.linktube_mark),
                 contentDescription = "LinkTube logo",
                 modifier = Modifier
-                    .size(158.dp)
+                    .size(156.dp)
                     .graphicsLayer {
                         scaleX = logoScale
                         scaleY = logoScale
-                        rotationZ = if (logoReady) 0f else -12f
+                        rotationZ = logoRotation
                     },
                 contentScale = ContentScale.Fit
             )
-            Spacer(modifier = Modifier.height(19.dp))
+            Spacer(modifier = Modifier.height(16.dp))
             AnimatedVisibility(
-                visible = titleReady,
-                enter = fadeIn(tween(420)) + slideInVertically(initialOffsetY = { it / 3 })
+                visible = wordReady,
+                enter = fadeIn(tween(420)) + slideInVertically(initialOffsetY = { it / 2 })
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Row {
-                        Text("Link", color = Color.White, fontSize = 35.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Tube", color = LinkRed, fontSize = 35.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Link", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Tube", color = LinkRed, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    Spacer(modifier = Modifier.height(5.dp))
+                    Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         "DISCOVER  •  WATCH  •  CONNECT",
-                        color = Color(0xFFB9C7E2),
+                        color = Color(0xFFCFD9EE),
                         fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 2.sp
@@ -507,6 +579,7 @@ private fun LinkTubeIntro() {
         }
     }
 }
+
 
 @Composable
 private fun LinkTubeHeader(
@@ -518,13 +591,14 @@ private fun LinkTubeHeader(
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = 12.dp, vertical = 9.dp),
+                .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Image(
-                painter = painterResource(id = R.drawable.linktube_logo),
-                contentDescription = "LinkTube",
-                modifier = Modifier.size(40.dp)
+                painter = painterResource(id = R.drawable.linktube_mark),
+                contentDescription = "LinkTube logo",
+                modifier = Modifier.size(42.dp),
+                contentScale = ContentScale.Crop
             )
             Spacer(modifier = Modifier.width(7.dp))
             Row(
@@ -534,51 +608,200 @@ private fun LinkTubeHeader(
                 Text("Link", color = LinkBlue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Tube", color = LinkRed, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
             }
-            HeaderAction("⌕", "Search", onSearch)
-            HeaderAction("♧", "Notifications", onNotifications)
-            Surface(
-                modifier = Modifier
-                    .size(34.dp)
-                    .clickable(onClick = onProfile),
-                shape = CircleShape,
-                color = Color(0xFFEAF0FF)
-            ) {
-                Box(contentAlignment = Alignment.Center) {
-                    Text("●", color = LinkBlue, fontSize = 18.sp)
-                }
+            HeaderAction(Icons.Filled.Search, "Search", onSearch)
+            Box {
+                HeaderAction(Icons.Filled.Notifications, "Notifications", onNotifications)
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .padding(top = 4.dp, end = 5.dp)
+                        .size(8.dp)
+                        .clip(CircleShape)
+                        .background(LinkRed)
+                )
+            }
+            IconButton(onClick = onProfile) {
+                Icon(
+                    imageVector = Icons.Filled.AccountCircle,
+                    contentDescription = "Profile",
+                    tint = LinkBlue,
+                    modifier = Modifier.size(30.dp)
+                )
             }
         }
     }
 }
 
 @Composable
-private fun HeaderAction(symbol: String, description: String, onClick: () -> Unit) {
+private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> Unit) {
     IconButton(onClick = onClick) {
-        Text(symbol, color = Ink, fontSize = 24.sp)
+        Icon(imageVector = icon, contentDescription = description, tint = Ink)
     }
 }
 
+
 @Composable
 private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
-    val categories = listOf("All", "Trending", "Gaming", "Music", "Live", "Action", "Education", "Technology")
+    val categories = listOf("All", "Gaming", "Music", "Live", "Action", "Education", "Technology")
     LazyRow(
         modifier = Modifier
             .fillMaxWidth()
             .background(Color.White),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp),
-        horizontalArrangement = Arrangement.spacedBy(7.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         items(categories) { category ->
-            FilterChip(
-                selected = selected == category,
-                onClick = { onSelect(category) },
-                label = { Text(category, fontWeight = FontWeight.SemiBold, fontSize = 12.sp) },
-                colors = FilterChipDefaults.filterChipColors(
-                    selectedContainerColor = LinkRed,
-                    selectedLabelColor = Color.White,
-                    containerColor = Color(0xFFF0F2F7),
-                    labelColor = Ink
+            val active = selected == category
+            Box(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(22.dp))
+                    .background(
+                        if (active) Brush.horizontalGradient(listOf(LinkRed, LinkBlue))
+                        else Brush.horizontalGradient(listOf(Color(0xFFF0F1F5), Color(0xFFF0F1F5)))
+                    )
+                    .clickable { onSelect(category) }
+                    .padding(horizontal = 17.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = category,
+                    color = if (active) Color.White else Ink,
+                    fontWeight = FontWeight.SemiBold,
+                    fontSize = 12.sp
                 )
+            }
+        }
+    }
+}
+
+@Composable
+private fun FeaturedVideoCard(
+    video: DemoVideo,
+    liked: Boolean,
+    onLike: () -> Unit,
+    onSource: () -> Unit
+) {
+    var disliked by remember { mutableStateOf(false) }
+    var saved by remember { mutableStateOf(false) }
+    var downloaded by remember { mutableStateOf(false) }
+
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(208.dp)
+                .clip(RoundedCornerShape(13.dp))
+        ) {
+            Image(
+                painter = painterResource(R.drawable.home_featured),
+                contentDescription = "Featured LinkTube video",
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            Surface(
+                modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                shape = RoundedCornerShape(5.dp),
+                color = LinkRed
+            ) {
+                Text(
+                    "▶ LIVE",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                )
+            }
+            Surface(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp),
+                shape = RoundedCornerShape(5.dp),
+                color = Color.Black.copy(alpha = 0.82f)
+            ) {
+                Text(
+                    video.duration,
+                    color = Color.White,
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                )
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Image(
+                painter = painterResource(R.drawable.linktube_mark),
+                contentDescription = "LinkTube creator",
+                modifier = Modifier.size(42.dp).clip(CircleShape),
+                contentScale = ContentScale.Crop
+            )
+            Spacer(modifier = Modifier.width(9.dp))
+            Column(modifier = Modifier.weight(1f)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        "Welcome to LinkTube — Explore, Enjoy & More!",
+                        color = Ink,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f, fill = false)
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Icon(Icons.Filled.Verified, contentDescription = "Verified", tint = LinkBlue, modifier = Modifier.size(16.dp))
+                }
+                Text(
+                    "LinkTube  •  2.5M views  •  1 day ago",
+                    color = Muted,
+                    fontSize = 10.sp
+                )
+            }
+            Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = Ink, modifier = Modifier.size(22.dp))
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            Surface(
+                modifier = Modifier.weight(1.25f).height(40.dp).clickable { onLike() },
+                shape = RoundedCornerShape(22.dp),
+                color = LinkRed
+            ) {
+                Box(
+                    modifier = Modifier.background(Brush.horizontalGradient(listOf(LinkRed, LinkBlue))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.ThumbUp, contentDescription = "Like", tint = Color.White, modifier = Modifier.size(17.dp))
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(if (liked) "245K+" else "245K", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            ActionPill(Icons.Filled.ThumbDown, "Dislike", disliked) { disliked = !disliked }
+            ActionPill(Icons.Filled.Share, "Share") { }
+            ActionPill(Icons.Filled.Download, "Download", downloaded) { downloaded = !downloaded }
+            ActionPill(Icons.Filled.BookmarkBorder, "Save", saved) { saved = !saved }
+        }
+    }
+}
+
+@Composable
+private fun ActionPill(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.size(42.dp).clickable(onClick = onClick),
+        shape = CircleShape,
+        color = if (selected) Color(0xFFE4EDFF) else Color(0xFFF0F1F5)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = label,
+                tint = if (selected) LinkBlue else Ink,
+                modifier = Modifier.size(19.dp)
             )
         }
     }
@@ -586,52 +809,58 @@ private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
 
 @Composable
 private fun ShortsStrip() {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val shorts = listOf(
+        Triple(R.drawable.short_creator, "Creator moments", "64M views"),
+        Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
+        Triple(R.drawable.short_kitten, "Cute discoveries", "28M views")
+    )
+    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("▶", color = LinkRed, fontSize = 18.sp, fontWeight = FontWeight.Black)
+            Text("▶", color = LinkRed, fontSize = 19.sp, fontWeight = FontWeight.Black)
             Spacer(modifier = Modifier.width(7.dp))
             Text("Shorts", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(modifier = Modifier.weight(1f))
             Text("See all  →", color = LinkBlue, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         }
-        Row(
-            modifier = Modifier.horizontalScroll(rememberScrollState()),
-            horizontalArrangement = Arrangement.spacedBy(9.dp)
-        ) {
-            val shortColors = listOf(
-                listOf(Color(0xFFED5368), Color(0xFF6B2DA8)),
-                listOf(Color(0xFF1769AA), Color(0xFF20A8B8)),
-                listOf(Color(0xFFEE8C36), Color(0xFFB92F58))
-            )
-            val shortTitles = listOf("Creator moments", "Gaming clips", "Daily discoveries")
-            shortTitles.forEachIndexed { index, title ->
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            items(shorts) { short ->
                 Column(
-                    modifier = Modifier.width(112.dp),
+                    modifier = Modifier.width(116.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .height(146.dp)
-                            .clip(RoundedCornerShape(13.dp))
-                            .background(Brush.linearGradient(shortColors[index])),
-                        contentAlignment = Alignment.Center
+                            .height(166.dp)
+                            .clip(RoundedCornerShape(12.dp))
                     ) {
-                        Text("▶", color = Color.White, fontSize = 32.sp)
+                        Image(
+                            painter = painterResource(short.first),
+                            contentDescription = short.second,
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = "Play short",
+                            tint = Color.White,
+                            modifier = Modifier.align(Alignment.Center).size(32.dp)
+                        )
                         Text(
-                            "SHORTS",
-                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp),
+                            short.third,
+                            modifier = Modifier.align(Alignment.BottomStart).padding(7.dp),
                             color = Color.White,
                             fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold
+                            fontWeight = FontWeight.Bold
                         )
                     }
-                    Text(title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
+                    Text(short.second, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                 }
             }
         }
     }
 }
+
 
 @Composable
 private fun LinkTubeVideoCard(
@@ -791,23 +1020,23 @@ private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
 @Composable
 private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
     val items = listOf(
-        Triple("Home", "⌂", "Home"),
-        Triple("Shorts", "▣", "Shorts"),
-        Triple("Create", "+", "Create"),
-        Triple("Subscriptions", "▤", "Subscriptions"),
-        Triple("Library", "▥", "Library")
+        Triple("Home", Icons.Filled.Home, "Home"),
+        Triple("Shorts", Icons.Filled.PlayArrow, "Shorts"),
+        Triple("Create", Icons.Filled.Add, "Create"),
+        Triple("Subscriptions", Icons.Filled.Subscriptions, "Subscriptions"),
+        Triple("Library", Icons.Filled.VideoLibrary, "Library")
     )
     NavigationBar(containerColor = Color.White, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
-        items.forEach { (label, symbol, route) ->
+        items.forEach { (label, icon, route) ->
             NavigationBarItem(
                 selected = selected == route,
                 onClick = { onSelected(route) },
                 icon = {
-                    Text(
-                        symbol,
-                        fontSize = if (route == "Create") 25.sp else 21.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = if (route == "Create") LinkRed else if (selected == route) LinkBlue else Muted
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = label,
+                        tint = if (route == "Create") LinkRed else if (selected == route) LinkBlue else Muted,
+                        modifier = Modifier.size(if (route == "Create") 27.dp else 22.dp)
                     )
                 },
                 label = { Text(label, fontSize = 9.sp, maxLines = 1) },
@@ -822,6 +1051,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
         }
     }
 }
+
 
 @Composable
 private fun ShortsPage() {
