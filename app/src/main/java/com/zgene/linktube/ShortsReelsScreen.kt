@@ -15,11 +15,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.ChatBubbleOutline
 import androidx.compose.material.icons.filled.Close
-import androidx.compose.material.icons.filled.Favorite
-import androidx.compose.material.icons.filled.FavoriteBorder
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Star
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -51,7 +50,8 @@ private data class LinkTubeReel(
     val handle: String,
     val caption: String,
     val audio: String,
-    val likes: String,
+    // Counts are sample UI data until the ratings table is connected to Supabase.
+    val ratingCounts: List<Int>, // order: 5, 4, 3, 2, 1 stars
     val comments: String
 )
 
@@ -70,7 +70,7 @@ internal fun LinkTubeReelsViewer(
                 handle = "@linktubecreators",
                 caption = "Creator moments worth watching. Discover more on LinkTube! #Creators #Shorts",
                 audio = "Original audio · LinkTube Creators",
-                likes = "64M",
+                ratingCounts = listOf(1240, 205, 54, 12, 3),
                 comments = "18K"
             ),
             LinkTubeReel(
@@ -80,7 +80,7 @@ internal fun LinkTubeReelsViewer(
                 handle = "@gamezone",
                 caption = "Gaming highlights from the community. #Gaming #LinkTube",
                 audio = "Gaming mix · GameZone",
-                likes = "32M",
+                ratingCounts = listOf(934, 185, 73, 20, 8),
                 comments = "9.2K"
             ),
             LinkTubeReel(
@@ -90,7 +90,7 @@ internal fun LinkTubeReelsViewer(
                 handle = "@cutediscoveries",
                 caption = "A little moment to make your day better. #Cute #Pets",
                 audio = "Sunny day · Cute Discoveries",
-                likes = "28M",
+                ratingCounts = listOf(712, 156, 39, 12, 4),
                 comments = "6.4K"
             )
         )
@@ -99,8 +99,15 @@ internal fun LinkTubeReelsViewer(
         initialPage = initialIndex.coerceIn(0, reels.lastIndex),
         pageCount = { reels.size }
     )
-    val likedReels = remember { mutableStateListOf<Int>() }
     val followedReels = remember { mutableStateListOf<Int>() }
+    val userRatings = remember { mutableStateMapOf<Int, Int>() }
+    val ratingCounts = remember {
+        mutableStateMapOf(
+            1 to reels[0].ratingCounts,
+            2 to reels[1].ratingCounts,
+            3 to reels[2].ratingCounts
+        )
+    }
     val context = LocalContext.current
 
     // Hide Android system bars while the Reels viewer is open.
@@ -130,11 +137,20 @@ internal fun LinkTubeReelsViewer(
             val reel = reels[page]
             LinkTubeReelPage(
                 reel = reel,
-                liked = reel.id in likedReels,
+                ratingCounts = ratingCounts[reel.id] ?: reel.ratingCounts,
+                userRating = userRatings[reel.id] ?: 0,
                 followed = reel.id in followedReels,
-                onLike = {
-                    if (reel.id in likedReels) likedReels.remove(reel.id)
-                    else likedReels.add(reel.id)
+                onRate = { rating ->
+                    val previous = userRatings[reel.id] ?: 0
+                    val updated = (ratingCounts[reel.id] ?: reel.ratingCounts).toMutableList()
+                    if (previous in 1..5) {
+                        val previousIndex = 5 - previous
+                        updated[previousIndex] = (updated[previousIndex] - 1).coerceAtLeast(0)
+                    }
+                    val newIndex = 5 - rating
+                    updated[newIndex] = updated[newIndex] + 1
+                    ratingCounts[reel.id] = updated
+                    userRatings[reel.id] = rating
                 },
                 onFollow = {
                     if (reel.id in followedReels) followedReels.remove(reel.id)
@@ -192,13 +208,21 @@ internal fun LinkTubeReelsViewer(
 @Composable
 private fun LinkTubeReelPage(
     reel: LinkTubeReel,
-    liked: Boolean,
+    ratingCounts: List<Int>,
+    userRating: Int,
     followed: Boolean,
-    onLike: () -> Unit,
+    onRate: (Int) -> Unit,
     onFollow: () -> Unit,
     onShare: () -> Unit
 ) {
     var commentsOpen by remember(reel.id) { mutableStateOf(false) }
+    var ratingDialogOpen by remember(reel.id) { mutableStateOf(false) }
+
+    val totalRatings = ratingCounts.sum().coerceAtLeast(1)
+    val averageRating = ratingCounts.mapIndexed { index, count ->
+        (5 - index) * count
+    }.sum().toFloat() / totalRatings
+    val averageLabel = String.format(java.util.Locale.US, "%.1f", averageRating)
 
     Box(
         modifier = Modifier
@@ -235,10 +259,10 @@ private fun LinkTubeReelPage(
             verticalArrangement = Arrangement.spacedBy(21.dp)
         ) {
             ReelAction(
-                icon = if (liked) Icons.Filled.Favorite else Icons.Filled.FavoriteBorder,
-                label = if (liked) "Liked" else reel.likes,
-                tint = if (liked) Color(0xFFFF365F) else Color.White,
-                onClick = onLike
+                icon = Icons.Filled.Star,
+                label = averageLabel,
+                tint = Color(0xFFFFC542),
+                onClick = { ratingDialogOpen = true }
             )
             ReelAction(
                 icon = Icons.Filled.ChatBubbleOutline,
@@ -340,6 +364,17 @@ private fun LinkTubeReelPage(
         }
     }
 
+    if (ratingDialogOpen) {
+        RatingBreakdownDialog(
+            ratingCounts = ratingCounts,
+            totalRatings = totalRatings,
+            averageRating = averageLabel,
+            userRating = userRating,
+            onRate = onRate,
+            onDismiss = { ratingDialogOpen = false }
+        )
+    }
+
     if (commentsOpen) {
         AlertDialog(
             onDismissRequest = { commentsOpen = false },
@@ -355,6 +390,118 @@ private fun LinkTubeReelPage(
             properties = DialogProperties(usePlatformDefaultWidth = true)
         )
     }
+}
+
+@Composable
+private fun RatingBreakdownDialog(
+    ratingCounts: List<Int>,
+    totalRatings: Int,
+    averageRating: String,
+    userRating: Int,
+    onRate: (Int) -> Unit,
+    onDismiss: () -> Unit
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("Rate this Short", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Text(
+                    "$averageRating / 5  ·  $totalRatings sample ratings",
+                    color = Color(0xFF737B8C),
+                    fontSize = 11.sp
+                )
+            }
+        },
+        text = {
+            Column(
+                modifier = Modifier.fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                (5 downTo 1).forEach { star ->
+                    val count = ratingCounts[5 - star]
+                    val fraction = count.toFloat() / totalRatings.toFloat()
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    ) {
+                        Text(
+                            "$star ★",
+                            modifier = Modifier.width(34.dp),
+                            color = Color(0xFF5E6472),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
+                        Box(
+                            modifier = Modifier
+                                .weight(1f)
+                                .height(7.dp)
+                                .clip(CircleShape)
+                                .background(Color(0xFFE8EAF0))
+                        ) {
+                            Box(
+                                modifier = Modifier
+                                    .fillMaxWidth(fraction.coerceIn(0f, 1f))
+                                    .fillMaxHeight()
+                                    .clip(CircleShape)
+                                    .background(Color(0xFFFFC542))
+                            )
+                        }
+                        Text(
+                            count.toString(),
+                            modifier = Modifier.width(34.dp),
+                            color = Color(0xFF5E6472),
+                            fontSize = 11.sp,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.End
+                        )
+                    }
+                }
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    "Your rating",
+                    color = Color(0xFF737B8C),
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceEvenly,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    (1..5).forEach { star ->
+                        IconButton(
+                            onClick = { onRate(star) },
+                            modifier = Modifier.size(34.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Star,
+                                contentDescription = "$star star rating",
+                                tint = if (star <= userRating) Color(0xFFFFB800) else Color(0xFFCED2DA),
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                    }
+                }
+                Text(
+                    if (userRating == 0) "Tap a star to rate" else "You rated $userRating out of 5",
+                    color = Color(0xFF737B8C),
+                    fontSize = 10.sp,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Text(
+                    "Sample counts for UI preview; live community totals need the ratings backend.",
+                    color = Color(0xFF8A909C),
+                    fontSize = 9.sp,
+                    lineHeight = 12.sp
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onDismiss) { Text("Done") }
+        }
+    )
 }
 
 @Composable
