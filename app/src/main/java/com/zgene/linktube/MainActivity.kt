@@ -456,6 +456,7 @@ private fun LinkTubeRoot() {
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
+                                    item { NativeVideoLinkTestPost() }
                                     if (visible.isNotEmpty()) {
                                         item {
                                             FeaturedVideoCard(
