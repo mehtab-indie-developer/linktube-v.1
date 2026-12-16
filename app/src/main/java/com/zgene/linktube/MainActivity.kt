@@ -261,6 +261,7 @@ private fun LinkTubeRoot() {
     var searchQuery by remember { mutableStateOf("") }
     var platformPanelOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
+    var showNativeTestShort by remember { mutableStateOf(false) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
     val likedIds = remember { mutableStateListOf<Int>() }
@@ -272,8 +273,9 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
         when {
+            showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
             browserPlatform != null -> {
                 browserPlatform = null
@@ -475,7 +477,7 @@ private fun LinkTubeRoot() {
                                             )
                                         }
                                     }
-                                    item { ShortsStrip() }
+                                    item { ShortsStrip(onTestShortClick = { showNativeTestShort = true }) }
                                     items(visible.drop(1), key = { it.id }) { video ->
                                         LinkTubeVideoCard(
                                             video = video,
@@ -507,7 +509,7 @@ private fun LinkTubeRoot() {
                                     }
                                 }
                             }
-                            "Shorts" -> ShortsPage()
+                            "Shorts" -> ShortsPage(onTestShortClick = { showNativeTestShort = true })
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
@@ -609,6 +611,10 @@ private fun LinkTubeRoot() {
             exit = fadeOut(tween(240))
         ) {
             LinkTubeIntro()
+        }
+
+        if (showNativeTestShort) {
+            NativeShortReelScreen(onClose = { showNativeTestShort = false })
         }
     }
 }
@@ -924,7 +930,7 @@ private fun ActionPill(icon: ImageVector, label: String, selected: Boolean = fal
 }
 
 @Composable
-private fun ShortsStrip() {
+private fun ShortsStrip(onTestShortClick: () -> Unit = {}) {
     val shorts = listOf(
         Triple(R.drawable.short_creator, "Creator moments", "64M views"),
         Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
@@ -939,6 +945,68 @@ private fun ShortsStrip() {
             Text("See all  →", color = LinkBlue, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+            item {
+                Column(
+                    modifier = Modifier.width(108.dp).clickable(onClick = onTestShortClick),
+                    verticalArrangement = Arrangement.spacedBy(6.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .height(182.dp)
+                            .clip(RoundedCornerShape(15.dp))
+                    ) {
+                        Image(
+                            painter = painterResource(R.drawable.short_creator),
+                            contentDescription = "LinkTube test reel thumbnail",
+                            modifier = Modifier.fillMaxSize(),
+                            contentScale = ContentScale.Crop
+                        )
+                        Box(
+                            modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f))
+                        )
+                        Surface(
+                            modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
+                            shape = RoundedCornerShape(5.dp),
+                            color = LinkRed
+                        ) {
+                            Text(
+                                "TEST",
+                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                                color = Color.White,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                        Surface(
+                            modifier = Modifier.align(Alignment.Center),
+                            shape = CircleShape,
+                            color = Color.White.copy(alpha = 0.94f)
+                        ) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = "Play LinkTube test reel",
+                                tint = LinkRed,
+                                modifier = Modifier.padding(8.dp).size(25.dp)
+                            )
+                        }
+                        Text(
+                            "00:10",
+                            modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp),
+                            color = Color.White,
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                    Text(
+                        "LinkTube test reel",
+                        color = Ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2
+                    )
+                }
+            }
             items(shorts) { short ->
                 Column(
                     modifier = Modifier.width(108.dp),
@@ -1174,14 +1242,14 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
 
 
 @Composable
-private fun ShortsPage() {
+private fun ShortsPage(onTestShortClick: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Shorts", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         Text("Short-form videos from creators across supported platforms.", color = Muted, fontSize = 13.sp)
-        ShortsStrip()
+        ShortsStrip(onTestShortClick = onTestShortClick)
     }
 }
 
