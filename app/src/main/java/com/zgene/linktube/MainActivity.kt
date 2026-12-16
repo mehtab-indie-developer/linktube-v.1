@@ -31,6 +31,13 @@ import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DrawerValue
+import androidx.compose.material3.ModalDrawerSheet
+import androidx.compose.material3.ModalNavigationDrawer
+import androidx.compose.material3.NavigationDrawerItem
+import androidx.compose.material3.rememberDrawerState
+import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -93,6 +100,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -242,6 +250,8 @@ private fun LinkTubeRoot() {
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
     val likedIds = remember { mutableStateListOf<Int>() }
+    val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    val scope = rememberCoroutineScope()
 
     LaunchedEffect(Unit) {
         delay(1450)
@@ -264,6 +274,31 @@ private fun LinkTubeRoot() {
             visible = !showIntro,
             modifier = Modifier.fillMaxSize(),
             enter = fadeIn(tween(180))
+        ) {
+        ModalNavigationDrawer(
+            drawerState = drawerState,
+            gesturesEnabled = browserPlatform == null && activeTab != "Open Web",
+            drawerContent = {
+                ModalDrawerSheet {
+                    Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 8.dp, vertical = 12.dp)) {
+                            Image(painter = painterResource(R.drawable.linktube_logo), contentDescription = "LinkTube logo", modifier = Modifier.size(46.dp), contentScale = ContentScale.Fit)
+                            Spacer(modifier = Modifier.width(10.dp))
+                            Text("LinkTube", color = Ink, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "Profile", "Settings").forEach { destination ->
+                            NavigationDrawerItem(
+                                label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
+                                selected = activeTab == destination,
+                                onClick = { activeTab = destination; platformPanelOpen = false; scope.launch { drawerState.close() } },
+                                modifier = Modifier.padding(vertical = 2.dp),
+                                icon = { Text(when (destination) { "Home" -> "⌂"; "Trending" -> "♨"; "Shorts" -> "▣"; "Subscriptions" -> "▤"; "Profile" -> "●"; else -> "•" }, color = if (activeTab == destination) LinkRed else LinkBlue, fontSize = 19.sp, fontWeight = FontWeight.Bold) }
+                            )
+                        }
+                    }
+                }
+            }
         ) {
         Scaffold(
             containerColor = PageBackground,
@@ -303,7 +338,8 @@ private fun LinkTubeRoot() {
                     LinkTubeHeader(
                         onSearch = { searchVisible = !searchVisible },
                         onNotifications = { activeTab = "Notifications" },
-                        onProfile = { activeTab = "Profile" }
+                        onProfile = { activeTab = "Profile" },
+                        onMenu = { scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() } }
                     )
 
                     if (!online) {
@@ -480,6 +516,7 @@ private fun LinkTubeRoot() {
                 }
             }
         }
+        }
 
         }
 
@@ -522,9 +559,11 @@ private fun LinkTubeIntro() {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            LinkTubeBrandMark(
-                progress = formationProgress,
-                modifier = Modifier.size(184.dp)
+            Image(
+                painter = painterResource(R.drawable.linktube_logo),
+                contentDescription = "Original LinkTube logo forming animation",
+                modifier = Modifier.size(184.dp).graphicsLayer { alpha = formationProgress; scaleX = 0.72f + 0.28f * formationProgress; scaleY = 0.72f + 0.28f * formationProgress },
+                contentScale = ContentScale.Fit
             )
             Spacer(modifier = Modifier.height(18.dp))
             AnimatedVisibility(
@@ -641,7 +680,8 @@ private fun DrawScope.drawPathReveal(
 private fun LinkTubeHeader(
     onSearch: () -> Unit,
     onNotifications: () -> Unit,
-    onProfile: () -> Unit
+    onProfile: () -> Unit,
+    onMenu: () -> Unit
 ) {
     Surface(color = Color.White, shadowElevation = 1.dp) {
         Row(
@@ -650,10 +690,8 @@ private fun LinkTubeHeader(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            LinkTubeBrandMark(
-                progress = 1f,
-                modifier = Modifier.size(36.dp)
-            )
+            IconButton(onClick = onMenu) { Text("☰", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.Bold) }
+            Image(painter = painterResource(R.drawable.linktube_logo), contentDescription = "Original LinkTube logo", modifier = Modifier.size(38.dp), contentScale = ContentScale.Fit)
             Spacer(modifier = Modifier.width(7.dp))
             Row(
                 modifier = Modifier.weight(1f),
