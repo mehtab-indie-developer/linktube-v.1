@@ -25,6 +25,8 @@ import androidx.compose.animation.scaleIn
 import androidx.compose.animation.scaleOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
@@ -47,6 +49,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
@@ -239,7 +242,7 @@ private fun LinkTubeRoot() {
     var selectedCategory by remember { mutableStateOf("All") }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
-    var platformPanelOpen by remember { mutableStateOf(false) }
+    var sideNavigationOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
@@ -252,14 +255,16 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || platformPanelOpen) {
+    BackHandler(enabled = sideNavigationOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
         when {
+            sideNavigationOpen -> sideNavigationOpen = false
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
             }
+            activeTab == "Features" -> activeTab = "Profile"
+            activeTab == "Profile" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
-            else -> platformPanelOpen = false
         }
     }
 
@@ -297,13 +302,10 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
                     LinkTubeNavigation(
                         selected = activeTab,
-                        onSelected = {
-                            activeTab = it
-                            platformPanelOpen = false
-                        }
+                        onSelected = { activeTab = it }
                     )
                 }
             }
@@ -326,9 +328,35 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                Column(
-                    modifier = Modifier.fillMaxSize()
-                ) {
+                if (activeTab == "Home") {
+                    LinkTubeReferenceHomeScreen(
+                        onMenu = { sideNavigationOpen = true },
+                        onProfile = { activeTab = "Profile" },
+                        onNotifications = { activeTab = "Notifications" },
+                        onPlayVideo = {
+                            browserPlatform = platforms.first()
+                            browserStartUrl = platforms.first().url
+                        },
+                        onOpenShorts = { activeTab = "Shorts" }
+                    )
+                } else if (activeTab == "Profile") {
+                    LinkTubeCreatorProfileScreen(
+                        onBack = { activeTab = "Home" },
+                        onFeatures = { activeTab = "Features" },
+                        onOpenVideo = {
+                            browserPlatform = platforms.first()
+                            browserStartUrl = platforms.first().url
+                        }
+                    )
+                } else if (activeTab == "Features") {
+                    LinkTubeFeaturesReferenceScreen(
+                        onBack = { activeTab = "Profile" },
+                        onJoin = { activeTab = "Home" }
+                    )
+                } else {
+                    Column(
+                        modifier = Modifier.fillMaxSize()
+                    ) {
                     LinkTubeHeader(
                         onSearch = { searchVisible = !searchVisible },
                         onNotifications = { activeTab = "Notifications" },
@@ -437,66 +465,6 @@ private fun LinkTubeRoot() {
                         else -> SectionPage(activeTab, "This LinkTube section will be built in the next UI stages.")
                     }
                 }
-
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomEnd)
-                        .padding(end = 14.dp, bottom = 12.dp)
-                ) {
-                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        AnimatedVisibility(
-                            visible = platformPanelOpen,
-                            enter = slideInVertically(
-                                initialOffsetY = { fullHeight -> fullHeight },
-                                animationSpec = tween(260)
-                            ) + fadeIn(tween(220)) + scaleIn(initialScale = 0.94f),
-                            exit = slideOutVertically(
-                                targetOffsetY = { fullHeight -> fullHeight },
-                                animationSpec = tween(200)
-                            ) + fadeOut(tween(160)) + scaleOut(targetScale = 0.96f)
-                        ) {
-                            PlatformPanel(
-                                onPlatform = { platform ->
-                                    browserPlatform = platform
-                                    browserStartUrl = platform.url
-                                    platformPanelOpen = false
-                                },
-                                onOpenWeb = {
-                                    browserPlatform = null
-                                    browserStartUrl = "https://www.google.com"
-                                    activeTab = "Open Web"
-                                    platformPanelOpen = false
-                                }
-                            )
-                        }
-
-                        Spacer(modifier = Modifier.height(9.dp))
-
-                        Surface(
-                            modifier = Modifier
-                                .size(58.dp)
-                                .clickable { platformPanelOpen = !platformPanelOpen },
-                            shape = CircleShape,
-                            color = LinkBlue,
-                            shadowElevation = 8.dp
-                        ) {
-                            Box(contentAlignment = Alignment.Center) {
-                                Text(
-                                    text = if (platformPanelOpen) "×" else "◎",
-                                    color = Color.White,
-                                    fontSize = 29.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
-                        Text(
-                            text = "Platforms",
-                            color = Ink,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(top = 2.dp)
-                        )
-                    }
                 }
 
                 if (activeTab == "Open Web") {
@@ -512,6 +480,61 @@ private fun LinkTubeRoot() {
         }
         }
 
+        }
+
+        AnimatedVisibility(
+            visible = sideNavigationOpen,
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(150)),
+            exit = fadeOut(tween(120))
+        ) {
+            Box(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black.copy(alpha = 0.38f))
+                        .clickable { sideNavigationOpen = false }
+                )
+                AnimatedVisibility(
+                    visible = sideNavigationOpen,
+                    modifier = Modifier.align(Alignment.CenterStart),
+                    enter = slideInHorizontally(
+                        initialOffsetX = { -it },
+                        animationSpec = tween(220)
+                    ),
+                    exit = slideOutHorizontally(
+                        targetOffsetX = { -it },
+                        animationSpec = tween(180)
+                    )
+                ) {
+                    Surface(
+                        modifier = Modifier
+                            .width(294.dp)
+                            .fillMaxHeight()
+                            .padding(top = 24.dp, bottom = 20.dp),
+                        shape = RoundedCornerShape(
+                            topEnd = 20.dp,
+                            bottomEnd = 20.dp
+                        ),
+                        color = Color.White,
+                        shadowElevation = 18.dp
+                    ) {
+                        LinkTubeSideNavigation(
+                            selected = activeTab,
+                            onNavigate = { destination ->
+                                sideNavigationOpen = false
+                                if (destination == "Platforms") {
+                                    browserPlatform = null
+                                    browserStartUrl = "https://www.google.com"
+                                    activeTab = "Open Web"
+                                } else {
+                                    activeTab = destination
+                                }
+                            }
+                        )
+                    }
+                }
+            }
         }
 
         AnimatedVisibility(
@@ -1006,37 +1029,71 @@ private fun PlatformPanel(
 
 @Composable
 private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
+    val brandIconRes = when (platform.name) {
+        "YouTube" -> R.drawable.ic_brand_youtube
+        "Instagram" -> R.drawable.ic_brand_instagram
+        "Facebook" -> R.drawable.ic_brand_facebook
+        "TikTok" -> R.drawable.ic_brand_tiktok
+        "X" -> R.drawable.ic_brand_x
+        "Reddit" -> R.drawable.ic_brand_reddit
+        "Twitch" -> R.drawable.ic_brand_twitch
+        "Vimeo" -> R.drawable.ic_brand_vimeo
+        "Discord" -> R.drawable.ic_brand_discord
+        "WhatsApp" -> R.drawable.ic_brand_whatsapp
+        "Telegram" -> R.drawable.ic_brand_telegram
+        else -> null
+    }
     Column(
         modifier = Modifier.width(55.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
-            modifier = Modifier.size(38.dp),
-            shape = CircleShape,
-            color = platform.color
+            modifier = Modifier.size(40.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF4F6FA),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8EBF2))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    platform.symbol,
-                    color = Color.White,
-                    fontSize = if (platform.symbol.length > 1) 13.sp else 19.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                if (brandIconRes != null) {
+                    Image(
+                        painter = painterResource(brandIconRes),
+                        contentDescription = "${platform.name} brand mark",
+                        modifier = Modifier.size(27.dp)
+                    )
+                } else {
+                    Text(
+                        when (platform.name) {
+                            "LinkedIn" -> "in"
+                            "Moj" -> "moj"
+                            "Josh" -> "JOSH"
+                            else -> platform.name.take(3)
+                        },
+                        color = platform.color,
+                        fontSize = if (platform.name == "Josh") 10.sp else 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(platform.name, color = Ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
 @Composable
 private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
+    val lastItem = if (selected == "Profile") {
+        Triple("Profile", Icons.Filled.AccountCircle, "Profile")
+    } else {
+        Triple("Library", Icons.Filled.VideoLibrary, "Library")
+    }
     val items = listOf(
         Triple("Home", Icons.Filled.Home, "Home"),
         Triple("Shorts", Icons.Filled.PlayArrow, "Shorts"),
         Triple("Create", Icons.Filled.Add, "Create"),
         Triple("Subscriptions", Icons.Filled.Subscriptions, "Subscriptions"),
-        Triple("Library", Icons.Filled.VideoLibrary, "Library")
+        lastItem
     )
     NavigationBar(containerColor = Color.White, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
         items.forEach { (label, icon, route) ->
