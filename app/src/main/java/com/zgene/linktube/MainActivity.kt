@@ -99,7 +99,11 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PathMeasure
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
@@ -492,23 +496,18 @@ private fun LinkTubeRoot() {
 
 @Composable
 private fun LinkTubeIntro() {
-    var markReady by remember { mutableStateOf(false) }
+    var startFormation by remember { mutableStateOf(false) }
     var wordReady by remember { mutableStateOf(false) }
-    val logoScale by animateFloatAsState(
-        targetValue = if (markReady) 1f else 0.82f,
-        animationSpec = tween(durationMillis = 650, easing = FastOutSlowInEasing),
-        label = "linkTubeLogoFormation"
-    )
-    val orbitProgress by animateFloatAsState(
-        targetValue = if (markReady) 270f else 0f,
-        animationSpec = tween(durationMillis = 850),
-        label = "linkTubeOrbit"
+    val formationProgress by animateFloatAsState(
+        targetValue = if (startFormation) 1f else 0f,
+        animationSpec = tween(durationMillis = 1080, easing = FastOutSlowInEasing),
+        label = "linkTubeBrandFormation"
     )
 
     LaunchedEffect(Unit) {
-        delay(80)
-        markReady = true
-        delay(430)
+        delay(60)
+        startFormation = true
+        delay(650)
         wordReady = true
     }
 
@@ -522,47 +521,18 @@ private fun LinkTubeIntro() {
             ),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.size(218.dp)) {
-            val stroke = Stroke(width = 8.dp.toPx(), cap = StrokeCap.Round)
-            drawArc(
-                color = LinkRed,
-                startAngle = -150f,
-                sweepAngle = orbitProgress * 0.58f,
-                useCenter = false,
-                style = stroke,
-                topLeft = androidx.compose.ui.geometry.Offset(9.dp.toPx(), 9.dp.toPx()),
-                size = androidx.compose.ui.geometry.Size(size.width - 18.dp.toPx(), size.height - 18.dp.toPx())
-            )
-            drawArc(
-                color = LinkBlue,
-                startAngle = 35f,
-                sweepAngle = orbitProgress * 0.58f,
-                useCenter = false,
-                style = stroke,
-                topLeft = androidx.compose.ui.geometry.Offset(9.dp.toPx(), 9.dp.toPx()),
-                size = androidx.compose.ui.geometry.Size(size.width - 18.dp.toPx(), size.height - 18.dp.toPx())
-            )
-        }
-
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-                painter = painterResource(id = R.drawable.linktube_logo),
-                contentDescription = "LinkTube logo",
-                modifier = Modifier
-                    .size(156.dp)
-                    .graphicsLayer {
-                        scaleX = logoScale
-                        scaleY = logoScale
-                    },
-                contentScale = ContentScale.Fit
+            LinkTubeBrandMark(
+                progress = formationProgress,
+                modifier = Modifier.size(184.dp)
             )
-            Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(18.dp))
             AnimatedVisibility(
                 visible = wordReady,
-                enter = fadeIn(tween(300)) + slideInVertically(initialOffsetY = { it / 3 })
+                enter = fadeIn(tween(340)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Row {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Link", color = Color.White, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Tube", color = LinkRed, fontSize = 36.sp, fontWeight = FontWeight.ExtraBold)
                     }
@@ -580,6 +550,92 @@ private fun LinkTubeIntro() {
     }
 }
 
+/**
+ * The LinkTube symbol is drawn from native Compose vector paths.
+ * No raster logo is cropped, scaled, or displayed by this component.
+ */
+@Composable
+private fun LinkTubeBrandMark(
+    progress: Float = 1f,
+    modifier: Modifier = Modifier
+) {
+    Canvas(modifier = modifier) {
+        val sx = size.width / 100f
+        val sy = size.height / 100f
+        val unit = minOf(sx, sy)
+        val strokeWidth = 9.5f * unit
+
+        val redLink = Path().apply {
+            moveTo(12f * sx, 61f * sy)
+            cubicTo(4f * sx, 51f * sy, 8f * sx, 35f * sy, 22f * sx, 28f * sy)
+            cubicTo(34f * sx, 22f * sy, 45f * sx, 28f * sy, 55f * sx, 39f * sy)
+            lineTo(68f * sx, 51f * sy)
+            cubicTo(73f * sx, 56f * sy, 80f * sx, 55f * sy, 87f * sx, 47f * sy)
+        }
+
+        val blueWhiteLink = Path().apply {
+            moveTo(88f * sx, 39f * sy)
+            cubicTo(96f * sx, 50f * sy, 91f * sx, 65f * sy, 77f * sx, 72f * sy)
+            cubicTo(64f * sx, 79f * sy, 53f * sx, 71f * sy, 43f * sx, 60f * sy)
+            lineTo(31f * sx, 48f * sy)
+            cubicTo(26f * sx, 43f * sy, 20f * sx, 45f * sy, 13f * sx, 53f * sy)
+        }
+
+        val redProgress = (progress / 0.70f).coerceIn(0f, 1f)
+        val blueProgress = ((progress - 0.12f) / 0.72f).coerceIn(0f, 1f)
+
+        drawPathReveal(redLink, redProgress, LinkRed, strokeWidth)
+        drawPathReveal(blueWhiteLink, blueProgress, LinkBlue, strokeWidth * 1.12f)
+        drawPathReveal(blueWhiteLink, blueProgress, Color.White, strokeWidth * 0.68f)
+
+        val playReveal = ((progress - 0.48f) / 0.38f).coerceIn(0f, 1f)
+        if (playReveal > 0f) {
+            val playOutline = Path().apply {
+                moveTo(35f * sx, 24f * sy)
+                cubicTo(35f * sx, 20f * sy, 39f * sx, 18f * sy, 43f * sx, 21f * sy)
+                lineTo(72f * sx, 44f * sy)
+                cubicTo(77f * sx, 48f * sy, 77f * sx, 52f * sy, 72f * sx, 56f * sy)
+                lineTo(43f * sx, 79f * sy)
+                cubicTo(39f * sx, 82f * sy, 35f * sx, 80f * sy, 35f * sx, 76f * sy)
+                close()
+            }
+            drawPath(playOutline, Color.White.copy(alpha = playReveal))
+
+            val playCore = Path().apply {
+                moveTo(47f * sx, 37f * sy)
+                lineTo(64f * sx, 50f * sy)
+                lineTo(47f * sx, 63f * sy)
+                close()
+            }
+            drawPath(playCore, LinkRed.copy(alpha = playReveal))
+        }
+    }
+}
+
+private fun DrawScope.drawPathReveal(
+    path: Path,
+    progress: Float,
+    color: Color,
+    strokeWidth: Float
+) {
+    if (progress <= 0f) return
+    val measure = PathMeasure()
+    measure.setPath(path, false)
+    val segment = Path()
+    val endDistance = measure.length * progress.coerceIn(0f, 1f)
+    if (measure.getSegment(0f, endDistance, segment, true)) {
+        drawPath(
+            path = segment,
+            color = color,
+            style = Stroke(
+                width = strokeWidth,
+                cap = StrokeCap.Round,
+                join = StrokeJoin.Round
+            )
+        )
+    }
+}
+
 
 @Composable
 private fun LinkTubeHeader(
@@ -594,11 +650,9 @@ private fun LinkTubeHeader(
                 .padding(horizontal = 12.dp, vertical = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(id = R.drawable.linktube_logo),
-                contentDescription = "LinkTube logo",
-                modifier = Modifier.size(42.dp),
-                contentScale = ContentScale.Fit
+            LinkTubeBrandMark(
+                progress = 1f,
+                modifier = Modifier.size(36.dp)
             )
             Spacer(modifier = Modifier.width(7.dp))
             Row(
@@ -733,12 +787,18 @@ private fun FeaturedVideoCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(R.drawable.linktube_logo),
-                contentDescription = "LinkTube creator",
-                modifier = Modifier.size(42.dp).clip(CircleShape),
-                contentScale = ContentScale.Crop
-            )
+            Box(
+                modifier = Modifier
+                    .size(42.dp)
+                    .clip(CircleShape)
+                    .background(Brush.linearGradient(listOf(LinkRed, LinkBlue))),
+                contentAlignment = Alignment.Center
+            ) {
+                LinkTubeBrandMark(
+                    progress = 1f,
+                    modifier = Modifier.size(31.dp)
+                )
+            }
             Spacer(modifier = Modifier.width(9.dp))
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
