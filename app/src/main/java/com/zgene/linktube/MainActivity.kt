@@ -1107,40 +1107,48 @@ private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
             .clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
+        val brandIconRes = when (platform.name) {
+            "YouTube" -> R.drawable.ic_brand_youtube
+            "Instagram" -> R.drawable.ic_brand_instagram
+            "Facebook" -> R.drawable.ic_brand_facebook
+            "TikTok" -> R.drawable.ic_brand_tiktok
+            "X" -> R.drawable.ic_brand_x
+            "Reddit" -> R.drawable.ic_brand_reddit
+            "Twitch" -> R.drawable.ic_brand_twitch
+            "Vimeo" -> R.drawable.ic_brand_vimeo
+            "Discord" -> R.drawable.ic_brand_discord
+            "WhatsApp" -> R.drawable.ic_brand_whatsapp
+            "Telegram" -> R.drawable.ic_brand_telegram
+            else -> null
+        }
         Surface(
             modifier = Modifier.size(40.dp),
-            shape = RoundedCornerShape(if (platform.name == "YouTube") 12.dp else 14.dp),
-            color = platform.color
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF4F6FA),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8EBF2))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                val glyph = when (platform.name) {
-                    "YouTube" -> "▶"
-                    "Instagram" -> "◎"
-                    "Facebook" -> "f"
-                    "TikTok" -> "♪"
-                    "X" -> "𝕏"
-                    "Reddit" -> "●"
-                    "Twitch" -> "▣"
-                    "Vimeo" -> "v"
-                    "Discord" -> "☻"
-                    "WhatsApp" -> "☎"
-                    "Telegram" -> "➤"
-                    "LinkedIn" -> "in"
-                    "Moj" -> "M"
-                    "Josh" -> "J"
-                    else -> platform.symbol
+                if (brandIconRes != null) {
+                    Image(
+                        painter = painterResource(brandIconRes),
+                        contentDescription = "${platform.name} official brand mark",
+                        modifier = Modifier.size(27.dp)
+                    )
+                } else {
+                    // Keep unavailable marks as text wordmarks rather than inventing logo glyphs.
+                    Text(
+                        when (platform.name) {
+                            "LinkedIn" -> "in"
+                            "Moj" -> "moj"
+                            "Josh" -> "JOSH"
+                            else -> platform.name.take(3)
+                        },
+                        color = platform.color,
+                        fontSize = if (platform.name == "Josh") 10.sp else 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
                 }
-                Text(
-                    glyph,
-                    color = Color.White,
-                    fontSize = when (platform.name) {
-                        "LinkedIn" -> 16.sp
-                        "Facebook", "Vimeo", "Moj", "Josh" -> 25.sp
-                        "Instagram", "Reddit", "Discord" -> 23.sp
-                        else -> 20.sp
-                    },
-                    fontWeight = FontWeight.Black
-                )
             }
         }
         Spacer(modifier = Modifier.height(5.dp))
