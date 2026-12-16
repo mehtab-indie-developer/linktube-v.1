@@ -71,7 +71,7 @@ private val ReelMuted = Color(0xFFD7DAE2)
  * Full-screen, browser-free Reel-style player for one direct MP4 test Short.
  * It creates the native Media3 player only while this screen is open.
  */
-@OptIn(UnstableApi::class)
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 fun NativeShortReelScreen(onClose: () -> Unit) {
     val context = LocalContext.current
