@@ -849,14 +849,28 @@ private fun SectionPage(title: String, message: String) {
 }
 
 @Composable
-private fun OfflineNotice() {
+private fun OfflineNotice(onRetry: (() -> Unit)? = null) {
     Row(
         modifier = Modifier.fillMaxWidth().background(Color(0xFFFFF0F0)).padding(horizontal = 14.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically
     ) {
         Text("●", color = LinkRed, fontSize = 12.sp)
         Spacer(modifier = Modifier.width(8.dp))
-        Text("You're offline. Some features may be unavailable.", color = Color(0xFF8C2430), fontSize = 11.sp, modifier = Modifier.weight(1f))
+        Text(
+            "You're offline. Some features may be unavailable.",
+            color = Color(0xFF8C2430),
+            fontSize = 11.sp,
+            modifier = Modifier.weight(1f)
+        )
+        if (onRetry != null) {
+            Text(
+                "Retry",
+                color = LinkBlue,
+                fontSize = 11.sp,
+                fontWeight = FontWeight.Bold,
+                modifier = Modifier.clickable(onClick = onRetry)
+            )
+        }
     }
 }
 
