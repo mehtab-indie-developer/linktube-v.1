@@ -253,6 +253,7 @@ private fun LinkTubeRoot() {
     var selectedCategory by remember { mutableStateOf("All") }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var platformPanelOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
@@ -265,8 +266,9 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
+    BackHandler(enabled = platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
         when {
+            platformPanelOpen -> platformPanelOpen = false
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
@@ -307,6 +309,7 @@ private fun LinkTubeRoot() {
                                     } else {
                                         activeTab = destination
                                     }
+                                    platformPanelOpen = false
                                     scope.launch { drawerState.close() }
                                 },
                                 modifier = Modifier.padding(vertical = 2.dp),
@@ -353,7 +356,7 @@ private fun LinkTubeRoot() {
                 if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
                     LinkTubeNavigation(
                         selected = activeTab,
-                        onSelected = { activeTab = it }
+                        onSelected = { activeTab = it; platformPanelOpen = false }
                     )
                 }
             }
@@ -512,6 +515,75 @@ private fun LinkTubeRoot() {
                         onBack = { activeTab = "Home" }
                     )
                 }
+
+                // Floating platform launcher stays above bottom navigation on the Home experience.
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = 14.dp, bottom = 14.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            AnimatedVisibility(
+                                visible = platformPanelOpen,
+                                enter = slideInVertically(
+                                    initialOffsetY = { it },
+                                    animationSpec = tween(260)
+                                ) + fadeIn(tween(220)) + scaleIn(initialScale = 0.94f),
+                                exit = slideOutVertically(
+                                    targetOffsetY = { it },
+                                    animationSpec = tween(200)
+                                ) + fadeOut(tween(160)) + scaleOut(targetScale = 0.96f)
+                            ) {
+                                PlatformPanel(
+                                    onPlatform = { platform ->
+                                        platformPanelOpen = false
+                                        browserPlatform = platform
+                                        browserStartUrl = platform.url
+                                    },
+                                    onOpenWeb = {
+                                        platformPanelOpen = false
+                                        browserPlatform = null
+                                        browserStartUrl = "https://www.google.com"
+                                        activeTab = "Open Web"
+                                    }
+                                )
+                            }
+
+                            Spacer(modifier = Modifier.height(8.dp))
+
+                            Surface(
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .clickable { platformPanelOpen = !platformPanelOpen },
+                                shape = CircleShape,
+                                color = Color.Transparent,
+                                shadowElevation = 12.dp
+                            ) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .background(Brush.linearGradient(listOf(LinkRed, LinkBlue))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Filled.Apps,
+                                        contentDescription = "Show all platforms",
+                                        tint = Color.White,
+                                        modifier = Modifier.size(27.dp)
+                                    )
+                                }
+                            }
+                            Text(
+                                text = "Platforms",
+                                color = Ink,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                }
                 }
             }
         }
@@ -614,7 +686,7 @@ private fun LinkTubeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onMenu, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Filled.Menu, contentDescription = "Open navigation", tint = Ink, modifier = Modifier.size(24.dp))
+                Icon(Icons.Filled.MoreVert, contentDescription = "Open left navigation", tint = Ink, modifier = Modifier.size(27.dp))
             }
             Image(
                 painter = painterResource(R.drawable.linktube_wordmark),
