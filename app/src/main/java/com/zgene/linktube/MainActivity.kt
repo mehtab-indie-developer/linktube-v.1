@@ -4,7 +4,7 @@ import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
-import android.net.Uri
+import java.net.URI
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
@@ -691,6 +691,7 @@ private fun FeaturedVideoCard(
                 .fillMaxWidth()
                 .height(208.dp)
                 .clip(RoundedCornerShape(13.dp))
+                .clickable(onClick = onSource)
         ) {
             Image(
                 painter = painterResource(R.drawable.home_featured),
@@ -698,18 +699,20 @@ private fun FeaturedVideoCard(
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
-            Surface(
-                modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
-                shape = RoundedCornerShape(5.dp),
-                color = LinkRed
-            ) {
-                Text(
-                    "▶ LIVE",
-                    color = Color.White,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                )
+            if (video.live) {
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                    shape = RoundedCornerShape(5.dp),
+                    color = LinkRed
+                ) {
+                    Text(
+                        "▶ LIVE",
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
             }
             Surface(
                 modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp),
@@ -740,7 +743,7 @@ private fun FeaturedVideoCard(
             Column(modifier = Modifier.weight(1f)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text(
-                        "Welcome to LinkTube — Explore, Enjoy & More!",
+                        video.title,
                         color = Ink,
                         fontSize = 14.sp,
                         fontWeight = FontWeight.Bold,
@@ -748,11 +751,13 @@ private fun FeaturedVideoCard(
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f, fill = false)
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Icon(Icons.Filled.Verified, contentDescription = "Verified", tint = LinkBlue, modifier = Modifier.size(16.dp))
+                    if (video.creator == "LinkTube Creators") {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        Icon(Icons.Filled.Verified, contentDescription = "Verified", tint = LinkBlue, modifier = Modifier.size(16.dp))
+                    }
                 }
                 Text(
-                    "LinkTube  •  2.5M views  •  1 day ago",
+                    "${video.creator}  •  ${video.views}  •  ${video.age}",
                     color = Muted,
                     fontSize = 10.sp
                 )
@@ -1111,7 +1116,6 @@ private fun LinkTubeBrowser(
     online: Boolean,
     onBack: () -> Unit
 ) {
-    val context = LocalContext.current
     var address by remember(startUrl) { mutableStateOf(startUrl) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
@@ -1296,14 +1300,22 @@ private fun LinkTubeBrowser(
     }
 }
 
-private fun normalizeWebAddress(input: String): String? {
+internal fun normalizeWebAddress(input: String): String? {
     val raw = input.trim()
-    if (raw.isEmpty()) return null
-    val candidate = if (raw.startsWith("https://", true) || raw.startsWith("http://", true)) raw else "https://$raw"
-    val uri = runCatching { Uri.parse(candidate) }.getOrNull() ?: return null
-    if (uri.scheme !in listOf("https", "http")) return null
-    if (uri.host.isNullOrBlank()) return null
-    return uri.toString()
+    if (raw.isEmpty() || raw.any(Char::isWhitespace)) return null
+
+    val candidate = if (raw.contains("://")) raw else "https://$raw"
+    val uri = runCatching { URI(candidate) }.getOrNull() ?: return null
+    val scheme = uri.scheme ?: return null
+
+    if (!scheme.equals("https", ignoreCase = true) &&
+        !scheme.equals("http", ignoreCase = true)
+    ) return null
+
+    if (uri.host.isNullOrBlank() || uri.rawUserInfo != null) return null
+    if (uri.port !in -1..65535) return null
+
+    return uri.toASCIIString()
 }
 
 @Preview(showBackground = true)
