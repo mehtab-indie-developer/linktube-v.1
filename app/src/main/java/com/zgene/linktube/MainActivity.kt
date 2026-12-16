@@ -1089,25 +1089,54 @@ private fun PlatformPanel(
 
 @Composable
 private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
+    val brandIconRes = when (platform.name) {
+        "YouTube" -> R.drawable.ic_brand_youtube
+        "Instagram" -> R.drawable.ic_brand_instagram
+        "Facebook" -> R.drawable.ic_brand_facebook
+        "TikTok" -> R.drawable.ic_brand_tiktok
+        "X" -> R.drawable.ic_brand_x
+        "Reddit" -> R.drawable.ic_brand_reddit
+        "Twitch" -> R.drawable.ic_brand_twitch
+        "Vimeo" -> R.drawable.ic_brand_vimeo
+        "Discord" -> R.drawable.ic_brand_discord
+        "WhatsApp" -> R.drawable.ic_brand_whatsapp
+        "Telegram" -> R.drawable.ic_brand_telegram
+        else -> null
+    }
     Column(
         modifier = Modifier.width(55.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
-            modifier = Modifier.size(38.dp),
-            shape = CircleShape,
-            color = platform.color
+            modifier = Modifier.size(40.dp),
+            shape = RoundedCornerShape(12.dp),
+            color = Color(0xFFF4F6FA),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE8EBF2))
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    platform.symbol,
-                    color = Color.White,
-                    fontSize = if (platform.symbol.length > 1) 13.sp else 19.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                if (brandIconRes != null) {
+                    Image(
+                        painter = painterResource(brandIconRes),
+                        contentDescription = "${platform.name} brand mark",
+                        modifier = Modifier.size(27.dp)
+                    )
+                } else {
+                    Text(
+                        when (platform.name) {
+                            "LinkedIn" -> "in"
+                            "Moj" -> "moj"
+                            "Josh" -> "JOSH"
+                            else -> platform.name.take(3)
+                        },
+                        color = platform.color,
+                        fontSize = if (platform.name == "Josh") 10.sp else 15.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
-        Spacer(modifier = Modifier.height(4.dp))
+        Spacer(modifier = Modifier.height(5.dp))
         Text(platform.name, color = Ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
