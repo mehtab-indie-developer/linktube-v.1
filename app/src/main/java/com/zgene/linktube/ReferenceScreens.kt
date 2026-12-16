@@ -77,34 +77,47 @@ internal fun LinkTubeReferenceHomeScreen(
     var saved by remember { mutableStateOf(false) }
     var downloadQueued by remember { mutableStateOf(false) }
     val context = androidx.compose.ui.platform.LocalContext.current
-    val categories = listOf("All", "Gaming", "Music", "Live", "Education", "Technology", "Sports")
+    val categories = listOf(
+        "All", "Gaming", "Music", "Live", "Action", "Comedy",
+        "Sports", "Education", "Reviews", "Technology", "Recently Uploaded"
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(RefBackground)
+            .background(Color.White)
     ) {
-        Surface(color = Color.White, shadowElevation = 2.dp) {
+        Surface(color = Color.White, shadowElevation = 1.dp) {
             Column {
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = 15.dp, end = 7.dp, top = 9.dp, bottom = 7.dp),
+                        .padding(start = 14.dp, end = 8.dp, top = 7.dp, bottom = 7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    RefBrandLogo()
-                    Spacer(Modifier.width(8.dp))
-                    Text("Link", color = RefBlue, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Tube", color = RefRed, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                    RefBrandLogo(size = 36)
+                    Spacer(Modifier.width(7.dp))
+                    Text("Link", color = RefBlue, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Tube", color = RefRed, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(Modifier.weight(1f))
                     IconButton(onClick = { searchOpen = !searchOpen }) {
-                        Icon(Icons.Filled.Search, contentDescription = "Search", tint = RefInk)
+                        Icon(Icons.Filled.Search, contentDescription = "Search", tint = RefInk, modifier = Modifier.size(26.dp))
                     }
-                    IconButton(onClick = onNotifications) {
-                        Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = RefInk)
+                    Box {
+                        IconButton(onClick = onNotifications) {
+                            Icon(Icons.Filled.Notifications, contentDescription = "Notifications", tint = RefInk, modifier = Modifier.size(25.dp))
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.TopEnd)
+                                .padding(top = 5.dp, end = 5.dp)
+                                .size(8.dp)
+                                .clip(CircleShape)
+                                .background(RefRed)
+                        )
                     }
                     IconButton(onClick = onProfile) {
-                        Icon(Icons.Filled.AccountCircle, contentDescription = "Creator profile", tint = RefBlue, modifier = Modifier.size(30.dp))
+                        Icon(Icons.Filled.AccountCircle, contentDescription = "Creator profile", tint = RefBlue, modifier = Modifier.size(33.dp))
                     }
                 }
                 if (searchOpen) {
@@ -126,141 +139,180 @@ internal fun LinkTubeReferenceHomeScreen(
             modifier = Modifier
                 .fillMaxWidth()
                 .background(Color.White),
-            contentPadding = PaddingValues(horizontal = 13.dp, vertical = 10.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             items(categories) { category ->
-                FilterChip(
-                    selected = selectedCategory == category,
-                    onClick = { selectedCategory = category },
-                    label = { Text(category, fontSize = 12.sp, fontWeight = FontWeight.SemiBold) }
-                )
+                val active = selectedCategory == category
+                Box(
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(
+                            if (active) Brush.horizontalGradient(listOf(RefRed, RefBlue))
+                            else Brush.horizontalGradient(listOf(Color(0xFFF0F1F5), Color(0xFFF0F1F5)))
+                        )
+                        .clickable { selectedCategory = category }
+                        .padding(horizontal = 18.dp, vertical = 11.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        category,
+                        color = if (active) Color.White else RefInk,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1
+                    )
+                }
             }
         }
 
         LazyColumn(
-            modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 13.dp, bottom = 18.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp)
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.White),
+            contentPadding = PaddingValues(start = 13.dp, end = 13.dp, top = 10.dp, bottom = 16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             item {
-                Box(
+                Image(
+                    painter = painterResource(R.drawable.home_featured),
+                    contentDescription = "Featured LinkTube video",
+                    contentScale = ContentScale.Crop,
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(218.dp)
-                        .clip(RoundedCornerShape(18.dp))
+                        .aspectRatio(16f / 9f)
+                        .clip(RoundedCornerShape(17.dp))
                         .clickable(onClick = onPlayVideo)
-                ) {
-                    Image(
-                        painter = painterResource(R.drawable.home_featured),
-                        contentDescription = "Featured video thumbnail",
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.54f))))
-                    )
-                    Surface(
-                        modifier = Modifier.align(Alignment.TopStart).padding(11.dp),
-                        color = RefRed,
-                        shape = RoundedCornerShape(6.dp)
-                    ) {
-                        Text("FEATURED", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
-                    }
-                    Surface(
-                        modifier = Modifier.align(Alignment.BottomEnd).padding(10.dp),
-                        color = Color.Black.copy(alpha = 0.82f),
-                        shape = RoundedCornerShape(5.dp)
-                    ) {
-                        Text("12:45", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                    }
-                    Column(
-                        modifier = Modifier.align(Alignment.BottomStart).padding(14.dp)
-                    ) {
-                        Text("LINKTUBE ORIGINAL", color = Color.White.copy(alpha = 0.88f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.5.sp)
-                        Text("Discover a world of videos", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2)
-                    }
-                }
+                )
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
                     RefAvatar(initials = "LT", size = 43)
                     Spacer(Modifier.width(10.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text("Welcome to LinkTube", color = RefInk, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text(
+                                "Welcome to LinkTube – Explore, Enjoy & More!",
+                                color = RefInk,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                                modifier = Modifier.weight(1f, fill = false)
+                            )
                             Spacer(Modifier.width(4.dp))
                             Icon(Icons.Filled.Verified, contentDescription = "Verified creator", tint = RefBlue, modifier = Modifier.size(15.dp))
                         }
-                        Text("LinkTube Creators  •  24K views  •  1 hour ago", color = RefMuted, fontSize = 10.sp)
+                        Text(
+                            "LinkTube  •  2.5M views  •  1 day ago",
+                            color = RefMuted,
+                            fontSize = 10.sp,
+                            maxLines = 1
+                        )
                     }
                     Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = RefMuted)
                 }
             }
             item {
-                Row(horizontalArrangement = Arrangement.spacedBy(7.dp), verticalAlignment = Alignment.CenterVertically) {
-                    HomeAction(
-                        Icons.Filled.ThumbUp, if (liked) "245K+" else "245K",
-                        modifier = Modifier.weight(1.2f), selected = liked,
-                        onClick = { liked = !liked; if (liked) disliked = false }
-                    )
-                    HomeAction(
-                        Icons.Filled.ThumbDown, "Dislike",
-                        modifier = Modifier.weight(1f), selected = disliked,
-                        onClick = { disliked = !disliked; if (disliked) liked = false }
-                    )
-                    HomeAction(
-                        Icons.Filled.Share, "Share", modifier = Modifier.weight(1f),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    HomeLikeAction(
+                        modifier = Modifier.weight(1f),
+                        selected = liked,
                         onClick = {
-                            val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(android.content.Intent.EXTRA_TEXT, "Discover videos on LinkTube")
-                            }
-                            context.startActivity(android.content.Intent.createChooser(send, "Share LinkTube"))
+                            liked = !liked
+                            if (liked) disliked = false
                         }
                     )
-                    HomeAction(
-                        Icons.Filled.Download, if (downloadQueued) "Queued" else "Download",
-                        modifier = Modifier.weight(1f), selected = downloadQueued,
-                        onClick = { downloadQueued = !downloadQueued }
-                    )
-                    HomeAction(
-                        Icons.Filled.BookmarkBorder, if (saved) "Saved" else "Save",
-                        modifier = Modifier.weight(1f), selected = saved,
-                        onClick = { saved = !saved }
-                    )
+                    HomeIconAction(Icons.Filled.ThumbDown, "Dislike", disliked) {
+                        disliked = !disliked
+                        if (disliked) liked = false
+                    }
+                    HomeIconAction(Icons.Filled.Share, "Share") {
+                        val send = android.content.Intent(android.content.Intent.ACTION_SEND).apply {
+                            type = "text/plain"
+                            putExtra(android.content.Intent.EXTRA_TEXT, "Discover videos on LinkTube")
+                        }
+                        runCatching {
+                            context.startActivity(android.content.Intent.createChooser(send, "Share LinkTube"))
+                        }
+                    }
+                    HomeIconAction(Icons.Filled.Download, "Download", downloadQueued) {
+                        downloadQueued = !downloadQueued
+                    }
+                    HomeIconAction(Icons.Filled.BookmarkBorder, "Save", saved) {
+                        saved = !saved
+                    }
                 }
             }
             item {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Shorts", color = RefInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                    Spacer(Modifier.weight(1f))
-                    TextButton(onClick = onOpenShorts) { Text("See all  →", color = RefBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp) }
-                }
-                LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    items(
-                        listOf(
-                            Triple(R.drawable.short_creator, "Creator moments", "64M views"),
-                            Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
-                            Triple(R.drawable.short_kitten_art, "Cute discoveries", "28M views")
-                        )
-                    ) { short ->
-                        Column(modifier = Modifier.width(122.dp)) {
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .height(164.dp)
-                                    .clip(RoundedCornerShape(13.dp))
-                                    .clickable(onClick = onOpenShorts)
-                            ) {
-                                Image(painterResource(short.first), contentDescription = short.second, contentScale = ContentScale.Crop, modifier = Modifier.fillMaxSize())
-                                Icon(Icons.Filled.PlayArrow, contentDescription = "Play short", tint = Color.White, modifier = Modifier.align(Alignment.Center).size(34.dp))
-                                Text(short.third, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.align(Alignment.BottomStart).padding(8.dp))
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text("▶", color = RefRed, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Spacer(Modifier.width(8.dp))
+                            Text("Shorts", color = RefInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = onOpenShorts) {
+                            Text("See all  →", color = RefBlue, fontWeight = FontWeight.Bold, fontSize = 12.sp)
+                        }
+                    }
+                    LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        items(
+                            listOf(
+                                Triple(R.drawable.short_creator, "Creator moments", "64M views"),
+                                Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
+                                Triple(R.drawable.short_kitten_art, "Cute discoveries", "28M views")
+                            )
+                        ) { short ->
+                            Column(modifier = Modifier.width(105.dp)) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxWidth()
+                                        .height(178.dp)
+                                        .clip(RoundedCornerShape(13.dp))
+                                        .clickable(onClick = onOpenShorts)
+                                ) {
+                                    Image(
+                                        painter = painterResource(short.first),
+                                        contentDescription = short.second,
+                                        contentScale = ContentScale.Crop,
+                                        modifier = Modifier.fillMaxSize()
+                                    )
+                                    if (short.first == R.drawable.short_kitten_art) {
+                                        Icon(
+                                            Icons.Filled.PlayArrow,
+                                            contentDescription = "Play short",
+                                            tint = Color.White,
+                                            modifier = Modifier.align(Alignment.Center).size(34.dp)
+                                        )
+                                        Text(
+                                            short.third,
+                                            color = Color.White,
+                                            fontSize = 10.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            modifier = Modifier.align(Alignment.BottomStart).padding(8.dp)
+                                        )
+                                    }
+                                }
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    short.second,
+                                    color = RefInk,
+                                    fontSize = 10.sp,
+                                    fontWeight = FontWeight.SemiBold,
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis
+                                )
                             }
-                            Spacer(Modifier.height(5.dp))
-                            Text(short.second, color = RefInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2)
                         }
                     }
                 }
@@ -268,9 +320,9 @@ internal fun LinkTubeReferenceHomeScreen(
             item {
                 if (selectedCategory == "All" || selectedCategory == "Gaming" || selectedCategory == "Technology") {
                     HomeFeedCard(
-                        title = "The biggest gaming moments you should not miss",
-                        creator = "GameVerse",
-                        views = "18K views  •  3 hours ago",
+                        title = "Next Level Gaming on LinkTube!",
+                        creator = "LinkTube",
+                        views = "3.2M views  •  2 days ago",
                         image = R.drawable.short_gaming,
                         onClick = onPlayVideo
                     )
@@ -279,14 +331,66 @@ internal fun LinkTubeReferenceHomeScreen(
             item {
                 if (selectedCategory == "All" || selectedCategory == "Music" || selectedCategory == "Live") {
                     HomeFeedCard(
-                        title = "Live music and performances from around the world",
-                        creator = "Music Studio",
-                        views = "8.6K watching  •  Live now",
+                        title = "Feel the Music with LinkTube",
+                        creator = "LinkTube",
+                        views = "1.8M views  •  3 days ago",
                         image = R.drawable.short_creator,
                         onClick = onPlayVideo
                     )
                 }
             }
+        }
+    }
+}
+
+@Composable
+private fun HomeLikeAction(
+    modifier: Modifier = Modifier,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = modifier.height(42.dp).clickable(onClick = onClick),
+        shape = RoundedCornerShape(24.dp),
+        color = RefRed
+    ) {
+        Box(
+            modifier = Modifier.background(Brush.horizontalGradient(listOf(RefRed, RefBlue))),
+            contentAlignment = Alignment.Center
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Icon(Icons.Filled.ThumbUp, contentDescription = "Like video", tint = Color.White, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(7.dp))
+                Text(
+                    if (selected) "245K+" else "245K",
+                    color = Color.White,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HomeIconAction(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    selected: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.size(43.dp).clickable(onClick = onClick),
+        shape = CircleShape,
+        color = if (selected) Color(0xFFE5EDFF) else Color(0xFFF1F2F6)
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                icon,
+                contentDescription = label,
+                tint = if (selected) RefBlue else RefInk,
+                modifier = Modifier.size(20.dp)
+            )
         }
     }
 }
