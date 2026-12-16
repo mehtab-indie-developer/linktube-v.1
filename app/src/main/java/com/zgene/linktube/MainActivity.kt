@@ -710,8 +710,17 @@ private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
     ) {
         items(categories) { category ->
             val active = selected == category
+            val interaction = remember { MutableInteractionSource() }
+            val hovered by interaction.collectIsHoveredAsState()
+            val scale by animateFloatAsState(
+                targetValue = if (hovered || active) 1.04f else 1f,
+                animationSpec = tween(150),
+                label = "categoryHoverScale"
+            )
             Box(
                 modifier = Modifier
+                    .hoverable(interaction)
+                    .graphicsLayer { scaleX = scale; scaleY = scale }
                     .clip(RoundedCornerShape(22.dp))
                     .background(
                         if (active) Brush.horizontalGradient(listOf(LinkRed, LinkBlue))
@@ -749,6 +758,7 @@ private fun FeaturedVideoCard(
                 .fillMaxWidth()
                 .height(208.dp)
                 .clip(RoundedCornerShape(13.dp))
+                .hoverable(remember { MutableInteractionSource() })
                 .clickable(onClick = onSource)
         ) {
             Image(
@@ -897,10 +907,19 @@ private fun ShortsStrip() {
                     modifier = Modifier.width(116.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
                 ) {
+                    val shortInteraction = remember { MutableInteractionSource() }
+                    val shortHovered by shortInteraction.collectIsHoveredAsState()
+                    val shortScale by animateFloatAsState(
+                        targetValue = if (shortHovered) 1.035f else 1f,
+                        animationSpec = tween(150),
+                        label = "shortHoverScale"
+                    )
                     Box(
                         modifier = Modifier
                             .fillMaxWidth()
                             .height(166.dp)
+                            .hoverable(shortInteraction)
+                            .graphicsLayer { scaleX = shortScale; scaleY = shortScale }
                             .clip(RoundedCornerShape(12.dp))
                     ) {
                         Image(
@@ -938,8 +957,18 @@ private fun LinkTubeVideoCard(
     onLike: () -> Unit,
     onSource: () -> Unit
 ) {
+    val cardInteraction = remember { MutableInteractionSource() }
+    val cardHovered by cardInteraction.collectIsHoveredAsState()
+    val cardScale by animateFloatAsState(
+        targetValue = if (cardHovered) 1.012f else 1f,
+        animationSpec = tween(170),
+        label = "videoCardHoverScale"
+    )
     Card(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .hoverable(cardInteraction)
+            .graphicsLayer { scaleX = cardScale; scaleY = cardScale },
         shape = RoundedCornerShape(15.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
