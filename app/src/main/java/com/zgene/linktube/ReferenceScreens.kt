@@ -707,24 +707,16 @@ internal fun LinkTubeSideNavigation(
             .verticalScroll(rememberScrollState())
             .padding(horizontal = 14.dp)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 20.dp, bottom = 16.dp),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(start = 2.dp, top = 18.dp, bottom = 14.dp)
         ) {
             Image(
-                painter = painterResource(R.drawable.linktube_logo),
-                contentDescription = "LinkTube logo",
+                painter = painterResource(R.drawable.linktube_wordmark),
+                contentDescription = "LinkTube",
                 contentScale = ContentScale.Fit,
-                modifier = Modifier.size(48.dp)
+                modifier = Modifier.width(190.dp).height(50.dp)
             )
-            Spacer(Modifier.width(10.dp))
-            Column {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Link", color = RefInk, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                    Text("Tube", color = RefRed, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Text("Watch • Explore • Enjoy", color = RefMuted, fontSize = 10.sp)
-            }
+            Text("Watch • Explore • Enjoy", color = RefMuted, fontSize = 10.sp)
         }
         DrawerSectionTitle("LIBRARY")
         DrawerNavigationItem(Icons.Filled.Home, "Home", selected == "Home") { onNavigate("Home") }
