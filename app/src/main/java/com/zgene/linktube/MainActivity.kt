@@ -519,7 +519,12 @@ private fun LinkTubeRoot() {
                                     }
                                 }
                             }
-                            "Shorts" -> ShortsPage()
+                            "Shorts" -> ShortsPage(
+                                onOpenShort = { index ->
+                                    reelStartIndex = index
+                                    activeTab = "Reels"
+                                }
+                            )
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
@@ -1122,14 +1127,14 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
 
 
 @Composable
-private fun ShortsPage() {
+private fun ShortsPage(onOpenShort: (Int) -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().padding(18.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         Text("Shorts", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
         Text("Short-form videos from creators across supported platforms.", color = Muted, fontSize = 13.sp)
-        ShortsStrip()
+        ShortsStrip(onOpenShort = onOpenShort)
     }
 }
 
