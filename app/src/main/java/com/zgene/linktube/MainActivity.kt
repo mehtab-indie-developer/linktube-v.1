@@ -253,6 +253,7 @@ private fun LinkTubeRoot() {
     var selectedCategory by remember { mutableStateOf("All") }
     var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
+    var reelStartIndex by remember { mutableStateOf(0) }
     var showIntro by remember { mutableStateOf(true) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
@@ -265,7 +266,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Reels") {
         when {
             browserPlatform != null -> {
                 browserPlatform = null
@@ -273,6 +274,7 @@ private fun LinkTubeRoot() {
             }
             activeTab == "Features" -> activeTab = "Profile"
             activeTab == "Profile" -> activeTab = "Home"
+            activeTab == "Reels" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
         }
     }
@@ -285,7 +287,7 @@ private fun LinkTubeRoot() {
         ) {
         ModalNavigationDrawer(
             drawerState = drawerState,
-            gesturesEnabled = browserPlatform == null && activeTab != "Open Web",
+            gesturesEnabled = browserPlatform == null && activeTab != "Open Web" && activeTab != "Reels",
             drawerContent = {
                 ModalDrawerSheet {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
@@ -299,11 +301,14 @@ private fun LinkTubeRoot() {
                         listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
-                                selected = activeTab == destination,
+                                selected = activeTab == destination || (activeTab == "Reels" && destination == "Shorts"),
                                 onClick = {
                                     if (destination == "Platforms") {
                                         browserStartUrl = "https://www.google.com"
                                         activeTab = "Open Web"
+                                    } else if (destination == "Shorts") {
+                                        reelStartIndex = 0
+                                        activeTab = "Reels"
                                     } else {
                                         activeTab = destination
                                     }
@@ -350,10 +355,17 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Reels") {
                     LinkTubeNavigation(
                         selected = activeTab,
-                        onSelected = { activeTab = it }
+                        onSelected = {
+                            if (it == "Shorts") {
+                                reelStartIndex = 0
+                                activeTab = "Reels"
+                            } else {
+                                activeTab = it
+                            }
+                        }
                     )
                 }
             }
@@ -376,7 +388,12 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                if (activeTab == "Profile") {
+                if (activeTab == "Reels") {
+                    LinkTubeReelsViewer(
+                        initialIndex = reelStartIndex,
+                        onClose = { activeTab = "Home" }
+                    )
+                } else if (activeTab == "Profile") {
                     LinkTubeCreatorProfileScreen(
                         onBack = { activeTab = "Home" },
                         onFeatures = { activeTab = "Features" },
@@ -461,7 +478,14 @@ private fun LinkTubeRoot() {
                                             )
                                         }
                                     }
-                                    item { ShortsStrip() }
+                                    item {
+                                        ShortsStrip(
+                                            onOpenShort = { index ->
+                                                reelStartIndex = index
+                                                activeTab = "Reels"
+                                            }
+                                        )
+                                    }
                                     items(visible.drop(1), key = { it.id }) { video ->
                                         LinkTubeVideoCard(
                                             video = video,
@@ -837,7 +861,7 @@ private fun ActionPill(icon: ImageVector, label: String, selected: Boolean = fal
 }
 
 @Composable
-private fun ShortsStrip() {
+private fun ShortsStrip(onOpenShort: (Int) -> Unit) {
     val shorts = listOf(
         Triple(R.drawable.short_creator, "Creator moments", "64M views"),
         Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
@@ -849,12 +873,21 @@ private fun ShortsStrip() {
             Spacer(modifier = Modifier.width(7.dp))
             Text("Shorts", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
             Spacer(modifier = Modifier.weight(1f))
-            Text("See all  →", color = LinkBlue, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                "See all  →",
+                color = LinkBlue,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold,
+                modifier = Modifier.clickable { onOpenShort(0) }
+            )
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(shorts) { short ->
+            items(shorts.size) { index ->
+                val short = shorts[index]
                 Column(
-                    modifier = Modifier.width(108.dp),
+                    modifier = Modifier
+                        .width(108.dp)
+                        .clickable { onOpenShort(index) },
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Box(
@@ -871,7 +904,7 @@ private fun ShortsStrip() {
                         )
                         Icon(
                             Icons.Filled.PlayArrow,
-                            contentDescription = "Play short",
+                            contentDescription = "Open Short",
                             tint = Color.White,
                             modifier = Modifier.align(Alignment.Center).size(32.dp)
                         )
