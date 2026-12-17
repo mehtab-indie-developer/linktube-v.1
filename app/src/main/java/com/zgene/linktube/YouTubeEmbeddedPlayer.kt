@@ -20,10 +20,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -61,7 +59,8 @@ internal fun YouTubeEmbeddedPlayer(
     }
     val appReferer = remember(context) { "https://${context.packageName}" }
     val requestHeaders = remember(appReferer) { mapOf("Referer" to appReferer) }
-    var loadError by remember(videoId) { mutableStateOf<String?>(null) }
+    val loadErrorState = remember(videoId) { mutableStateOf<String?>(null) }
+    val loadError = loadErrorState.value
 
     val webView = remember(context, videoId) {
         WebView(context).apply {
@@ -92,7 +91,7 @@ internal fun YouTubeEmbeddedPlayer(
                     pageUrl: String?,
                     favicon: android.graphics.Bitmap?
                 ) {
-                    loadError = null
+                    loadErrorState.value = null
                 }
 
                 override fun onReceivedError(
@@ -134,7 +133,7 @@ internal fun YouTubeEmbeddedPlayer(
             update = { view ->
                 if (view.tag != videoId) {
                     view.tag = videoId
-                    loadError = null
+                    loadErrorState.value = null
                     view.loadUrl(embedUrl, requestHeaders)
                 }
             },
@@ -155,7 +154,7 @@ internal fun YouTubeEmbeddedPlayer(
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(onClick = {
-                    loadError = null
+                    loadErrorState.value = null
                     webView.loadUrl(embedUrl, requestHeaders)
                 }) {
                     Text("Retry YouTube player")
