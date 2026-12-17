@@ -48,7 +48,6 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Refresh
@@ -61,11 +60,8 @@ import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
-import androidx.compose.material3.DropdownMenu
-import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -92,6 +88,8 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
+import coil.ImageLoader
+import coil.decode.SvgDecoder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import org.json.JSONArray
@@ -107,27 +105,28 @@ private val CreateBackground = Color(0xFFF7F8FC)
 private data class CreatePlatform(
     val label: String,
     val hosts: List<String>,
-    val badge: String
+    val badge: String,
+    val iconUrl: String
 )
 
 private val videoSources = listOf(
-    CreatePlatform("YouTube", listOf("youtube.com", "youtu.be"), "YT"),
-    CreatePlatform("Instagram", listOf("instagram.com"), "IG"),
-    CreatePlatform("Facebook", listOf("facebook.com", "fb.watch"), "f"),
-    CreatePlatform("TikTok", listOf("tiktok.com"), "TT"),
-    CreatePlatform("X", listOf("x.com", "twitter.com"), "X"),
-    CreatePlatform("Vimeo", listOf("vimeo.com"), "V"),
-    CreatePlatform("Reddit", listOf("reddit.com", "redd.it"), "R"),
-    CreatePlatform("Twitch", listOf("twitch.tv"), "T")
+    CreatePlatform("YouTube", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033"),
+    CreatePlatform("Instagram", listOf("instagram.com"), "IG", "https://cdn.simpleicons.org/instagram/E4405F"),
+    CreatePlatform("Facebook", listOf("facebook.com", "fb.watch"), "f", "https://cdn.simpleicons.org/facebook/0866FF"),
+    CreatePlatform("TikTok", listOf("tiktok.com"), "TT", "https://cdn.simpleicons.org/tiktok/111111"),
+    CreatePlatform("X", listOf("x.com", "twitter.com"), "X", "https://cdn.simpleicons.org/x/111111"),
+    CreatePlatform("Vimeo", listOf("vimeo.com"), "V", "https://cdn.simpleicons.org/vimeo/1AB7EA"),
+    CreatePlatform("Reddit", listOf("reddit.com", "redd.it"), "R", "https://cdn.simpleicons.org/reddit/FF4500"),
+    CreatePlatform("Twitch", listOf("twitch.tv"), "T", "https://cdn.simpleicons.org/twitch/9146FF")
 )
 
 private val reelSources = listOf(
-    CreatePlatform("YouTube Shorts", listOf("youtube.com", "youtu.be"), "YT"),
-    CreatePlatform("Instagram Reels", listOf("instagram.com"), "IG"),
-    CreatePlatform("Facebook Reels", listOf("facebook.com", "fb.watch"), "f"),
-    CreatePlatform("TikTok", listOf("tiktok.com"), "TT"),
-    CreatePlatform("Moj", listOf("mojapp.in"), "M"),
-    CreatePlatform("Josh", listOf("myjosh.in", "josh.com"), "J")
+    CreatePlatform("YouTube Shorts", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033"),
+    CreatePlatform("Instagram Reels", listOf("instagram.com"), "IG", "https://cdn.simpleicons.org/instagram/E4405F"),
+    CreatePlatform("Facebook Reels", listOf("facebook.com", "fb.watch"), "f", "https://cdn.simpleicons.org/facebook/0866FF"),
+    CreatePlatform("TikTok", listOf("tiktok.com"), "TT", "https://cdn.simpleicons.org/tiktok/111111"),
+    CreatePlatform("Moj", listOf("mojapp.in"), "M", "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w256-h256"),
+    CreatePlatform("Josh", listOf("myjosh.in", "josh.com"), "J", "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w256-h256")
 )
 
 private data class CreatorFollowLink(
@@ -142,6 +141,11 @@ internal fun LinkTubeCreateScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
+    val brandImageLoader = remember(context) {
+        ImageLoader.Builder(context)
+            .components { add(SvgDecoder.Factory()) }
+            .build()
+    }
     val sessionPrefs = remember {
         context.getSharedPreferences("linktube_account_session", Context.MODE_PRIVATE)
     }
@@ -386,7 +390,8 @@ internal fun LinkTubeCreateScreen(
                         CreateSectionCard(number = "02", heading = "Where did you upload it?") {
                             PlatformPicker(
                                 label = "Original upload platform",
-                                options = availablePlatforms.map { it.label },
+                                options = availablePlatforms,
+                                imageLoader = brandImageLoader,
                                 selected = sourcePlatform,
                                 onSelect = { selected ->
                                     val playerFollowedSource = featuredPlatform == sourcePlatform
@@ -421,7 +426,8 @@ internal fun LinkTubeCreateScreen(
                         CreateSectionCard(number = "03", heading = "Choose the video shown on your profile") {
                             PlatformPicker(
                                 label = "Featured player platform",
-                                options = availablePlatforms.map { it.label },
+                                options = availablePlatforms,
+                                imageLoader = brandImageLoader,
                                 selected = featuredPlatform,
                                 onSelect = { selected ->
                                     featuredPlatform = selected
@@ -795,30 +801,62 @@ private fun CreateSectionCard(number: String, heading: String, content: @Composa
 @Composable
 private fun PlatformPicker(
     label: String,
-    options: List<String>,
+    options: List<CreatePlatform>,
+    imageLoader: ImageLoader,
     selected: String,
     onSelect: (String) -> Unit
 ) {
-    var expanded by remember { mutableStateOf(false) }
-    Column {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(label, color = CreateMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(5.dp))
-        Box {
-            OutlinedButton(
-                onClick = { expanded = true },
+        options.chunked(3).forEach { rowOptions ->
+            Row(
                 modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp)
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Text(selected, modifier = Modifier.weight(1f), color = CreateInk, textAlign = TextAlign.Start)
-                Icon(Icons.Filled.ExpandMore, contentDescription = "Choose platform")
-            }
-            DropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
-                options.forEach { option ->
-                    DropdownMenuItem(
-                        text = { Text(option) },
-                        onClick = { onSelect(option); expanded = false }
-                    )
+                rowOptions.forEach { platform ->
+                    val isSelected = selected == platform.label
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(82.dp)
+                            .clickable { onSelect(platform.label) },
+                        shape = RoundedCornerShape(13.dp),
+                        color = if (isSelected) Color(0xFFEAF0FF) else Color(0xFFF8FAFC),
+                        border = androidx.compose.foundation.BorderStroke(
+                            if (isSelected) 1.8.dp else 1.dp,
+                            if (isSelected) CreateBlue else Color(0xFFE2E8F0)
+                        ),
+                        shadowElevation = if (isSelected) 2.dp else 0.dp
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            AsyncImage(
+                                model = platform.iconUrl,
+                                imageLoader = imageLoader,
+                                contentDescription = "${platform.label} logo",
+                                modifier = Modifier.size(31.dp).clip(RoundedCornerShape(7.dp)),
+                                contentScale = ContentScale.Fit
+                            )
+                            Spacer(Modifier.height(4.dp))
+                            Text(
+                                platform.label,
+                                color = if (isSelected) CreateBlue else CreateInk,
+                                fontSize = 10.sp,
+                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center
+                            )
+                            if (isSelected) {
+                                Text("Selected", color = CreateBlue, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
                 }
+                repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
             }
         }
     }
@@ -859,6 +897,25 @@ private fun LinkInput(
 
 @Composable
 private fun FollowIcon(link: CreatorFollowLink) {
+    val normalizedName = link.name.lowercase().replace(" ", "")
+    val resolvedBrandIcon = when {
+        normalizedName.contains("youtube") -> "https://cdn.simpleicons.org/youtube/FF0033"
+        normalizedName.contains("instagram") -> "https://cdn.simpleicons.org/instagram/E4405F"
+        normalizedName.contains("facebook") -> "https://cdn.simpleicons.org/facebook/0866FF"
+        normalizedName.contains("tiktok") -> "https://cdn.simpleicons.org/tiktok/111111"
+        normalizedName == "x" || normalizedName.contains("twitter") -> "https://cdn.simpleicons.org/x/111111"
+        normalizedName.contains("linkedin") -> "https://cdn.simpleicons.org/linkedin/0A66C2"
+        normalizedName.contains("reddit") -> "https://cdn.simpleicons.org/reddit/FF4500"
+        normalizedName.contains("twitch") -> "https://cdn.simpleicons.org/twitch/9146FF"
+        normalizedName.contains("vimeo") -> "https://cdn.simpleicons.org/vimeo/1AB7EA"
+        normalizedName.contains("discord") -> "https://cdn.simpleicons.org/discord/5865F2"
+        normalizedName.contains("whatsapp") -> "https://cdn.simpleicons.org/whatsapp/25D366"
+        normalizedName.contains("telegram") -> "https://cdn.simpleicons.org/telegram/26A5E4"
+        normalizedName.contains("moj") -> "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w256-h256"
+        normalizedName.contains("josh") -> "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w256-h256"
+        else -> ""
+    }
+    val iconToShow = link.iconUrl.ifBlank { resolvedBrandIcon }
     val fallbackColor = when (link.name.lowercase()) {
         "youtube" -> Color(0xFFFF0033)
         "instagram" -> Color(0xFFE4405F)
@@ -874,9 +931,9 @@ private fun FollowIcon(link: CreatorFollowLink) {
         color = Color(0xFFF1F5F9)
     ) {
         Box(contentAlignment = Alignment.Center) {
-            if (link.iconUrl.startsWith("https://")) {
+            if (iconToShow.startsWith("https://")) {
                 AsyncImage(
-                    model = link.iconUrl,
+                    model = iconToShow,
                     contentDescription = link.name,
                     modifier = Modifier.size(20.dp),
                     contentScale = ContentScale.Fit
