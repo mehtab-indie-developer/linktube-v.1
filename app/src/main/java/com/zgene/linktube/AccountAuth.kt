@@ -40,6 +40,7 @@ import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.createSupabaseClient
+import java.security.MessageDigest
 import java.security.SecureRandom
 import kotlin.math.abs
 
@@ -76,13 +77,16 @@ internal object LinkTubeAuth {
         val activity = context.findActivity()
             ?: error("Could not open the Google account picker from this screen.")
 
-        val nonce = createSecureNonce()
+        // Supabase compares the SHA-256 hash of the raw nonce with Google's ID-token claim.
+        // Therefore send the hash to Google, but keep the raw nonce for Supabase's token exchange.
+        val rawNonce = createSecureNonce()
+        val googleNonce = sha256Hex(rawNonce)
         val credentialManager = CredentialManager.create(activity)
         val googleOption = GetGoogleIdOption.Builder()
             .setFilterByAuthorizedAccounts(false)
             .setAutoSelectEnabled(false)
             .setServerClientId(webClientId)
-            .setNonce(nonce)
+            .setNonce(googleNonce)
             .build()
 
         val request = GetCredentialRequest.Builder()
@@ -105,13 +109,19 @@ internal object LinkTubeAuth {
             "Google did not return an ID token. Please try again."
         }
 
-        // Supabase validates the Google ID token and exchanges it for its own persisted session.
-        // Passing the raw nonce lets Supabase verify the nonce claim returned by Google.
+        // Supabase hashes this raw nonce server-side before comparing it with the
+        // SHA-256 nonce claim included in Google's ID token.
         client.auth.signInWith(IDToken) {
             idToken = googleCredential.idToken
             provider = Google
-            this.nonce = nonce
+            this.nonce = rawNonce
         }
+    }
+
+    private fun sha256Hex(value: String): String {
+        val digest = MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+        return digest.joinToString(separator = "") { byte -> "%02x".format(byte) }
     }
 
     private fun createSecureNonce(): String {
