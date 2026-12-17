@@ -839,7 +839,7 @@ private fun LinkTubeProfile.updatedAtKey(): String = listOf(
 ).joinToString("|")
 
 @Composable
-private fun UniverseAuthRequired(onBack: () -> Unit) {
+internal fun UniverseAuthRequired(onBack: () -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().background(UniverseCanvas).padding(24.dp),
         horizontalAlignment = Alignment.CenterHorizontally,

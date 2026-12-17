@@ -3158,10 +3158,11 @@ private fun ShortsPage(
                 }
             }
 
-            Surface(
-                modifier = Modifier.align(Alignment.BottomEnd)
-                    .padding(end = 12.dp, bottom = 13.dp)
-                    .width(154.dp),
+            Box(modifier = Modifier.fillMaxSize()) {
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd)
+                        .padding(end = 12.dp, bottom = 13.dp)
+                        .width(154.dp),
                 shape = RoundedCornerShape(18.dp),
                 color = Color.Black.copy(alpha = 0.62f),
                 border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
@@ -3227,6 +3228,7 @@ private fun ShortsPage(
                         fontWeight = FontWeight.SemiBold
                     )
                 }
+            }
             }
         }
 
