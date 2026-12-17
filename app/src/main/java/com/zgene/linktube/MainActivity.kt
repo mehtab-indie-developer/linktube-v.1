@@ -1170,7 +1170,9 @@ private fun LinkTubeRoot() {
                                 shorts = demoShorts,
                                 initialPage = selectedShortIndex,
                                 availablePlatforms = availablePlatforms,
-                                onPageChanged = { selectedShortIndex = it },
+                                onPageChanged = { page ->
+                                    runVideoTransition { selectedShortIndex = page }
+                                },
                                 onPlatformClick = openPlatform
                             )
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
@@ -2088,7 +2090,7 @@ private fun LinkTubeVideoWatchScreen(
 
         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
             LinkTubeRewardedAdAction(
-                label = "Watch ad before this video · Earn reward",
+                label = "Test rewarded ad · Before video",
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
             )
             // Poster-based player surface; a real stream URL can be connected when video records include one.
@@ -2128,6 +2130,11 @@ private fun LinkTubeVideoWatchScreen(
                 }
             }
 
+
+            LinkTubeRewardedAdAction(
+                label = "Test rewarded ad · After video",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            )
 
             if (playlistPosition != null && playlistSize > 0) {
                 Column(
@@ -2304,10 +2311,6 @@ private fun LinkTubeVideoWatchScreen(
                 Spacer(modifier = Modifier.height(16.dp))
             }
 
-            LinkTubeRewardedAdAction(
-                label = "Watch ad after this video · Earn reward",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-            )
         }
         LinkTubeBannerAd(modifier = Modifier.fillMaxWidth())
     }
