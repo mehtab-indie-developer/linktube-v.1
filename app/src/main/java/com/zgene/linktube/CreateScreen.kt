@@ -849,7 +849,7 @@ private fun LinkInput(
                         Icon(Icons.Filled.ContentPaste, contentDescription = "Paste current clipboard", tint = CreateBlue)
                     }
                     IconButton(onClick = onHistory) {
-                        Icon(Icons.Filled.Clipboard, contentDescription = "Clipboard history", tint = CreateMuted)
+                        Icon(Icons.Filled.ContentCopy, contentDescription = "Clipboard history", tint = CreateMuted)
                     }
                 }
             }
@@ -902,7 +902,7 @@ private fun ClipboardHistoryPanel(
     ) {
         Column(modifier = Modifier.padding(15.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.Clipboard, null, tint = CreateBlue)
+                Icon(Icons.Filled.ContentCopy, null, tint = CreateBlue)
                 Spacer(Modifier.width(8.dp))
                 Text("LinkTube clipboard", color = CreateInk, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
                 IconButton(onClick = onClose) {
@@ -959,7 +959,7 @@ private fun VideoReviewDialog(
             while (verifiedSeconds < 30 && !pageFailed) {
                 delay(1000)
                 view.evaluateJavascript(
-                    "(function(){var v=document.querySelector('video');return !!(v && !v.paused && v.readyState>=2);})()"
+                    "(function(){var v=document.querySelector('video');if(!v||v.paused||v.readyState<2)return false;var t=v.currentTime;var p=window.__linktubePreviousVideoTime;window.__linktubePreviousVideoTime=t;return typeof p==='number'&&Math.abs(t-p)>0.05;})()"
                 ) { result ->
                     if (result == "true") {
                         playbackDetected = true
