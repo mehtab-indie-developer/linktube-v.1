@@ -2484,6 +2484,12 @@ private fun LinkTubeVideoWatchScreen(
                 }
             }
 
+            if (!video.contentUrl.isNullOrBlank() && youtubeVideoId(video.contentUrl) != null) {
+                LinkTubeYouTubeAdPlacementTestPreview(
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+
             if (video.contentUrl.isNullOrBlank()) {
                 LinkTubeRewardedAdAction(
                     label = "Test rewarded ad · After video",
@@ -2757,6 +2763,132 @@ private fun LinkTubeVideoWatchScreen(
 }
 
 
+
+@Composable
+private fun LinkTubeYouTubeAdPlacementTestPreview(
+    modifier: Modifier = Modifier
+) {
+    Surface(
+        modifier = modifier.padding(horizontal = 12.dp, vertical = 10.dp),
+        shape = RoundedCornerShape(16.dp),
+        color = Color.White,
+        shadowElevation = 2.dp,
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE5EAF2))
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "SPONSORED",
+                    color = LinkBlue,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.9.sp
+                )
+                Spacer(modifier = Modifier.weight(1f))
+                Surface(
+                    shape = RoundedCornerShape(6.dp),
+                    color = Color(0xFFEAF1FF)
+                ) {
+                    Text(
+                        "TEST PREVIEW",
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        color = LinkBlue,
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.4.sp
+                    )
+                }
+            }
+
+            Text(
+                "LinkTube video ad placement",
+                color = Ink,
+                fontSize = 13.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(
+                        Brush.linearGradient(
+                            listOf(Color(0xFF101B38), Color(0xFF174A91), Color(0xFF542B68))
+                        )
+                    ),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Surface(
+                        modifier = Modifier.size(48.dp),
+                        shape = CircleShape,
+                        color = Color.White.copy(alpha = 0.17f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.48f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = Color.White,
+                                modifier = Modifier.size(31.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        "VIDEO AD PREVIEW",
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 1.sp
+                    )
+                    Text(
+                        "Separate LinkTube ad area",
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 9.sp
+                    )
+                }
+
+                Row(
+                    modifier = Modifier
+                        .align(Alignment.BottomStart)
+                        .fillMaxWidth()
+                        .padding(horizontal = 10.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("00:00", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Box(
+                        modifier = Modifier
+                            .weight(1f)
+                            .height(3.dp)
+                            .clip(CircleShape)
+                            .background(Color.White.copy(alpha = 0.35f))
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Text("00:15", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.width(9.dp))
+                    Text("MUTED", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+
+            Text(
+                "Layout test only. No ad is being requested, played or counted.",
+                color = Muted,
+                fontSize = 9.sp
+            )
+        }
+    }
+}
 
 private fun demoRatingLabel(votes: List<Int>): String {
     val totalVotes = votes.sum()
