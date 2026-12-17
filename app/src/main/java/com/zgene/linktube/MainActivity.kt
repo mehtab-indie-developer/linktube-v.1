@@ -2407,10 +2407,29 @@ private fun LinkTubeVideoWatchScreen(
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var selectedRating by remember(video.id) { mutableStateOf(0) }
+    var testAdVisible by remember(video.id) { mutableStateOf(false) }
+    var testAdProgress by remember(video.id) { mutableStateOf(0f) }
     val watchScrollState = rememberScrollState()
 
     LaunchedEffect(video.id) {
         watchScrollState.scrollTo(0)
+    }
+
+    // Test-only lifecycle: show a non-playing ad preview once at a random
+    // point after entering a YouTube watch screen, then hide it after 15 seconds.
+    LaunchedEffect(video.id, video.contentUrl) {
+        testAdVisible = false
+        testAdProgress = 0f
+        if (youtubeVideoId(video.contentUrl) != null) {
+            delay(kotlin.random.Random.nextLong(8_000L, 20_001L))
+            testAdVisible = true
+            for (step in 1..150) {
+                testAdProgress = step / 150f
+                delay(100L)
+            }
+            testAdVisible = false
+            testAdProgress = 0f
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
@@ -2484,8 +2503,19 @@ private fun LinkTubeVideoWatchScreen(
                 }
             }
 
-            if (!video.contentUrl.isNullOrBlank() && youtubeVideoId(video.contentUrl) != null) {
+            AnimatedVisibility(
+                visible = testAdVisible && youtubeVideoId(video.contentUrl) != null,
+                enter = fadeIn(animationSpec = tween(280)) + slideInVertically(
+                    animationSpec = tween(280, easing = FastOutSlowInEasing),
+                    initialOffsetY = { it / 5 }
+                ),
+                exit = fadeOut(animationSpec = tween(220)) + slideOutVertically(
+                    animationSpec = tween(220),
+                    targetOffsetY = { it / 6 }
+                )
+            ) {
                 LinkTubeYouTubeAdPlacementTestPreview(
+                    progress = testAdProgress,
                     modifier = Modifier.fillMaxWidth()
                 )
             }
@@ -2766,6 +2796,7 @@ private fun LinkTubeVideoWatchScreen(
 
 @Composable
 private fun LinkTubeYouTubeAdPlacementTestPreview(
+    progress: Float,
     modifier: Modifier = Modifier
 ) {
     Surface(
@@ -2873,9 +2904,21 @@ private fun LinkTubeYouTubeAdPlacementTestPreview(
                             .height(3.dp)
                             .clip(CircleShape)
                             .background(Color.White.copy(alpha = 0.35f))
-                    )
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth(progress.coerceIn(0f, 1f))
+                                .height(3.dp)
+                                .background(Color(0xFF7DB2FF))
+                        )
+                    }
                     Spacer(modifier = Modifier.width(8.dp))
-                    Text("00:15", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "00:${(15f * (1f - progress.coerceIn(0f, 1f))).toInt().toString().padStart(2, '0')}",
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                     Spacer(modifier = Modifier.width(9.dp))
                     Text("MUTED", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
                 }
