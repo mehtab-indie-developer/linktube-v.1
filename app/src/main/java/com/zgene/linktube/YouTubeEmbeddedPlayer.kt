@@ -1,53 +1,64 @@
 package com.zgene.linktube
 
+import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
-import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material3.Button
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
- * Receives playback-state events from the official YouTube IFrame Player API.
- * JavaScript callbacks are dispatched onto Android's main thread before reaching Compose.
- */
-internal class YouTubePlaybackBridge(
-    private val onStateChanged: (Int) -> Unit
-) {
-    @JavascriptInterface
-    fun onPlayerStateChanged(state: Int) {
-        android.os.Handler(android.os.Looper.getMainLooper()).post {
-            onStateChanged(state)
-        }
-    }
-}
-
-/**
- * Official YouTube IFrame Player wrapper.
+ * Loads the official YouTube embedded player directly in Android WebView.
  *
- * LinkTube leaves the YouTube player and its controls intact. The IFrame API is
- * used only to observe playback state so LinkTube can react to a user pause.
+ * YouTube requires API-client identity in the HTTP Referer header for WebView
+ * embeds. The app package name is supplied using WebView.loadUrl headers.
  */
 @Composable
 internal fun YouTubeEmbeddedPlayer(
     url: String,
-    modifier: Modifier = Modifier,
-    onPlaybackStateChanged: ((Int) -> Unit)? = null
+    modifier: Modifier = Modifier
 ) {
     val videoId = youtubeVideoId(url) ?: return
     val context = LocalContext.current
-    val latestStateCallback by rememberUpdatedState(onPlaybackStateChanged)
-    val bridge = remember(context, videoId) {
-        YouTubePlaybackBridge { state -> latestStateCallback?.invoke(state) }
+    val embedUrl = remember(videoId) {
+        Uri.Builder()
+            .scheme("https")
+            .authority("www.youtube.com")
+            .appendPath("embed")
+            .appendPath(videoId)
+            .appendQueryParameter("autoplay", "1")
+            .appendQueryParameter("playsinline", "1")
+            .appendQueryParameter("controls", "1")
+            .appendQueryParameter("rel", "0")
+            .build()
+            .toString()
     }
+    val appReferer = remember(context) { "https://${context.packageName}" }
+    val requestHeaders = remember(appReferer) { mapOf("Referer" to appReferer) }
+    var loadError by remember(videoId) { mutableStateOf<String?>(null) }
 
     val webView = remember(context, videoId) {
         WebView(context).apply {
@@ -64,18 +75,37 @@ internal fun YouTubeEmbeddedPlayer(
             settings.mediaPlaybackRequiresUserGesture = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.setSupportMultipleWindows(false)
+            settings.allowFileAccess = false
+            settings.allowContentAccess = true
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            addJavascriptInterface(bridge, "LinkTubePlaybackBridge")
             webChromeClient = WebChromeClient()
-            webViewClient = WebViewClient()
-            loadDataWithBaseURL(
-                "https://com.zgene.linktube/",
-                youtubePlayerHtml(videoId),
-                "text/html",
-                "UTF-8",
-                null
-            )
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView?, pageUrl: String?, favicon: android.graphics.Bitmap?) {
+                    loadError = null
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        loadError = "YouTube could not load this player. Check your internet connection and retry."
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    errorResponse: android.webkit.WebResourceResponse?
+                ) {
+                    if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
+                        loadError = "YouTube returned an HTTP error while loading the player."
+                    }
+                }
+            }
+            loadUrl(embedUrl, requestHeaders)
         }
     }
 
@@ -87,80 +117,48 @@ internal fun YouTubeEmbeddedPlayer(
         }
     }
 
-    AndroidView(
-        factory = { webView },
-        update = { view ->
-            if (view.tag != videoId) {
-                view.tag = videoId
-                view.loadDataWithBaseURL(
-                    "https://com.zgene.linktube/",
-                    youtubePlayerHtml(videoId),
-                    "text/html",
-                    "UTF-8",
-                    null
-                )
-            }
-        },
-        modifier = modifier
-    )
-}
-
-private fun youtubePlayerHtml(videoId: String): String = """
-    <!doctype html>
-    <html>
-    <head>
-      <meta name="referrer" content="strict-origin-when-cross-origin">
-      <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-      <style>
-        html, body, #player {
-          margin: 0;
-          padding: 0;
-          width: 100%;
-          height: 100%;
-          overflow: hidden;
-          background: #000;
-        }
-        iframe {
-          position: absolute;
-          inset: 0;
-          width: 100%;
-          height: 100%;
-          border: 0;
-        }
-      </style>
-    </head>
-    <body>
-      <div id="player"></div>
-      <script>
-        function onYouTubeIframeAPIReady() {
-          new YT.Player('player', {
-            width: '100%',
-            height: '100%',
-            videoId: '$videoId',
-            playerVars: {
-              autoplay: 1,
-              playsinline: 1,
-              rel: 0,
-              controls: 1,
-              origin: 'https://com.zgene.linktube'
-            },
-            events: {
-              onStateChange: function(event) {
-                if (window.LinkTubePlaybackBridge) {
-                  window.LinkTubePlaybackBridge.onPlayerStateChanged(event.data);
+    Box(modifier = modifier.background(Color.Black)) {
+        AndroidView(
+            factory = { webView },
+            update = { view ->
+                if (view.tag != videoId) {
+                    view.tag = videoId
+                    view.loadUrl(embedUrl, requestHeaders)
                 }
-              }
+            },
+            modifier = Modifier.fillMaxSize()
+        )
+
+        if (loadError != null) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = loadError.orEmpty(),
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Button(onClick = {
+                    loadError = null
+                    webView.loadUrl(embedUrl, requestHeaders)
+                }) {
+                    Text("Retry YouTube player")
+                }
+                Button(onClick = {
+                    runCatching {
+                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                    }
+                }) {
+                    Text("Open in YouTube")
+                }
             }
-          });
         }
-        var tag = document.createElement('script');
-        tag.src = 'https://www.youtube.com/iframe_api';
-        var firstScriptTag = document.getElementsByTagName('script')[0];
-        firstScriptTag.parentNode.insertBefore(tag, firstScriptTag);
-      </script>
-    </body>
-    </html>
-""".trimIndent()
+    }
+}
 
 internal fun youtubeVideoId(rawUrl: String?): String? {
     val value = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
@@ -173,7 +171,9 @@ internal fun youtubeVideoId(rawUrl: String?): String? {
         path.startsWith("/shorts/") -> path.removePrefix("/shorts/").substringBefore('/')
         path.startsWith("/embed/") -> path.removePrefix("/embed/").substringBefore('/')
         path.startsWith("/live/") -> path.removePrefix("/live/").substringBefore('/')
-        host.endsWith("youtube.com") || host.endsWith("youtube-nocookie.com") -> uri.getQueryParameter("v")
+        host == "youtube.com" || host.endsWith(".youtube.com") ||
+            host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") ->
+            uri.getQueryParameter("v")
         else -> null
     }?.trim()?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
 
