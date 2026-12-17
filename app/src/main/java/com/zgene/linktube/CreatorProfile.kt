@@ -639,7 +639,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 val tabColor by animateColorAsState(if (selected) UniverseBlue else Color(0xFF1C2A46), tween(220), label = "tab-$tab")
                 Surface(
                     shape = RoundedCornerShape(12.dp), color = tabColor,
-                    border = BorderStroke(1.dp, if (selected) Color(0xFF85B5FF).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.06f),
+                    border = BorderStroke(1.dp, if (selected) Color(0xFF85B5FF).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.06f)),
                     modifier = Modifier.clickable { selectedSection = tab }
                 ) {
                     Text(tab, color = Color.White, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
