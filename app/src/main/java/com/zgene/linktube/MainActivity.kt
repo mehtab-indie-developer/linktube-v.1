@@ -1521,7 +1521,12 @@ private fun LinkTubeBrowser(
                     .background(Brush.linearGradient(listOf(LinkRed, LinkBlue))),
                 contentAlignment = Alignment.Center
             ) {
-                Text("▶", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Image(
+                    painter = painterResource(R.drawable.linktube_mark),
+                    contentDescription = "Close WebView and return to LinkTube",
+                    modifier = Modifier.size(27.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
         }
 
