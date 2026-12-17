@@ -1,5 +1,6 @@
 package com.zgene.linktube
 
+import android.annotation.SuppressLint
 import android.content.Intent
 import android.net.Uri
 import android.webkit.CookieManager
@@ -36,6 +37,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * identifying the app. We use loadUrl(..., additionalHttpHeaders), as documented
  * for WebViews that load the embed URL directly without a local HTML wrapper.
  */
+@SuppressLint("JavascriptInterface")
 @Composable
 internal fun YouTubeEmbeddedPlayer(
     url: String,
