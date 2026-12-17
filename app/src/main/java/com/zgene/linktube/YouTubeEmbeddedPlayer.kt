@@ -17,7 +17,7 @@ import androidx.compose.ui.viewinterop.AndroidView
  * Official YouTube embedded-player wrapper.
  *
  * LinkTube displays the unmodified YouTube player with its own controls and branding.
- * The player does not autoplay and LinkTube UI is kept outside its bounds.
+ * Playback starts when a user opens a video; LinkTube UI stays outside the YouTube player.
  */
 @Composable
 internal fun YouTubeEmbeddedPlayer(
@@ -72,7 +72,7 @@ internal fun YouTubeEmbeddedPlayer(
                 <body>
                   <div id="player">
                     <iframe
-                      src="https://www.www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
+                      src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
                       title="YouTube video player"
                       frameborder="0"
                       allow="autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
@@ -120,7 +120,7 @@ internal fun YouTubeEmbeddedPlayer(
                     <body>
                       <div id="player">
                         <iframe
-                          src="https://www.www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
+                          src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
                           title="YouTube video player"
                           frameborder="0"
                           allow="autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
