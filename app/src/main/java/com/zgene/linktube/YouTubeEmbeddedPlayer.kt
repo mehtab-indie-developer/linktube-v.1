@@ -6,6 +6,7 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.JavascriptInterface
+import androidx.annotation.Keep
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -38,7 +39,8 @@ import androidx.compose.ui.viewinterop.AndroidView
  * Receives official YouTube IFrame Player API state changes and dispatches
  * them onto the Android main thread before updating Compose state.
  */
-private class LinkTubeYouTubePlaybackBridge(
+@Keep
+class LinkTubeYouTubePlaybackBridge(
     private val onStateChanged: (Int) -> Unit
 ) {
     @JavascriptInterface
