@@ -292,7 +292,7 @@ internal fun LinkTubeCreateScreen(
     val sourceValid = platformUrlIsValid(sourcePlatform, sourceUrl)
     val featuredValid = platformUrlIsValid(featuredPlatform, featuredUrl)
     val descriptionLines = if (description.isBlank()) 0 else description.lines().size
-        BackHandler(enabled = true, onBack = onBack)
+    BackHandler(enabled = true, onBack = onBack)
 
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
