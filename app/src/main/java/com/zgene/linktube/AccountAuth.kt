@@ -35,7 +35,6 @@ import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.createSupabaseClient
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.datetime.toEpochMilliseconds
 import kotlin.math.abs
 
 internal object LinkTubeAuth {

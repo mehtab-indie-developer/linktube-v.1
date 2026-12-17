@@ -48,7 +48,7 @@ dependencies {
     // Supabase Auth with PKCE Google OAuth. Keep the SDK and Ktor versions aligned.
     implementation(platform("io.github.jan-tennert.supabase:bom:3.2.0"))
     implementation("io.github.jan-tennert.supabase:auth-kt")
-    implementation("io.ktor:ktor-client-android:3.2.0")
+    implementation("io.ktor:ktor-client-android:3.2.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
     implementation(libs.androidx.core.ktx)
