@@ -21,6 +21,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
+import io.github.jan.supabase.auth.user.UserInfo
+import kotlinx.serialization.json.contentOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -570,6 +573,10 @@ private fun LinkTubeRoot() {
     }
     var accountSignedIn by remember { mutableStateOf(false) }
     var accountAuthReady by remember { mutableStateOf(false) }
+    var signedInUser by remember { mutableStateOf<UserInfo?>(null) }
+    var creatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
+    var profileDataLoading by remember { mutableStateOf(false) }
+    var profileDataError by remember { mutableStateOf<String?>(null) }
     // Keep a profile tap pending while Supabase restores the saved session at startup/resume.
     var profileOpenRequested by remember { mutableStateOf(false) }
     var showAccountDialog by remember { mutableStateOf(false) }
@@ -581,8 +588,12 @@ private fun LinkTubeRoot() {
             profileOpenRequested = true
         } else if (accountSignedIn) {
             showAccountDialog = false
-            activeTab = "Profile"
-            platformPanelOpen = false
+            if (profileDataLoading) {
+                profileOpenRequested = true
+            } else {
+                activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
+                platformPanelOpen = false
+            }
         } else {
             accountAuthError = null
             showAccountDialog = true
@@ -632,35 +643,58 @@ private fun LinkTubeRoot() {
                 is SessionStatus.Authenticated -> {
                     accountAuthReady = true
                     accountSignedIn = true
-                    val shouldOpenRequestedProfile = profileOpenRequested
-                    profileOpenRequested = false
                     val user = status.session.user
+                    signedInUser = user
                     accountSessionPreferences.edit()
                         .putBoolean("is_logged_in", true)
                         .putString("user_id", user?.id)
                         .putString("email", user?.email)
                         .apply()
 
-                    if (status.isNew) {
-                        val pendingMode = authPreferences.getString("pending_auth_mode", "") ?: ""
-                        activeTab = if (LinkTubeAuth.isNewAccount(user, pendingMode)) {
-                            "Profile Setup"
-                        } else {
-                            "Profile"
+                    if (user != null && (creatorBundle.profile == null || signedInUser?.id != user.id)) {
+                        profileDataLoading = true
+                        profileDataError = null
+                        scope.launch {
+                            try {
+                                val loaded = LinkTubeProfileStore.load(LinkTubeAuth.client, user.id)
+                                creatorBundle = loaded
+                                val pendingMode = authPreferences.getString("pending_auth_mode", "") ?: ""
+                                val shouldOpenProfile = profileOpenRequested || pendingMode.isNotBlank()
+                                profileOpenRequested = false
+                                if (loaded.profile?.profileComplete != true) {
+                                    activeTab = "Profile Setup"
+                                    showAccountDialog = false
+                                } else if (shouldOpenProfile) {
+                                    activeTab = "Profile"
+                                    showAccountDialog = false
+                                    platformPanelOpen = false
+                                }
+                                accountAuthError = null
+                                authPreferences.edit().remove("pending_auth_mode").apply()
+                            } catch (error: Exception) {
+                                profileDataError = error.message?.take(260) ?: "Could not load your LinkTube profile."
+                                accountAuthError = profileDataError
+                                if (profileOpenRequested || authPreferences.getString("pending_auth_mode", null) != null) {
+                                    activeTab = "Profile Setup"
+                                }
+                                profileOpenRequested = false
+                            } finally {
+                                profileDataLoading = false
+                            }
                         }
+                    } else if (profileOpenRequested && !profileDataLoading) {
+                        profileOpenRequested = false
+                        activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
                         showAccountDialog = false
-                        accountAuthError = null
-                        authPreferences.edit().remove("pending_auth_mode").apply()
-                    } else if (shouldOpenRequestedProfile) {
-                        // A restored session belongs to an existing user; open their profile.
-                        activeTab = "Profile"
-                        showAccountDialog = false
-                        platformPanelOpen = false
                     }
                 }
                 is SessionStatus.NotAuthenticated -> {
                     accountAuthReady = true
                     accountSignedIn = false
+                    signedInUser = null
+                    creatorBundle = LinkTubeProfileBundle()
+                    profileDataLoading = false
+                    profileDataError = null
                     if (profileOpenRequested) {
                         profileOpenRequested = false
                         accountAuthError = null
@@ -683,7 +717,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Playlists") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -693,6 +727,8 @@ private fun LinkTubeRoot() {
             }
             activeTab == "Features" -> activeTab = "Profile"
             activeTab == "Profile Setup" -> activeTab = "Home"
+            activeTab == "Profile Edit" -> activeTab = "Profile"
+            activeTab == "Shop Editor" -> activeTab = "Profile"
             activeTab == "Profile" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
             activeTab == "Create" -> activeTab = "Home"
@@ -788,7 +824,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = {
@@ -817,8 +853,56 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                if (activeTab == "Profile Setup") {
-                    LinkTubeProfileSetupPlaceholder(onBack = { activeTab = "Home" })
+                if (activeTab == "Profile Setup" || activeTab == "Profile Edit") {
+                    val user = signedInUser
+                    if (user == null) {
+                        UniverseAuthRequired(onBack = { activeTab = "Home" })
+                    } else {
+                        LinkTubeProfileEditorScreen(
+                            client = LinkTubeAuth.client,
+                            userId = user.id,
+                            email = user.email.orEmpty(),
+                            googleName = user.metadataString("full_name", "name").orEmpty(),
+                            googleAvatarUrl = user.metadataString("avatar_url", "picture"),
+                            initialProfile = creatorBundle.profile,
+                            initialLinks = creatorBundle.links,
+                            isFirstSetup = activeTab == "Profile Setup",
+                            onBack = { activeTab = if (activeTab == "Profile Edit") "Profile" else "Home" },
+                            onSaved = {
+                                scope.launch {
+                                    try {
+                                        creatorBundle = LinkTubeProfileStore.load(LinkTubeAuth.client, user.id)
+                                        profileDataError = null
+                                        activeTab = "Profile"
+                                    } catch (error: Exception) {
+                                        profileDataError = error.message?.take(260) ?: "Profile saved, but could not reload it."
+                                    }
+                                }
+                            }
+                        )
+                    }
+                } else if (activeTab == "Shop Editor") {
+                    val user = signedInUser
+                    if (user == null) {
+                        UniverseAuthRequired(onBack = { activeTab = "Home" })
+                    } else {
+                        LinkTubeShopEditorScreen(
+                            client = LinkTubeAuth.client,
+                            userId = user.id,
+                            onBack = { activeTab = "Profile" },
+                            onSaved = {
+                                scope.launch {
+                                    try {
+                                        creatorBundle = LinkTubeProfileStore.load(LinkTubeAuth.client, user.id)
+                                        activeTab = "Profile"
+                                    } catch (error: Exception) {
+                                        profileDataError = error.message?.take(260) ?: "Product saved, but could not reload your shop."
+                                        activeTab = "Profile"
+                                    }
+                                }
+                            }
+                        )
+                    }
                 } else if (activeTab == "Watch") {
                     val watchVideo = selectedWatchVideo
                     if (watchVideo != null) {
@@ -918,13 +1002,27 @@ private fun LinkTubeRoot() {
                         }
                     )
                 } else if (activeTab == "Profile") {
-                    LinkTubeCreatorProfileScreen(
-                        onBack = { activeTab = "Home" },
-                        onFeatures = { activeTab = "Features" },
-                        onOpenVideo = {
-                            openPlatform(platforms.first())
-                        }
-                    )
+                    val profile = creatorBundle.profile
+                    if (profile == null) {
+                        UniverseAuthRequired(onBack = { activeTab = "Home" })
+                    } else {
+                        LinkTubeCreatorUniverseScreen(
+                            profile = profile,
+                            links = creatorBundle.links,
+                            modules = creatorBundle.modules,
+                            products = creatorBundle.products,
+                            onBack = { activeTab = "Home" },
+                            onEditProfile = { activeTab = "Profile Edit" },
+                            onAddProduct = { activeTab = "Shop Editor" },
+                            onOpenProduct = { url ->
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }.onFailure {
+                                    profileDataError = it.message ?: "Could not open this link."
+                                }
+                            }
+                        )
+                    }
                 } else if (activeTab == "Features") {
                     LinkTubeFeaturesReferenceScreen(
                         onBack = { activeTab = "Profile" },
