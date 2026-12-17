@@ -172,6 +172,7 @@ import com.zgene.linktube.ui.theme.LinktubeTheme
 import kotlinx.coroutines.delay
 import coil.ImageLoader
 import coil.decode.SvgDecoder
+import coil.request.ImageRequest
 import coil.compose.AsyncImage
 import org.json.JSONArray
 import org.json.JSONObject
@@ -207,6 +208,21 @@ private val platforms = listOf(
     LinkTubePlatform("Moj", Color(0xFFFFC21C), "https://mojapp.in", "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w240-h480"),
     LinkTubePlatform("Josh", Color(0xFF111111), "https://myjosh.in/", "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w240-h480")
 )
+
+// One application-wide Coil loader. The original brand artwork URLs and SVG decoder remain unchanged.
+private object PlatformIconImageLoader {
+    @Volatile
+    private var shared: ImageLoader? = null
+
+    fun get(context: Context): ImageLoader {
+        return shared ?: synchronized(this) {
+            shared ?: ImageLoader.Builder(context.applicationContext)
+                .components { add(SvgDecoder.Factory()) }
+                .build()
+                .also { shared = it }
+        }
+    }
+}
 
 private data class DemoVideo(
     val id: Int,
@@ -347,6 +363,11 @@ class MainActivity : ComponentActivity() {
         }
     }
 
+    override fun onPause() {
+        super.onPause()
+        // Persist any platform cookies changed just before LinkTube entered the background.
+        CookieManager.getInstance().flush()
+    }
 }
 
 @Suppress("MissingPermission")
@@ -396,6 +417,24 @@ private fun rememberInternetAvailable(): Boolean {
 private fun LinkTubeRoot() {
     val online = rememberInternetAvailable()
     val context = LocalContext.current
+    val platformIconLoader = remember(context) { PlatformIconImageLoader.get(context) }
+
+    LaunchedEffect(online) {
+        if (online) {
+            platforms.asSequence()
+                .map { it.iconUrl }
+                .filter { it.isNotBlank() }
+                .distinct()
+                .forEach { iconUrl ->
+                    platformIconLoader.enqueue(
+                        ImageRequest.Builder(context)
+                            .data(iconUrl)
+                            .build()
+                    )
+                }
+        }
+    }
+
     val platformPrefs = remember {
         context.getSharedPreferences("linktube_custom_platforms", Context.MODE_PRIVATE)
     }
@@ -1694,11 +1733,7 @@ private fun LinkTubeVideoCard(
 @Composable
 private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit) {
     val context = LocalContext.current
-    val imageLoader = remember(context) {
-        ImageLoader.Builder(context)
-            .components { add(SvgDecoder.Factory()) }
-            .build()
-    }
+    val imageLoader = PlatformIconImageLoader.get(context)
     Box(
         modifier = Modifier
             .size(27.dp)
@@ -2095,11 +2130,7 @@ private fun PlatformPanel(
     var newPlatformIcon by remember { mutableStateOf("") }
     var validationMessage by remember { mutableStateOf("") }
     val context = LocalContext.current
-    val brandImageLoader = remember(context) {
-        ImageLoader.Builder(context)
-            .components { add(SvgDecoder.Factory()) }
-            .build()
-    }
+    val brandImageLoader = PlatformIconImageLoader.get(context)
 
     Surface(
         modifier = Modifier.width(266.dp),
