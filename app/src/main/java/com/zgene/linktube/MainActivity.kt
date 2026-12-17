@@ -80,6 +80,7 @@ import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
@@ -371,6 +372,7 @@ private val demoShorts = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LinkTubeAds.initialize(applicationContext)
         enableEdgeToEdge()
         setContent {
             LinktubeTheme {
@@ -433,6 +435,12 @@ private fun rememberInternetAvailable(): Boolean {
 private fun LinkTubeRoot() {
     val online = rememberInternetAvailable()
     val context = LocalContext.current
+    val linkTubeActivity = remember(context) { context.linkTubeActivity() }
+    val runVideoTransition: (() -> Unit) -> Unit = { continueToVideo ->
+        val activity = linkTubeActivity
+        if (activity != null) LinkTubeAds.showInterstitialBetweenVideos(activity, continueToVideo)
+        else continueToVideo()
+    }
     val platformIconLoader = remember(context) { PlatformIconImageLoader.get(context) }
 
     LaunchedEffect(online) {
@@ -952,9 +960,11 @@ private fun LinkTubeRoot() {
                                 context.startActivity(Intent.createChooser(shareIntent, "Share video"))
                             },
                             onVideoClick = { nextVideo ->
-                                playlistQueueIds = emptyList()
-                                playlistQueueIndex = -1
-                                selectedWatchVideo = nextVideo
+                                runVideoTransition {
+                                    playlistQueueIds = emptyList()
+                                    playlistQueueIndex = -1
+                                    selectedWatchVideo = nextVideo
+                                }
                             },
                             onPlatformClick = openPlatform,
                             playlistPosition = (playlistQueueIndex + 1).takeIf { playlistQueueIds.isNotEmpty() },
@@ -962,7 +972,7 @@ private fun LinkTubeRoot() {
                             canGoToPrevious = playlistQueueIndex > 0 && playlistQueueIds.isNotEmpty(),
                             canGoToNext = playlistQueueIndex >= 0 && playlistQueueIndex < playlistQueueIds.lastIndex,
                             onPreviousVideo = { movePlaylistQueue(-1) },
-                            onNextVideo = { movePlaylistQueue(1) }
+                            onNextVideo = { runVideoTransition { movePlaylistQueue(1) } }
                         )
                     }
 
@@ -1127,7 +1137,7 @@ private fun LinkTubeRoot() {
                                             }
                                         )
                                     }
-                                    items(visible.drop(1), key = { it.id }) { video ->
+                                    itemsIndexed(visible.drop(1), key = { _, video -> video.id }) { index, video ->
                                         LinkTubeVideoCard(
                                             video = video,
                                             availablePlatforms = availablePlatforms,
@@ -1138,6 +1148,9 @@ private fun LinkTubeRoot() {
                                                 activeTab = "Watch"
                                             }
                                         )
+                                        if ((index + 1) % 3 == 0) {
+                                            LinkTubeNativeAdCard()
+                                        }
                                     }
                                     if (visible.isEmpty()) {
                                         item {
@@ -2073,7 +2086,11 @@ private fun LinkTubeVideoWatchScreen(
             }
         }
 
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(watchScrollState)) {
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
+            LinkTubeRewardedAdAction(
+                label = "Watch ad before this video · Earn reward",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            )
             // Poster-based player surface; a real stream URL can be connected when video records include one.
             Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                 Image(
@@ -2286,7 +2303,13 @@ private fun LinkTubeVideoWatchScreen(
                 }
                 Spacer(modifier = Modifier.height(16.dp))
             }
+
+            LinkTubeRewardedAdAction(
+                label = "Watch ad after this video · Earn reward",
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
+            )
         }
+        LinkTubeBannerAd(modifier = Modifier.fillMaxWidth())
     }
 
     if (showRatingDialog) {
@@ -3717,31 +3740,8 @@ private fun ShortsPage(
             }
         }
 
-        // Bottom banner slot (Option B). This is a sample placeholder, not an active ad.
-        Surface(color = Color(0xFFF0F4FC), shadowElevation = 2.dp) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(49.dp).padding(horizontal = 10.dp, vertical = 5.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Surface(shape = RoundedCornerShape(4.dp), color = LinkBlue) {
-                    Text("AD", color = Color.White, fontSize = 8.sp, fontWeight = FontWeight.Black,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
-                }
-                Spacer(modifier = Modifier.width(8.dp))
-                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.Center) {
-                    Text("Discover something new", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                    Text("Sponsored · LinkTube partner", color = Muted, fontSize = 8.sp, maxLines = 1)
-                }
-                Button(
-                    onClick = { },
-                    shape = RoundedCornerShape(16.dp),
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 5.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
-                ) {
-                    Text("Explore", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                }
-            }
-        }
+        // Persistent small anchored banner below the Shorts player.
+        LinkTubeBannerAd(modifier = Modifier.fillMaxWidth())
     }
 }
 

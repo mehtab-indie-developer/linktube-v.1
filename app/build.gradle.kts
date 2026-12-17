@@ -76,6 +76,7 @@ configurations.configureEach {
     implementation("io.ktor:ktor-client-android:3.2.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
+    implementation("com.google.android.gms:play-services-ads:25.6.0")
     implementation(libs.androidx.core.ktx)
     implementation(libs.androidx.lifecycle.runtime.ktx)
     implementation(libs.androidx.activity.compose)

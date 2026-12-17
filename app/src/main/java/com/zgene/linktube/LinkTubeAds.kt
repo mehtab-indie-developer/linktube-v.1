@@ -1,0 +1,426 @@
+package com.zgene.linktube
+
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.graphics.Typeface
+import android.graphics.drawable.GradientDrawable
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.TextView
+import android.widget.Toast
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.wrapContentHeight
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import com.google.android.gms.ads.AdListener
+import com.google.android.gms.ads.AdLoader
+import com.google.android.gms.ads.AdRequest
+import com.google.android.gms.ads.AdSize
+import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.FullScreenContentCallback
+import com.google.android.gms.ads.LoadAdError
+import com.google.android.gms.ads.MobileAds
+import com.google.android.gms.ads.interstitial.InterstitialAd
+import com.google.android.gms.ads.interstitial.InterstitialAdLoadCallback
+import com.google.android.gms.ads.rewarded.RewardedAd
+import com.google.android.gms.ads.rewarded.RewardedAdLoadCallback
+import com.google.android.gms.ads.nativead.MediaView
+import com.google.android.gms.ads.nativead.NativeAd
+import com.google.android.gms.ads.nativead.NativeAdView
+
+private const val LINKTUBE_TEST_BANNER_ID = "ca-app-pub-3940256099942544/9214589741"
+private const val LINKTUBE_TEST_INTERSTITIAL_ID = "ca-app-pub-3940256099942544/1033173712"
+private const val LINKTUBE_TEST_REWARDED_ID = "ca-app-pub-3940256099942544/5224354917"
+private const val LINKTUBE_TEST_NATIVE_ID = "ca-app-pub-3940256099942544/2247696110"
+
+private val LinkTubeAdBlue = android.graphics.Color.rgb(7, 92, 229)
+private val LinkTubeAdInk = android.graphics.Color.rgb(17, 24, 39)
+private val LinkTubeAdMuted = android.graphics.Color.rgb(104, 115, 134)
+
+/**
+ * AdMob test integration for LinkTube.
+ *
+ * These are Google's demo app/ad unit IDs. Replace them with LinkTube's
+ * registered AdMob IDs only after account and consent configuration is ready.
+ */
+internal object LinkTubeAds {
+    var isInitialized by mutableStateOf(false)
+        private set
+
+    var isRewardedAdReady by mutableStateOf(false)
+        private set
+
+    private var initializationStarted = false
+    private var interstitialLoading = false
+    private var rewardedLoading = false
+    private var interstitialAd: InterstitialAd? = null
+    private var rewardedAd: RewardedAd? = null
+    private var videoTransitionCount = 0
+
+    @Synchronized
+    fun initialize(context: Context) {
+        if (initializationStarted) return
+        initializationStarted = true
+
+        MobileAds.initialize(context.applicationContext) {
+            isInitialized = true
+            loadInterstitial(context.applicationContext)
+            loadRewarded(context.applicationContext)
+        }
+    }
+
+    @Synchronized
+    fun loadInterstitial(context: Context) {
+        if (!isInitialized || interstitialLoading || interstitialAd != null) return
+        interstitialLoading = true
+
+        InterstitialAd.load(
+            context,
+            LINKTUBE_TEST_INTERSTITIAL_ID,
+            AdRequest.Builder().build(),
+            object : InterstitialAdLoadCallback() {
+                override fun onAdLoaded(ad: InterstitialAd) {
+                    interstitialAd = ad
+                    interstitialLoading = false
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    interstitialAd = null
+                    interstitialLoading = false
+                }
+            }
+        )
+    }
+
+    @Synchronized
+    fun loadRewarded(context: Context) {
+        if (!isInitialized || rewardedLoading || rewardedAd != null) return
+        rewardedLoading = true
+        isRewardedAdReady = false
+
+        RewardedAd.load(
+            context,
+            LINKTUBE_TEST_REWARDED_ID,
+            AdRequest.Builder().build(),
+            object : RewardedAdLoadCallback() {
+                override fun onAdLoaded(ad: RewardedAd) {
+                    rewardedAd = ad
+                    rewardedLoading = false
+                    isRewardedAdReady = true
+                }
+
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    rewardedAd = null
+                    rewardedLoading = false
+                    isRewardedAdReady = false
+                }
+            }
+        )
+    }
+
+    /**
+     * Interstitials are inserted at a natural video-to-video transition,
+     * with a conservative cap of one ad per three transitions.
+     * If no ad is ready, playback/navigation continues without blocking.
+     */
+    fun showInterstitialBetweenVideos(activity: Activity, onContinue: () -> Unit) {
+        videoTransitionCount += 1
+        val shouldShow = videoTransitionCount >= 3
+        if (!shouldShow) {
+            onContinue()
+            return
+        }
+        videoTransitionCount = 0
+
+        val ad = interstitialAd
+        if (ad == null) {
+            loadInterstitial(activity.applicationContext)
+            onContinue()
+            return
+        }
+
+        interstitialAd = null
+        var continued = false
+        val continueOnce = {
+            if (!continued) {
+                continued = true
+                onContinue()
+            }
+        }
+
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                continueOnce()
+                loadInterstitial(activity.applicationContext)
+            }
+
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                continueOnce()
+                loadInterstitial(activity.applicationContext)
+            }
+        }
+
+        runCatching { ad.show(activity) }
+            .onFailure {
+                continueOnce()
+                loadInterstitial(activity.applicationContext)
+            }
+    }
+
+    fun showRewarded(activity: Activity, onRewardEarned: (Int, String) -> Unit) {
+        val ad = rewardedAd
+        if (ad == null) {
+            loadRewarded(activity.applicationContext)
+            Toast.makeText(activity, "Rewarded ad is still loading. Please try again.", Toast.LENGTH_SHORT).show()
+            return
+        }
+
+        rewardedAd = null
+        isRewardedAdReady = false
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                loadRewarded(activity.applicationContext)
+            }
+
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                loadRewarded(activity.applicationContext)
+            }
+        }
+
+        runCatching {
+            ad.show(activity) { rewardItem ->
+                onRewardEarned(rewardItem.amount, rewardItem.type)
+            }
+        }.onFailure {
+            loadRewarded(activity.applicationContext)
+        }
+    }
+}
+
+@Composable
+fun LinkTubeBannerAd(modifier: Modifier = Modifier) {
+    if (!LinkTubeAds.isInitialized) return
+
+    val context = LocalContext.current
+    val widthDp = LocalConfiguration.current.screenWidthDp.coerceAtLeast(320)
+    val adView = remember(context, widthDp) {
+        AdView(context).apply {
+            adUnitId = LINKTUBE_TEST_BANNER_ID
+            setAdSize(AdSize.getCurrentOrientationAnchoredAdaptiveBannerAdSize(context, widthDp))
+        }
+    }
+
+    LaunchedEffect(adView) {
+        adView.loadAd(AdRequest.Builder().build())
+    }
+    DisposableEffect(adView) {
+        onDispose { adView.destroy() }
+    }
+
+    AndroidView(
+        factory = { adView },
+        modifier = modifier.fillMaxWidth().wrapContentHeight()
+    )
+}
+
+@Composable
+fun LinkTubeNativeAdCard(modifier: Modifier = Modifier) {
+    if (!LinkTubeAds.isInitialized) return
+
+    val context = LocalContext.current
+    var nativeAd by remember { mutableStateOf<NativeAd?>(null) }
+
+    LaunchedEffect(context) {
+        val loader = AdLoader.Builder(context, LINKTUBE_TEST_NATIVE_ID)
+            .forNativeAd { loadedAd ->
+                nativeAd?.destroy()
+                nativeAd = loadedAd
+            }
+            .withAdListener(object : AdListener() {
+                override fun onAdFailedToLoad(error: LoadAdError) {
+                    nativeAd = null
+                }
+            })
+            .build()
+        loader.loadAd(AdRequest.Builder().build())
+    }
+
+    DisposableEffect(nativeAd) {
+        onDispose { nativeAd?.destroy() }
+    }
+
+    val ad = nativeAd ?: return
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+    ) {
+        AndroidView(
+            factory = { viewContext ->
+                val adView = NativeAdView(viewContext)
+                val content = LinearLayout(viewContext).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(viewContext.dp(12), viewContext.dp(10), viewContext.dp(12), viewContext.dp(12))
+                    setBackgroundColor(android.graphics.Color.WHITE)
+                }
+
+                val adLabel = TextView(viewContext).apply {
+                    text = "AD  ·  SPONSORED"
+                    textSize = 9f
+                    setTextColor(LinkTubeAdBlue)
+                    typeface = Typeface.DEFAULT_BOLD
+                    setPadding(0, 0, 0, viewContext.dp(7))
+                }
+                content.addView(adLabel, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+
+                val media = MediaView(viewContext).apply {
+                    layoutParams = LinearLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        viewContext.dp(154)
+                    )
+                }
+                content.addView(media)
+                adView.mediaView = media
+
+                val titleRow = LinearLayout(viewContext).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(0, viewContext.dp(9), 0, 0)
+                }
+                val icon = ImageView(viewContext).apply {
+                    scaleType = ImageView.ScaleType.CENTER_CROP
+                    layoutParams = LinearLayout.LayoutParams(viewContext.dp(44), viewContext.dp(44)).apply {
+                        marginEnd = viewContext.dp(9)
+                    }
+                    visibility = if (ad.icon?.drawable == null) View.GONE else View.VISIBLE
+                    setImageDrawable(ad.icon?.drawable)
+                }
+                titleRow.addView(icon)
+
+                val headline = TextView(viewContext).apply {
+                    text = ad.headline.orEmpty()
+                    textSize = 14f
+                    setTextColor(LinkTubeAdInk)
+                    typeface = Typeface.DEFAULT_BOLD
+                    maxLines = 2
+                }
+                titleRow.addView(headline, LinearLayout.LayoutParams(
+                    0,
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    1f
+                ))
+                content.addView(titleRow)
+                adView.iconView = icon
+                adView.headlineView = headline
+
+                val body = TextView(viewContext).apply {
+                    text = ad.body.orEmpty()
+                    textSize = 11f
+                    setTextColor(LinkTubeAdMuted)
+                    setPadding(0, viewContext.dp(7), 0, viewContext.dp(8))
+                    visibility = if (ad.body.isNullOrBlank()) View.GONE else View.VISIBLE
+                }
+                content.addView(body)
+                adView.bodyView = body
+
+                val callToAction = TextView(viewContext).apply {
+                    text = ad.callToAction.orEmpty()
+                    textSize = 11f
+                    typeface = Typeface.DEFAULT_BOLD
+                    gravity = Gravity.CENTER
+                    setTextColor(android.graphics.Color.WHITE)
+                    background = GradientDrawable().apply {
+                        cornerRadius = viewContext.dp(9).toFloat()
+                        setColor(LinkTubeAdBlue)
+                    }
+                    setPadding(viewContext.dp(18), viewContext.dp(9), viewContext.dp(18), viewContext.dp(9))
+                    visibility = if (ad.callToAction.isNullOrBlank()) View.GONE else View.VISIBLE
+                }
+                content.addView(callToAction, LinearLayout.LayoutParams(
+                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+                adView.callToActionView = callToAction
+
+                adView.addView(content, ViewGroup.LayoutParams(
+                    ViewGroup.LayoutParams.MATCH_PARENT,
+                    ViewGroup.LayoutParams.WRAP_CONTENT
+                ))
+                adView.setNativeAd(ad)
+                adView
+            },
+            update = { view ->
+                view.setNativeAd(ad)
+            },
+            modifier = Modifier.fillMaxWidth().wrapContentHeight()
+        )
+    }
+}
+
+@Composable
+fun LinkTubeRewardedAdAction(label: String, modifier: Modifier = Modifier) {
+    val context = LocalContext.current
+    val activity = remember(context) { context.linkTubeActivity() }
+    val adReady = LinkTubeAds.isRewardedAdReady
+
+    Button(
+        onClick = {
+            activity?.let { host ->
+                LinkTubeAds.showRewarded(host) { amount, type ->
+                    Toast.makeText(
+                        host,
+                        "Test reward received: " + amount + " " + type,
+                        Toast.LENGTH_LONG
+                    ).show()
+                }
+            }
+        },
+        enabled = adReady && activity != null,
+        modifier = modifier,
+        shape = RoundedCornerShape(10.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF075CE5)),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+    ) {
+        Text(
+            if (adReady) label else "Rewarded ad loading…",
+            color = Color.White,
+            fontSize = 10.sp
+        )
+    }
+}
+
+internal tailrec fun Context.linkTubeActivity(): Activity? = when (this) {
+    is Activity -> this
+    is ContextWrapper -> baseContext.linkTubeActivity()
+    else -> null
+}
+
+private fun Context.dp(value: Int): Int =
+    (value * resources.displayMetrics.density).toInt()
