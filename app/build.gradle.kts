@@ -1,3 +1,5 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
@@ -6,10 +8,10 @@ plugins {
 
 // Keep the public Google Web OAuth client ID local to the developer machine.
 // Add GOOGLE_WEB_CLIENT_ID=... to the root local.properties file (it is gitignored).
-val linkTubeLocalProperties = java.util.Properties().apply {
+val linkTubeLocalProperties = Properties().apply {
     val localPropertiesFile = rootProject.file("local.properties")
     if (localPropertiesFile.isFile) {
-        localPropertiesFile.inputStream().use { load(it) }
+        localPropertiesFile.inputStream().use { input -> this.load(input) }
     }
 }
 val googleWebClientId = linkTubeLocalProperties.getProperty("GOOGLE_WEB_CLIENT_ID", "").trim()
