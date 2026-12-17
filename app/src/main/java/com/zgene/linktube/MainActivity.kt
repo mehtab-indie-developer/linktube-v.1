@@ -26,6 +26,7 @@ import io.github.jan.supabase.auth.user.UserInfo
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.scaleIn
@@ -3183,9 +3184,14 @@ private fun ShortsPage(
                         verticalAlignment = Alignment.CenterVertically
                     ) {
                         (1..5).forEach { star ->
+                            val starColor by animateColorAsState(
+                                targetValue = if (animatedRating >= star) Color(0xFFFFC83D) else Color.White.copy(alpha = 0.38f),
+                                animationSpec = tween(120),
+                                label = "reel-star-color-$star"
+                            )
                             Text(
                                 "★",
-                                color = if (animatedRating >= star) Color(0xFFFFC83D) else Color.White.copy(alpha = 0.38f),
+                                color = starColor,
                                 fontSize = 19.sp,
                                 fontWeight = FontWeight.Black
                             )
@@ -3204,7 +3210,7 @@ private fun ShortsPage(
                             ratingTouched = true
                         },
                         valueRange = 1f..5f,
-                        steps = 3,
+                        steps = 0,
                         modifier = Modifier.fillMaxWidth().height(27.dp),
                         colors = SliderDefaults.colors(
                             thumbColor = Color.White,
