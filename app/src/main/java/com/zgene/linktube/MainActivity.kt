@@ -310,7 +310,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -321,6 +321,7 @@ private fun LinkTubeRoot() {
             activeTab == "Features" -> activeTab = "Profile"
             activeTab == "Profile" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
+            activeTab == "Create" -> activeTab = "Home"
         }
     }
 
@@ -402,7 +403,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = { activeTab = it; platformPanelOpen = false }
@@ -441,6 +442,11 @@ private fun LinkTubeRoot() {
                     LinkTubeFeaturesReferenceScreen(
                         onBack = { activeTab = "Profile" },
                         onJoin = { activeTab = "Home" }
+                    )
+                } else if (activeTab == "Create") {
+                    LinkTubeCreateScreen(
+                        online = online,
+                        onBack = { activeTab = "Home" }
                     )
                 } else {
                     Column(
