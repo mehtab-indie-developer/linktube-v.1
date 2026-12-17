@@ -1171,7 +1171,9 @@ private fun LinkTubeRoot() {
                                 initialPage = selectedShortIndex,
                                 availablePlatforms = availablePlatforms,
                                 onPageChanged = { page ->
-                                    runVideoTransition { selectedShortIndex = page }
+                                    if (page != selectedShortIndex) {
+                                        runVideoTransition { selectedShortIndex = page }
+                                    }
                                 },
                                 onPlatformClick = openPlatform
                             )
