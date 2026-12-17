@@ -385,7 +385,7 @@ internal fun LinkTubeProfileEditorScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("PROFILE COMPLETION", color = Color.White.copy(alpha = 0.80f), fontWeight = FontWeight.Bold, fontSize = 9.sp, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
-                    Text("\${(animatedProgress * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
+                    Text("${(animatedProgress * 100).toInt()}%", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
                 }
                 Spacer(Modifier.height(7.dp))
                 Box(Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.24f))) {
@@ -404,7 +404,7 @@ internal fun LinkTubeProfileEditorScreen(
             UniverseFormSection("02", "Tell your story", "A few details make your universe yours") {
                 PremiumProfileField("ABOUT YOU", bio, { bio = it.take(500) }, "What do you create? (500 characters)", multiline = true)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text("\${bio.length}/500", color = Color(0xFF8FA3C6), fontSize = 10.sp)
+                    Text("${bio.length}/500", color = Color(0xFF8FA3C6), fontSize = 10.sp)
                 }
                 PremiumProfileField("COUNTRY", country, { country = it }, "Country or region")
                 PremiumProfileField("WEBSITE", website, { website = it }, "https://yourwebsite.com")
@@ -470,7 +470,7 @@ internal fun LinkTubeProfileEditorScreen(
                         !cleanUsername.matches(Regex("^[a-z0-9_.]{3,30}$")) -> error = "Username must be 3–30 characters: letters, numbers, dots or underscores."
                         channelName.trim().length < 2 -> error = "Add your channel or creator name."
                         website.isNotBlank() && !website.startsWith("https://", true) && !website.startsWith("http://", true) -> error = "Website must start with https:// or http://."
-                        invalidSocial != null -> error = "Check the \${invalidSocial.key} link. Enter a valid URL."
+                        invalidSocial != null -> error = "Check the ${invalidSocial.key} link. Enter a valid URL."
                         else -> {
                             error = null
                             saving = true
@@ -604,7 +604,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                             Text(profile.displayName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Surface(shape = CircleShape, color = Color(0xFF1769E8)) { Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)) }
                         }
-                        Text("@\${profile.username}", color = Color(0xFFD3E1F8), fontSize = 12.sp)
+                        Text("@${profile.username}", color = Color(0xFFD3E1F8), fontSize = 12.sp)
                         Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFF0C9F77)) {
                             Text("✦  CREATOR", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                         }
@@ -661,7 +661,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                             }
                         } else {
                             Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("\${products.size} recommendations", color = Color(0xFF9DAFCC), fontSize = 11.sp)
+                                Text("${products.size} recommendations", color = Color(0xFF9DAFCC), fontSize = 11.sp)
                                 Spacer(Modifier.weight(1f))
                                 Button(onClick = onAddProduct, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)) {
                                     Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(15.dp))
@@ -684,7 +684,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         UniverseSectionCard("CREATOR BIO", profile.bio.ifBlank { "No bio added yet." })
                         UniverseSectionCard("LOCATION", profile.country.ifBlank { "Not added yet." })
                         UniverseSectionCard("WEBSITE", profile.websiteUrl ?: "Not added yet.")
-                        UniverseSectionCard("USERNAME", "@\${profile.username}")
+                        UniverseSectionCard("USERNAME", "@${profile.username}")
                     }
                     else -> Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         UniverseSectionTitle("EXPLORE MY UNIVERSE", "Everything I create, recommend and share")
@@ -888,7 +888,7 @@ internal fun LinkTubeShopEditorScreen(client: SupabaseClient, userId: String, on
                         Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF5DE0B5), modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(7.dp))
-                            Text("Merchant detected: \${detectedMerchant.orEmpty()}", color = Color(0xFFB8F4DF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Merchant detected: ${detectedMerchant.orEmpty()}", color = Color(0xFFB8F4DF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
