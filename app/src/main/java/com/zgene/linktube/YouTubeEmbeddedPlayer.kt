@@ -41,13 +41,17 @@ import androidx.compose.ui.viewinterop.AndroidView
  */
 @Keep
 class LinkTubeYouTubePlaybackBridge(
-    private val onStateChanged: (Int) -> Unit
+    private val onStateChanged: (Int) -> Unit,
+    private val onPlayerError: (Int) -> Unit
 ) {
     @JavascriptInterface
     fun onPlayerStateChanged(state: Int) {
-        Handler(Looper.getMainLooper()).post {
-            onStateChanged(state)
-        }
+        Handler(Looper.getMainLooper()).post { onStateChanged(state) }
+    }
+
+    @JavascriptInterface
+    fun onPlayerError(errorCode: Int) {
+        Handler(Looper.getMainLooper()).post { onPlayerError.invoke(errorCode) }
     }
 }
 
@@ -67,11 +71,17 @@ internal fun YouTubeEmbeddedPlayer(
     val appOrigin = remember(context) { "https://${context.packageName}" }
     val requestHeaders = remember(appOrigin) { mapOf("Referer" to appOrigin) }
     var loadError by remember(videoId) { mutableStateOf<String?>(null) }
+    var playerErrorCode by remember(videoId) { mutableStateOf<Int?>(null) }
 
     val playbackBridge = remember(context, videoId) {
-        LinkTubeYouTubePlaybackBridge { state ->
-            latestPlaybackCallback.value?.invoke(state)
-        }
+        LinkTubeYouTubePlaybackBridge(
+            onStateChanged = { state ->
+                latestPlaybackCallback.value?.invoke(state)
+            },
+            onPlayerError = { errorCode ->
+                playerErrorCode = errorCode
+            }
+        )
     }
 
     val playerHtml = remember(videoId, appOrigin) {
@@ -106,6 +116,7 @@ internal fun YouTubeEmbeddedPlayer(
                     favicon: android.graphics.Bitmap?
                 ) {
                     loadError = null
+                    playerErrorCode = null
                 }
 
                 override fun onReceivedError(
@@ -164,7 +175,16 @@ internal fun YouTubeEmbeddedPlayer(
             modifier = Modifier.fillMaxSize()
         )
 
-        if (loadError != null) {
+        if (loadError != null || playerErrorCode != null) {
+            val playerErrorMessage = when (playerErrorCode) {
+                2 -> "YouTube player error 2: the video ID or request is invalid."
+                5 -> "YouTube player error 5: this video cannot play in the HTML5 player."
+                100 -> "YouTube player error 100: this video is private, removed, or unavailable."
+                101, 150 -> "YouTube player error $playerErrorCode: the video owner has disabled embedded playback."
+                153 -> "YouTube player error 153: YouTube did not receive LinkTube's required app referrer."
+                -1 -> "YouTube blocked automatic playback. Tap Play inside the YouTube player."
+                else -> loadError ?: "YouTube could not start this video."
+            }
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -172,13 +192,14 @@ internal fun YouTubeEmbeddedPlayer(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = loadError.orEmpty(),
+                    text = playerErrorMessage,
                     color = Color.White,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(onClick = {
                     loadError = null
+                    playerErrorCode = null
                     webView.loadDataWithBaseURL(
                         appOrigin,
                         playerHtml,
@@ -243,9 +264,22 @@ private fun youtubePlayerHtml(videoId: String, appOrigin: String): String {
                   origin: '$safeOrigin'
                 },
                 events: {
+                  onReady: function(event) {
+                    event.target.playVideo();
+                  },
                   onStateChange: function(event) {
                     if (window.LinkTubePlaybackBridge) {
                       window.LinkTubePlaybackBridge.onPlayerStateChanged(event.data);
+                    }
+                  },
+                  onError: function(event) {
+                    if (window.LinkTubePlaybackBridge) {
+                      window.LinkTubePlaybackBridge.onPlayerError(event.data);
+                    }
+                  },
+                  onAutoplayBlocked: function() {
+                    if (window.LinkTubePlaybackBridge) {
+                      window.LinkTubePlaybackBridge.onPlayerError(-1);
                     }
                   }
                 }
