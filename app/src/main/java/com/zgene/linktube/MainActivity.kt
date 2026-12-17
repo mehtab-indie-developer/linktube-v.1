@@ -2470,7 +2470,6 @@ private fun LinkTubeVideoWatchScreen(
             }
 
             if (video.contentUrl.isNullOrBlank()) {
-                if (video.contentUrl.isNullOrBlank()) {
                 LinkTubeRewardedAdAction(
                     label = "Test rewarded ad · After video",
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
