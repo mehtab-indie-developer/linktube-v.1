@@ -40,6 +40,7 @@ import com.google.android.gms.ads.AdLoader
 import com.google.android.gms.ads.AdRequest
 import com.google.android.gms.ads.AdSize
 import com.google.android.gms.ads.AdView
+import com.google.android.gms.ads.VideoOptions
 import com.google.android.gms.ads.FullScreenContentCallback
 import com.google.android.gms.ads.LoadAdError
 import com.google.android.gms.ads.MobileAds
@@ -255,6 +256,11 @@ fun LinkTubeNativeAdCard(modifier: Modifier = Modifier) {
 
     LaunchedEffect(context) {
         val loader = AdLoader.Builder(context, LINKTUBE_TEST_NATIVE_ID)
+            .withNativeAdOptions(
+                com.google.android.gms.ads.nativead.NativeAdOptions.Builder()
+                    .setVideoOptions(VideoOptions.Builder().setStartMuted(true).build())
+                    .build()
+            )
             .forNativeAd { loadedAd ->
                 nativeAd?.destroy()
                 nativeAd = loadedAd
