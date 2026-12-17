@@ -334,7 +334,7 @@ private fun LinkTubeRoot() {
         ModalNavigationDrawer(
             drawerState = drawerState,
             scrimColor = Color(0xA61B2C67),
-            gesturesEnabled = browserPlatform == null && activeTab != "Open Web",
+            gesturesEnabled = browserPlatform == null && activeTab != "Open Web" && activeTab != "Create",
             drawerContent = {
                 ModalDrawerSheet(
                     modifier = Modifier.width(LocalConfiguration.current.screenWidthDp.dp * (2f / 3f)),
@@ -573,7 +573,7 @@ private fun LinkTubeRoot() {
                 }
 
                 // Floating platform launcher stays above bottom navigation on the Home experience.
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create") {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
