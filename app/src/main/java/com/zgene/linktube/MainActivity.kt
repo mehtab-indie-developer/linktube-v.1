@@ -810,6 +810,8 @@ private fun LinkTubeRoot() {
                             subscribed = watchVideo.creator in subscribedCreators,
                             onBack = {
                                 selectedWatchVideo = null
+                                playlistQueueIds = emptyList()
+                                playlistQueueIndex = -1
                                 activeTab = watchReturnTab
                             },
                             onSubscribe = {
@@ -886,6 +888,8 @@ private fun LinkTubeRoot() {
                         onBack = { activeTab = "Home" },
                         onPlatformClick = openPlatform,
                         onVideoClick = { video ->
+                            playlistQueueIds = emptyList()
+                            playlistQueueIndex = -1
                             watchReturnTab = "Search"
                             selectedWatchVideo = video
                             activeTab = "Watch"
@@ -953,6 +957,8 @@ private fun LinkTubeRoot() {
                                                 availablePlatforms = availablePlatforms,
                                                 onPlatformClick = openPlatform,
                                                 onVideoClick = { video ->
+                                                    playlistQueueIds = emptyList()
+                                                    playlistQueueIndex = -1
                                                     watchReturnTab = "Home"
                                                     selectedWatchVideo = video
                                                     activeTab = "Watch"
@@ -2218,7 +2224,7 @@ private fun LinkTubePlaylistsScreen(
                     )
                     Text(
                         if (selectedPlaylist == null) "Your saved video collections"
-                        else "\${selectedVideos.size} videos",
+                        else "${selectedVideos.size} videos",
                         color = Muted,
                         fontSize = 10.sp
                     )
@@ -2310,7 +2316,7 @@ private fun LinkTubePlaylistsScreen(
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(playlist.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Spacer(modifier = Modifier.height(4.dp))
-                                    Text("\${playlist.videoIds.size} videos", color = Muted, fontSize = 11.sp)
+                                    Text("${playlist.videoIds.size} videos", color = Muted, fontSize = 11.sp)
                                     Text("Open playlist", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
                                 }
                                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = Muted, modifier = Modifier.graphicsLayer(rotationZ = 180f).size(18.dp))
@@ -2332,7 +2338,7 @@ private fun LinkTubePlaylistsScreen(
                     ) {
                         Column(modifier = Modifier.fillMaxWidth().padding(15.dp)) {
                             Text(selectedPlaylist.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                            Text("\${selectedVideos.size} videos · Saved on this device", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                            Text("${selectedVideos.size} videos · Saved on this device", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
                             Row(
                                 modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -2389,7 +2395,7 @@ private fun LinkTubePlaylistsScreen(
                                 Spacer(modifier = Modifier.width(9.dp))
                                 Column(modifier = Modifier.weight(1f)) {
                                     Text(video.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                    Text("\${video.creator} · \${video.duration}", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp))
+                                    Text("${video.creator} · ${video.duration}", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp))
                                 }
                                 Icon(Icons.Filled.PlayArrow, contentDescription = "Open video", tint = LinkBlue)
                             }
