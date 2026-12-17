@@ -1,6 +1,9 @@
 package com.zgene.linktube
 
-import android.content.Intent
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.util.Base64
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -26,25 +29,24 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import androidx.credentials.CredentialManager
+import androidx.credentials.CustomCredential
+import androidx.credentials.GetCredentialRequest
+import com.google.android.libraries.identity.googleid.GetGoogleIdOption
+import com.google.android.libraries.identity.googleid.GoogleIdTokenCredential
 import io.github.jan.supabase.auth.Auth
-import io.github.jan.supabase.auth.ExternalAuthAction
-import io.github.jan.supabase.auth.FlowType
 import io.github.jan.supabase.auth.auth
-import io.github.jan.supabase.auth.handleDeeplinks
 import io.github.jan.supabase.auth.providers.Google
+import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.createSupabaseClient
-import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.datetime.toEpochMilliseconds
+import java.security.SecureRandom
 import kotlin.math.abs
 
 internal object LinkTubeAuth {
-    private const val CALLBACK_SCHEME = "linktube"
-    private const val CALLBACK_HOST = "auth"
-
     val isConfigured: Boolean
         get() = BuildConfig.SUPABASE_PUBLISHABLE_KEY.isNotBlank()
-
-    val callbackError = MutableStateFlow<String?>(null)
 
     val client by lazy {
         createSupabaseClient(
@@ -52,45 +54,85 @@ internal object LinkTubeAuth {
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         ) {
             install(Auth) {
-                flowType = FlowType.PKCE
-                scheme = CALLBACK_SCHEME
-                host = CALLBACK_HOST
                 // Persist the Supabase access/refresh token pair across app restarts.
                 autoSaveToStorage = true
                 autoLoadFromStorage = true
-                // Refresh expired access tokens while the stored refresh token is valid.
+                // Refresh expired access tokens while the stored refresh token remains valid.
                 alwaysAutoRefresh = true
-                defaultExternalAuthAction = ExternalAuthAction.CustomTabs()
             }
         }
     }
 
-    fun handleAuthIntent(intent: Intent) {
-        val data = intent.data ?: return
-        if (data.scheme != CALLBACK_SCHEME || data.host != CALLBACK_HOST) return
-
-        val error = data.getQueryParameter("error_description")
-            ?: data.getQueryParameter("error")
-        if (!error.isNullOrBlank()) {
-            callbackError.value = error
-            return
+    /**
+     * Uses Android Credential Manager instead of launching a browser-based OAuth redirect.
+     * The picker includes all Google accounts on the device, not only previously authorized
+     * LinkTube accounts.
+     */
+    suspend fun signInWithGoogle(context: Context, webClientId: String) {
+        require(isConfigured) { "Supabase is not configured for this build." }
+        require(webClientId.isNotBlank() && webClientId.endsWith(".apps.googleusercontent.com")) {
+            "Add your Google Web Client ID to GOOGLE_WEB_CLIENT_ID in local.properties."
         }
 
-        if (!isConfigured) {
-            callbackError.value = "Supabase is not configured in this app build."
-            return
+        val activity = context.findActivity()
+            ?: error("Could not open the Google account picker from this screen.")
+
+        val nonce = createSecureNonce()
+        val credentialManager = CredentialManager.create(activity)
+        val googleOption = GetGoogleIdOption.Builder()
+            .setFilterByAuthorizedAccounts(false)
+            .setAutoSelectEnabled(false)
+            .setServerClientId(webClientId)
+            .setNonce(nonce)
+            .build()
+
+        val request = GetCredentialRequest.Builder()
+            .addCredentialOption(googleOption)
+            .build()
+
+        val response = credentialManager.getCredential(
+            context = activity,
+            request = request
+        )
+
+        val returnedCredential = response.credential as? CustomCredential
+            ?: error("Google did not return a supported sign-in credential.")
+        require(returnedCredential.type == GoogleIdTokenCredential.TYPE_GOOGLE_ID_TOKEN_CREDENTIAL) {
+            "Google returned an unexpected credential type."
         }
 
-        runCatching { client.handleDeeplinks(intent) }
-            .onFailure { callbackError.value = it.message ?: "Google sign-in could not be completed." }
+        val googleCredential = GoogleIdTokenCredential.createFrom(returnedCredential.data)
+        require(googleCredential.idToken.isNotBlank()) {
+            "Google did not return an ID token. Please try again."
+        }
+
+        // Supabase validates the Google ID token and exchanges it for its own persisted session.
+        // Passing the raw nonce lets Supabase verify the nonce claim returned by Google.
+        client.auth.signInWith(IDToken) {
+            idToken = googleCredential.idToken
+            provider = Google
+            this.nonce = nonce
+        }
     }
 
-    suspend fun signInWithGoogle() {
-        client.auth.signInWith(Google)
+    private fun createSecureNonce(): String {
+        val bytes = ByteArray(32)
+        SecureRandom().nextBytes(bytes)
+        return Base64.encodeToString(
+            bytes,
+            Base64.NO_WRAP or Base64.URL_SAFE or Base64.NO_PADDING
+        )
     }
 
-    suspend fun signUpWithGoogle() {
-        client.auth.signUpWith(Google)
+    private fun Context.findActivity(): Activity? {
+        var current: Context = this
+        while (true) {
+            when (current) {
+                is Activity -> return current
+                is ContextWrapper -> current = current.baseContext
+                else -> return null
+            }
+        }
     }
 
     fun isNewAccount(user: UserInfo?, requestedMode: String): Boolean {
@@ -100,10 +142,6 @@ internal object LinkTubeAuth {
             return abs(lastSignInAt - createdAt) <= 30_000L
         }
         return requestedMode == "signup"
-    }
-
-    fun clearCallbackError() {
-        callbackError.value = null
     }
 }
 

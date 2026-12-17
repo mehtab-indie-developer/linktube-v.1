@@ -339,7 +339,6 @@ private val demoShorts = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
-        LinkTubeAuth.handleAuthIntent(intent)
         enableEdgeToEdge()
         setContent {
             LinktubeTheme {
@@ -348,11 +347,6 @@ class MainActivity : ComponentActivity() {
         }
     }
 
-    override fun onNewIntent(intent: Intent) {
-        super.onNewIntent(intent)
-        setIntent(intent)
-        LinkTubeAuth.handleAuthIntent(intent)
-    }
 }
 
 @Suppress("MissingPermission")
@@ -476,15 +470,16 @@ private fun LinkTubeRoot() {
             authPreferences.edit().putString("pending_auth_mode", mode).apply()
             scope.launch {
                 try {
-                    if (mode == "signup") {
-                        LinkTubeAuth.signUpWithGoogle()
-                    } else {
-                        LinkTubeAuth.signInWithGoogle()
-                    }
+                    // Both account choices use Android Credential Manager. Supabase then
+                    // identifies whether the selected Google account is new or existing.
+                    LinkTubeAuth.signInWithGoogle(context, BuildConfig.GOOGLE_WEB_CLIENT_ID)
                 } catch (error: Exception) {
                     authPreferences.edit().remove("pending_auth_mode").apply()
-                    accountAuthError = error.message?.takeIf { it.isNotBlank() }
-                        ?: "Google authentication could not be started. Please try again."
+                    // Dismissing the Android account picker is not a sign-in failure.
+                    if (error::class.simpleName?.contains("Cancellation", ignoreCase = true) != true) {
+                        accountAuthError = error.message?.takeIf { it.isNotBlank() }
+                            ?: "Google authentication could not be completed. Please try again."
+                    }
                 } finally {
                     accountAuthBusy = false
                 }
@@ -549,17 +544,6 @@ private fun LinkTubeRoot() {
                         .apply()
                 }
                 is SessionStatus.RefreshFailure -> accountAuthReady = true
-            }
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        LinkTubeAuth.callbackError.collect { message ->
-            if (!message.isNullOrBlank()) {
-                accountAuthError = message
-                showAccountDialog = true
-                authPreferences.edit().remove("pending_auth_mode").apply()
-                LinkTubeAuth.clearCallbackError()
             }
         }
     }

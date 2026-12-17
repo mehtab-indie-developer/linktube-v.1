@@ -4,6 +4,17 @@ plugins {
     alias(libs.plugins.kotlin.compose)
 }
 
+// Keep the public Google Web OAuth client ID local to the developer machine.
+// Add GOOGLE_WEB_CLIENT_ID=... to the root local.properties file (it is gitignored).
+val linkTubeLocalProperties = java.util.Properties().apply {
+    val localPropertiesFile = rootProject.file("local.properties")
+    if (localPropertiesFile.isFile) {
+        localPropertiesFile.inputStream().use { load(it) }
+    }
+}
+val googleWebClientId = linkTubeLocalProperties.getProperty("GOOGLE_WEB_CLIENT_ID", "").trim()
+val escapedGoogleWebClientId = googleWebClientId.replace("\\", "\\\\").replace("\"", "\\\"")
+
 android {
     namespace = "com.zgene.linktube"
     compileSdk = 36
@@ -19,6 +30,7 @@ android {
         // This client key is publishable; never use a service-role or secret key in the app.
         buildConfigField("String", "SUPABASE_URL", "\"https://kvlwgoskzhfaxrawfczv.supabase.co\"")
         buildConfigField("String", "SUPABASE_PUBLISHABLE_KEY", "\"sb_publishable_e98WkkVXH6A9okQbQrW65w_DCfNbg3F\"")
+        buildConfigField("String", "GOOGLE_WEB_CLIENT_ID", "\"$escapedGoogleWebClientId\"")
     }
 
     buildTypes {
@@ -45,9 +57,12 @@ android {
 }
 
 dependencies {
-    // Supabase Auth with PKCE Google OAuth. Keep the SDK and Ktor versions aligned.
+    // Supabase Auth plus Google's native Android Credential Manager picker.
     implementation(platform("io.github.jan-tennert.supabase:bom:3.2.0"))
     implementation("io.github.jan-tennert.supabase:auth-kt")
+    implementation("androidx.credentials:credentials:1.6.0")
+    implementation("androidx.credentials:credentials-play-services-auth:1.6.0")
+    implementation("com.google.android.libraries.identity.googleid:googleid:1.2.1")
     implementation("io.ktor:ktor-client-android:3.2.1")
     coreLibraryDesugaring("com.android.tools:desugar_jdk_libs:2.1.5")
 
