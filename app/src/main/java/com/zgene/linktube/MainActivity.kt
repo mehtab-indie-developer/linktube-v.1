@@ -195,15 +195,49 @@ private data class DemoVideo(
     val duration: String,
     val live: Boolean,
     val first: Color,
-    val second: Color
-)
+    val second: Color,
+    // Votes are stored from 1-star through 5-star. The most-voted rating is shown on cards.
+    val ratingVotes: List<Int>,
+    // Demo assignments mirror the creator's connected-platform list.
+    val connectedPlatforms: List<String>
+) {
+    val topRating: Int?
+        get() {
+            val highestVoteCount = ratingVotes.maxOrNull() ?: 0
+            return if (highestVoteCount <= 0) null
+            else ratingVotes.indexOfLast { it == highestVoteCount } + 1
+        }
+}
 
 private val demoVideos = listOf(
-    DemoVideo(1, "LinkTube Creators", "Welcome to LinkTube — discover more in one place", "24K views", "1 hour ago", "All", "YouTube", "12:45", false, Color(0xFF172C56), Color(0xFF287CEB)),
-    DemoVideo(2, "GameVerse", "The biggest gaming moments you should not miss", "18K views", "3 hours ago", "Gaming", "Instagram", "18:20", false, Color(0xFF421B67), Color(0xFFD13A62)),
-    DemoVideo(3, "Music Studio", "Live music and performances from around the world", "8.6K watching", "Live now", "Live", "Twitch", "LIVE", true, Color(0xFF6C235A), Color(0xFFEA625D)),
-    DemoVideo(4, "Learn With Us", "Five useful things to learn today", "5.2K views", "Yesterday", "Education", "Facebook", "09:16", false, Color(0xFF11625A), Color(0xFF54AA99)),
-    DemoVideo(5, "Tech Daily", "The technology stories everyone is talking about", "32K views", "2 days ago", "Technology", "YouTube", "14:08", false, Color(0xFF123C70), Color(0xFF17A7C8))
+    DemoVideo(1, "LinkTube Creators", "Welcome to LinkTube — discover more in one place", "24K views", "1 hour ago", "All", "YouTube", "12:45", false, Color(0xFF172C56), Color(0xFF287CEB), listOf(1, 2, 5, 18, 86), listOf("YouTube", "Instagram", "TikTok")),
+    DemoVideo(2, "GameVerse", "The biggest gaming moments you should not miss", "18K views", "3 hours ago", "Gaming", "Instagram", "18:20", false, Color(0xFF421B67), Color(0xFFD13A62), listOf(6, 12, 68, 24, 8), listOf("YouTube", "Instagram", "Facebook", "TikTok")),
+    DemoVideo(3, "Music Studio", "Live music and performances from around the world", "8.6K watching", "Live now", "Live", "Twitch", "LIVE", true, Color(0xFF6C235A), Color(0xFFEA625D), listOf(1, 3, 14, 42, 18), listOf("YouTube", "Twitch", "Instagram")),
+    DemoVideo(4, "Learn With Us", "Five useful things to learn today", "5.2K views", "Yesterday", "Education", "Facebook", "09:16", false, Color(0xFF11625A), Color(0xFF54AA99), listOf(0, 5, 18, 61, 16), listOf("YouTube", "Facebook", "Instagram")),
+    DemoVideo(5, "Tech Daily", "The technology stories everyone is talking about", "32K views", "2 days ago", "Technology", "YouTube", "14:08", false, Color(0xFF123C70), Color(0xFF17A7C8), listOf(1, 6, 20, 36, 30), listOf("YouTube", "X", "LinkedIn"))
+)
+
+private data class DemoShort(
+    val id: Int,
+    val creator: String,
+    val title: String,
+    val views: String,
+    val age: String,
+    val thumbnail: Int,
+    val ratingVotes: List<Int>
+) {
+    val topRating: Int?
+        get() {
+            val highestVoteCount = ratingVotes.maxOrNull() ?: 0
+            return if (highestVoteCount <= 0) null
+            else ratingVotes.indexOfLast { it == highestVoteCount } + 1
+        }
+}
+
+private val demoShorts = listOf(
+    DemoShort(1, "LinkTube Creators", "Creator moments", "64K views", "1 day ago", R.drawable.short_creator, listOf(0, 2, 7, 21, 54)),
+    DemoShort(2, "GameVerse", "Gaming highlights", "32K views", "5 hours ago", R.drawable.short_gaming, listOf(3, 12, 48, 18, 6)),
+    DemoShort(3, "Music Studio", "Daily discoveries", "28K views", "2 days ago", R.drawable.short_kitten, listOf(1, 5, 17, 43, 22))
 )
 
 class MainActivity : ComponentActivity() {
@@ -266,14 +300,12 @@ private fun LinkTubeRoot() {
     val online = rememberInternetAvailable()
     var activeTab by remember { mutableStateOf("Home") }
     var selectedCategory by remember { mutableStateOf("All") }
-    var searchVisible by remember { mutableStateOf(false) }
     var searchQuery by remember { mutableStateOf("") }
     var platformPanelOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
     var showNativeTestShort by remember { mutableStateOf(false) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
-    val likedIds = remember { mutableStateListOf<Int>() }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -283,10 +315,11 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
+    BackHandler(enabled = activeTab == "Search" || showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
+            activeTab == "Search" -> activeTab = "Home"
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
@@ -375,7 +408,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Search") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = { activeTab = it; platformPanelOpen = false }
@@ -415,12 +448,23 @@ private fun LinkTubeRoot() {
                         onBack = { activeTab = "Profile" },
                         onJoin = { activeTab = "Home" }
                     )
+                } else if (activeTab == "Search") {
+                    LinkTubeSearchScreen(
+                        query = searchQuery,
+                        onQueryChange = { searchQuery = it },
+                        videos = demoVideos,
+                        onBack = { activeTab = "Home" },
+                        onPlatformClick = { platform ->
+                            browserPlatform = platform
+                            browserStartUrl = platform.url
+                        }
+                    )
                 } else {
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LinkTubeHeader(
-                            onSearch = { searchVisible = !searchVisible },
+                            onSearch = { activeTab = "Search"; platformPanelOpen = false },
                             onNotifications = { activeTab = "Notifications" },
                             onProfile = { activeTab = "Profile" },
                             onMenu = { scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() } }
@@ -429,19 +473,7 @@ private fun LinkTubeRoot() {
                         if (!online) {
                             OfflineNotice()
                         }
-    
-                        if (searchVisible) {
-                            OutlinedTextField(
-                                value = searchQuery,
-                                onValueChange = { searchQuery = it },
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .padding(horizontal = 14.dp, vertical = 8.dp),
-                                singleLine = true,
-                                placeholder = { Text("Search videos, creators and platforms") },
-                                shape = RoundedCornerShape(14.dp)
-                            )
-                        }
+
     
                         when (activeTab) {
                             "Home" -> {
@@ -450,13 +482,9 @@ private fun LinkTubeRoot() {
                                     onSelect = { selectedCategory = it }
                                 )
                                 val visible = demoVideos.filter { video ->
-                                    (selectedCategory == "All" ||
+                                    selectedCategory == "All" ||
                                         video.category == selectedCategory ||
-                                        (selectedCategory == "Trending" && video.views.contains("K"))) &&
-                                        (searchQuery.isBlank() ||
-                                            video.title.contains(searchQuery, true) ||
-                                            video.creator.contains(searchQuery, true) ||
-                                            video.source.contains(searchQuery, true))
+                                        (selectedCategory == "Trending" && video.views.contains("K"))
                                 }
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
@@ -468,38 +496,22 @@ private fun LinkTubeRoot() {
                                     ),
                                     verticalArrangement = Arrangement.spacedBy(14.dp)
                                 ) {
-                                    item { NativeVideoLinkTestPost() }
                                     if (visible.isNotEmpty()) {
                                         item {
-                                            FeaturedVideoCard(
+                                            LinkTubeVideoCard(
                                                 video = visible.first(),
-                                                liked = visible.first().id in likedIds,
-                                                onLike = {
-                                                    val id = visible.first().id
-                                                    if (id in likedIds) likedIds.remove(id) else likedIds.add(id)
-                                                },
-                                                onSource = {
-                                                    val platform = platforms.firstOrNull { it.name.equals(visible.first().source, true) }
-                                                        ?: platforms.first()
+                                                onPlatformClick = { platform ->
                                                     browserPlatform = platform
                                                     browserStartUrl = platform.url
                                                 }
                                             )
                                         }
                                     }
-                                    item { ShortsStrip(onTestShortClick = { showNativeTestShort = true }) }
+                                    item { ShortsStrip() }
                                     items(visible.drop(1), key = { it.id }) { video ->
                                         LinkTubeVideoCard(
                                             video = video,
-                                            liked = video.id in likedIds,
-                                            onLike = {
-                                                if (video.id in likedIds) likedIds.remove(video.id)
-                                                else likedIds.add(video.id)
-                                            },
-                                            onSource = {
-                                                val platform = platforms.firstOrNull {
-                                                    it.name.equals(video.source, true)
-                                                } ?: platforms.first()
+                                            onPlatformClick = { platform ->
                                                 browserPlatform = platform
                                                 browserStartUrl = platform.url
                                             }
@@ -519,7 +531,7 @@ private fun LinkTubeRoot() {
                                     }
                                 }
                             }
-                            "Shorts" -> ShortsPage(onTestShortClick = { showNativeTestShort = true })
+                            "Shorts" -> ShortsPage()
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
@@ -540,7 +552,7 @@ private fun LinkTubeRoot() {
                 }
 
                 // Floating platform launcher stays above bottom navigation on the Home experience.
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Search") {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
@@ -924,278 +936,118 @@ private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun FeaturedVideoCard(
-    video: DemoVideo,
-    liked: Boolean,
-    onLike: () -> Unit,
-    onSource: () -> Unit
-) {
-    var disliked by remember { mutableStateOf(false) }
-    var saved by remember { mutableStateOf(false) }
-    var downloaded by remember { mutableStateOf(false) }
-
+private fun ShortsStrip() {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = LinkRed, modifier = Modifier.size(21.dp))
+            Spacer(modifier = Modifier.width(7.dp))
+            Text("Shorts", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.Black)
+            Spacer(modifier = Modifier.weight(1f))
+            Text("See all  →", color = LinkBlue, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+        }
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(demoShorts, key = { it.id }) { short ->
+                ShortsCard(short = short, modifier = Modifier.width(118.dp))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortsCard(
+    short: DemoShort,
+    modifier: Modifier = Modifier
+) {
+    Column(modifier = modifier) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .height(190.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .clickable(onClick = onSource)
+                .aspectRatio(9f / 16f)
+                .clip(RoundedCornerShape(13.dp))
+                .background(Color.Black)
         ) {
             Image(
-                painter = painterResource(R.drawable.home_featured),
-                contentDescription = "Featured LinkTube video",
+                painter = painterResource(short.thumbnail),
+                contentDescription = short.title,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop
             )
-            if (video.live) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
-                    shape = RoundedCornerShape(5.dp),
-                    color = LinkRed
-                ) {
-                    Text(
-                        "▶ LIVE",
-                        color = Color.White,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
-                    )
-                }
-            }
-            Surface(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp),
-                shape = RoundedCornerShape(5.dp),
-                color = Color.Black.copy(alpha = 0.82f)
-            ) {
-                Text(
-                    video.duration,
-                    color = Color.White,
-                    fontSize = 11.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
-                )
-            }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
             Box(
                 modifier = Modifier
-                    .size(42.dp)
-                    .clip(CircleShape)
-                    .background(Brush.linearGradient(listOf(LinkRed, LinkBlue))),
-                contentAlignment = Alignment.Center
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.linktube_logo),
-                    contentDescription = "LinkTube creator logo",
-                    modifier = Modifier.size(31.dp),
-                    contentScale = ContentScale.Fit
-                )
-            }
-            Spacer(modifier = Modifier.width(9.dp))
-            Column(modifier = Modifier.weight(1f)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text(
-                        video.title,
-                        color = Ink,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.weight(1f, fill = false)
+                    .fillMaxSize()
+                    .background(
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.Black.copy(alpha = 0.06f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.62f)
+                            )
+                        )
                     )
-                    if (video.creator == "LinkTube Creators") {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Icon(Icons.Filled.Verified, contentDescription = "Verified", tint = LinkBlue, modifier = Modifier.size(16.dp))
-                    }
-                }
-                Text(
-                    "${video.creator}  •  ${video.views}  •  ${video.age}",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
-            }
-            Icon(Icons.Filled.MoreVert, contentDescription = "More options", tint = Ink, modifier = Modifier.size(22.dp))
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(7.dp)
-        ) {
-            Surface(
-                modifier = Modifier.weight(1.25f).height(44.dp).clickable { onLike() },
-                shape = RoundedCornerShape(22.dp),
-                color = LinkRed
-            ) {
-                Box(
-                    modifier = Modifier.background(Brush.horizontalGradient(listOf(LinkRed, LinkBlue))),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.ThumbUp, contentDescription = "Like", tint = Color.White, modifier = Modifier.size(17.dp))
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text(if (liked) "245K+" else "245K", color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-            ActionPill(Icons.Filled.ThumbDown, "Dislike", disliked) { disliked = !disliked }
-            ActionPill(Icons.Filled.Share, "Share") { }
-            ActionPill(Icons.Filled.Download, "Download", downloaded) { downloaded = !downloaded }
-            ActionPill(Icons.Filled.BookmarkBorder, "Save", saved) { saved = !saved }
-        }
-    }
-}
-
-@Composable
-private fun ActionPill(icon: ImageVector, label: String, selected: Boolean = false, onClick: () -> Unit) {
-    Surface(
-        modifier = Modifier.size(42.dp).clickable(onClick = onClick),
-        shape = CircleShape,
-        color = if (selected) Color(0xFFE4EDFF) else Color(0xFFF0F1F5)
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = label,
-                tint = if (selected) LinkBlue else Ink,
-                modifier = Modifier.size(19.dp)
             )
+            Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = null,
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.Center).size(30.dp)
+            )
+            Surface(
+                modifier = Modifier.align(Alignment.BottomStart).padding(7.dp),
+                shape = RoundedCornerShape(5.dp),
+                color = Color.Black.copy(alpha = 0.74f)
+            ) {
+                Text(
+                    short.views,
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                )
+            }
         }
+        Spacer(modifier = Modifier.height(6.dp))
+        Text(
+            short.title,
+            color = Ink,
+            fontSize = 12.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
+        Text(
+            short.creator,
+            color = Muted,
+            fontSize = 10.sp,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis
+        )
+        RatingStars(rating = short.topRating, fontSize = 13)
     }
 }
 
 @Composable
-private fun ShortsStrip(onTestShortClick: () -> Unit = {}) {
-    val shorts = listOf(
-        Triple(R.drawable.short_creator, "Creator moments", "64M views"),
-        Triple(R.drawable.short_gaming, "Gaming highlights", "32M views"),
-        Triple(R.drawable.short_kitten, "Cute discoveries", "28M views")
-    )
-    Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("▶", color = LinkRed, fontSize = 19.sp, fontWeight = FontWeight.Black)
-            Spacer(modifier = Modifier.width(7.dp))
-            Text("Shorts", color = Ink, fontSize = 20.sp, fontWeight = FontWeight.Black)
-            Spacer(modifier = Modifier.weight(1f))
-            Text("See all  →", color = LinkBlue, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-        }
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-            item {
-                Column(
-                    modifier = Modifier.width(108.dp).clickable(onClick = onTestShortClick),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(182.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                    ) {
-                        Image(
-                            painter = painterResource(R.drawable.short_creator),
-                            contentDescription = "LinkTube test reel thumbnail",
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                        Box(
-                            modifier = Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.20f))
-                        )
-                        Surface(
-                            modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
-                            shape = RoundedCornerShape(5.dp),
-                            color = LinkRed
-                        ) {
-                            Text(
-                                "TEST",
-                                modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
-                                color = Color.White,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                        }
-                        Surface(
-                            modifier = Modifier.align(Alignment.Center),
-                            shape = CircleShape,
-                            color = Color.White.copy(alpha = 0.94f)
-                        ) {
-                            Icon(
-                                Icons.Filled.PlayArrow,
-                                contentDescription = "Play LinkTube test reel",
-                                tint = LinkRed,
-                                modifier = Modifier.padding(8.dp).size(25.dp)
-                            )
-                        }
-                        Text(
-                            "00:10",
-                            modifier = Modifier.align(Alignment.BottomEnd).padding(7.dp),
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(
-                        "LinkTube test reel",
-                        color = Ink,
-                        fontSize = 12.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 2
-                    )
-                }
-            }
-            items(shorts) { short ->
-                Column(
-                    modifier = Modifier.width(108.dp),
-                    verticalArrangement = Arrangement.spacedBy(6.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(182.dp)
-                            .clip(RoundedCornerShape(15.dp))
-                    ) {
-                        Image(
-                            painter = painterResource(short.first),
-                            contentDescription = short.second,
-                            modifier = Modifier.fillMaxSize(),
-                            contentScale = ContentScale.Crop
-                        )
-                        Icon(
-                            Icons.Filled.PlayArrow,
-                            contentDescription = "Play short",
-                            tint = Color.White,
-                            modifier = Modifier.align(Alignment.Center).size(32.dp)
-                        )
-                        Text(
-                            short.third,
-                            modifier = Modifier.align(Alignment.BottomStart).padding(7.dp),
-                            color = Color.White,
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.Bold
-                        )
-                    }
-                    Text(short.second, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                }
-            }
-        }
+private fun RatingStars(rating: Int?, fontSize: Int = 13) {
+    if (rating == null) {
+        Text("Not rated", color = Muted, fontSize = 10.sp)
+    } else {
+        Text(
+            text = "★".repeat(rating),
+            color = Color(0xFFFFB000),
+            fontSize = fontSize.sp,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1
+        )
     }
 }
-
 
 @Composable
 private fun LinkTubeVideoCard(
     video: DemoVideo,
-    liked: Boolean,
-    onLike: () -> Unit,
-    onSource: () -> Unit
+    onPlatformClick: (LinkTubePlatform) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(15.dp),
+        shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
@@ -1203,69 +1055,271 @@ private fun LinkTubeVideoCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(205.dp)
+                    .aspectRatio(16f / 9f)
                     .background(Brush.linearGradient(listOf(video.first, video.second)))
             ) {
                 Column(
-                    modifier = Modifier.align(Alignment.Center),
+                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 22.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
-                    Text("LINKTUBE", color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, letterSpacing = 3.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.height(12.dp))
-                    Text(video.title.take(34).uppercase(), color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, textAlign = TextAlign.Center)
-                    Spacer(modifier = Modifier.height(13.dp))
-                    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.94f)) {
-                        Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
-                            Text("▶", color = LinkRed, fontSize = 20.sp)
-                        }
-                    }
+                    Text(
+                        video.category.uppercase(),
+                        color = Color.White.copy(alpha = 0.78f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        letterSpacing = 2.sp
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                    Text(
+                        video.title.take(42).uppercase(),
+                        color = Color.White,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        textAlign = TextAlign.Center,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
                 }
                 if (video.live) {
                     Surface(
-                        modifier = Modifier.align(Alignment.TopStart).padding(10.dp),
+                        modifier = Modifier.align(Alignment.TopStart).padding(9.dp),
                         shape = RoundedCornerShape(5.dp),
                         color = LinkRed
                     ) {
-                        Text("● LIVE", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
+                        Text(
+                            "● LIVE",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                        )
                     }
                 }
                 Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp),
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     shape = RoundedCornerShape(5.dp),
-                    color = Color.Black.copy(alpha = 0.78f)
+                    color = Color.Black.copy(alpha = 0.82f)
                 ) {
-                    Text(video.duration, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp))
+                    Text(
+                        video.duration,
+                        color = Color.White,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
+                    )
                 }
             }
 
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                verticalAlignment = Alignment.CenterVertically
+                verticalAlignment = Alignment.Top
             ) {
-                Surface(shape = CircleShape, color = Color(0xFFEAF0FF)) {
-                    Box(modifier = Modifier.size(39.dp), contentAlignment = Alignment.Center) {
-                        Text(video.creator.take(1), color = LinkBlue, fontWeight = FontWeight.ExtraBold)
-                    }
+                Box(
+                    modifier = Modifier
+                        .size(41.dp)
+                        .clip(CircleShape)
+                        .background(Brush.linearGradient(listOf(video.first, video.second))),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        video.creator.split(" ").take(2).mapNotNull { it.firstOrNull()?.toString() }.joinToString("").uppercase(),
+                        color = Color.White,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Black
+                    )
                 }
-                Spacer(modifier = Modifier.width(9.dp))
+                Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f)) {
-                    Text(video.title, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                    Text("${video.creator}  •  ${video.views}  •  ${video.age}", color = Muted, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    Text("Source: ${video.source}", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                    Text(
+                        video.title,
+                        color = Ink,
+                        fontSize = 14.sp,
+                        lineHeight = 18.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(video.creator, color = Muted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        if (video.creator == "LinkTube Creators") {
+                            Spacer(modifier = Modifier.width(4.dp))
+                            Icon(
+                                Icons.Filled.Verified,
+                                contentDescription = "Verified creator",
+                                tint = LinkBlue,
+                                modifier = Modifier.size(14.dp)
+                            )
+                        }
+                    }
+                    Text(
+                        "${video.views}  •  ${video.age}",
+                        color = Muted,
+                        fontSize = 10.sp
+                    )
                 }
-                Text("⋮", color = Muted, fontSize = 22.sp)
+                Icon(
+                    Icons.Filled.MoreVert,
+                    contentDescription = "More options",
+                    tint = Muted,
+                    modifier = Modifier.size(21.dp)
+                )
             }
 
             Row(
-                modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, bottom = 10.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(18.dp)
+                modifier = Modifier.fillMaxWidth().padding(start = 63.dp, end = 12.dp, bottom = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(if (liked) "♥  Like" else "♡  Like", color = if (liked) LinkRed else Muted, fontSize = 12.sp, modifier = Modifier.clickable(onClick = onLike))
-                Text("▢  Comment", color = Muted, fontSize = 12.sp)
-                Text("↗  Share", color = Muted, fontSize = 12.sp)
-                Spacer(modifier = Modifier.weight(1f))
-                Text("Open source", color = LinkBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold, modifier = Modifier.clickable(onClick = onSource))
+                RatingStars(rating = video.topRating, fontSize = 14)
+                Spacer(modifier = Modifier.width(12.dp))
+                Row(
+                    modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    video.connectedPlatforms.mapNotNull { name ->
+                        platforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    }.forEach { platform ->
+                        CompactPlatformLink(
+                            platform = platform,
+                            onClick = { onPlatformClick(platform) }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun CompactPlatformLink(
+    platform: LinkTubePlatform,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(23.dp)
+            .clip(CircleShape)
+            .background(platform.color)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            platform.symbol,
+            color = Color.White,
+            fontSize = if (platform.symbol.length > 1) 9.sp else 12.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+    }
+}
+
+@Composable
+private fun LinkTubeSearchScreen(
+    query: String,
+    onQueryChange: (String) -> Unit,
+    videos: List<DemoVideo>,
+    onBack: () -> Unit,
+    onPlatformClick: (LinkTubePlatform) -> Unit
+) {
+    val normalizedQuery = query.trim()
+    val results = if (normalizedQuery.isBlank()) {
+        emptyList()
+    } else {
+        videos.filter { video ->
+            video.title.contains(normalizedQuery, ignoreCase = true) ||
+                video.creator.contains(normalizedQuery, ignoreCase = true) ||
+                video.category.contains(normalizedQuery, ignoreCase = true) ||
+                video.source.contains(normalizedQuery, ignoreCase = true) ||
+                video.connectedPlatforms.any { it.contains(normalizedQuery, ignoreCase = true) }
+        }
+    }
+
+    Column(
+        modifier = Modifier.fillMaxSize().background(PageBackground)
+    ) {
+        Surface(color = Color.White, shadowElevation = 2.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Text("‹", color = Ink, fontSize = 30.sp)
+                }
+                OutlinedTextField(
+                    value = query,
+                    onValueChange = onQueryChange,
+                    modifier = Modifier.weight(1f),
+                    singleLine = true,
+                    placeholder = { Text("Search videos, creators, platforms", fontSize = 13.sp) },
+                    leadingIcon = {
+                        Icon(Icons.Filled.Search, contentDescription = null, tint = Muted)
+                    },
+                    trailingIcon = {
+                        if (query.isNotEmpty()) {
+                            IconButton(onClick = { onQueryChange("") }) {
+                                Text("×", color = Muted, fontSize = 22.sp)
+                            }
+                        }
+                    },
+                    shape = RoundedCornerShape(13.dp)
+                )
+            }
+        }
+
+        if (normalizedQuery.isBlank()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(26.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = null,
+                        tint = LinkBlue,
+                        modifier = Modifier.size(42.dp)
+                    )
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Search LinkTube", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(modifier = Modifier.height(5.dp))
+                    Text(
+                        "Find videos, creators and connected platforms.",
+                        color = Muted,
+                        fontSize = 12.sp,
+                        textAlign = TextAlign.Center
+                    )
+                }
+            }
+        } else if (results.isEmpty()) {
+            Box(
+                modifier = Modifier.fillMaxSize().padding(26.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    "No results found for \"$normalizedQuery\"",
+                    color = Muted,
+                    fontSize = 13.sp,
+                    textAlign = TextAlign.Center
+                )
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(13.dp)
+            ) {
+                item {
+                    Text(
+                        "${results.size} result(s)",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold
+                    )
+                }
+                items(results, key = { it.id }) { video ->
+                    LinkTubeVideoCard(
+                        video = video,
+                        onPlatformClick = onPlatformClick
+                    )
+                }
             }
         }
     }
@@ -1382,14 +1436,33 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
 
 
 @Composable
-private fun ShortsPage(onTestShortClick: () -> Unit) {
+private fun ShortsPage() {
     Column(
-        modifier = Modifier.fillMaxSize().padding(18.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier.fillMaxSize().background(PageBackground)
     ) {
-        Text("Shorts", color = Ink, fontSize = 25.sp, fontWeight = FontWeight.ExtraBold)
-        Text("Short-form videos from creators across supported platforms.", color = Muted, fontSize = 13.sp)
-        ShortsStrip(onTestShortClick = onTestShortClick)
+        Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 14.dp)) {
+            Text("Shorts", color = Ink, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+            Text("Short videos from LinkTube creators.", color = Muted, fontSize = 12.sp)
+        }
+        LazyColumn(
+            modifier = Modifier.fillMaxSize(),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            items(demoShorts.chunked(2)) { rowShorts ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    rowShorts.forEach { short ->
+                        ShortsCard(short = short, modifier = Modifier.weight(1f))
+                    }
+                    if (rowShorts.size == 1) {
+                        Spacer(modifier = Modifier.weight(1f))
+                    }
+                }
+            }
+        }
     }
 }
 
