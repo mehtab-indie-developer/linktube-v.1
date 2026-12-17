@@ -3977,7 +3977,7 @@ private fun ShortsPage(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
-            beyondViewportPageCount = 1
+            beyondViewportPageCount = 0
         ) { page ->
             val short = shorts[page]
             val pageSelectedRating = selectedRatings[short.id] ?: 0
@@ -4235,7 +4235,7 @@ private fun YouTubeShortFeedPage(
     ) {
         YouTubeEmbeddedPlayer(
             url = short.contentUrl.orEmpty(),
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+            modifier = Modifier.fillMaxWidth().weight(1f)
         )
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),

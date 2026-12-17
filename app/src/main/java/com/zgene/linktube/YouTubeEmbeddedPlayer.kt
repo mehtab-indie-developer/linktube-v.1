@@ -1,6 +1,7 @@
 package com.zgene.linktube
 
 import android.net.Uri
+import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -32,9 +33,15 @@ internal fun YouTubeEmbeddedPlayer(
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             settings.javaScriptEnabled = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.loadsImagesAutomatically = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
             settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = true
+            settings.mediaPlaybackRequiresUserGesture = false
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
             settings.setSupportMultipleWindows(false)
             webChromeClient = WebChromeClient()
             webViewClient = WebViewClient()
@@ -42,6 +49,7 @@ internal fun YouTubeEmbeddedPlayer(
                 <!doctype html>
                 <html>
                 <head>
+                  <meta name="referrer" content="origin">
                   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
                   <style>
                     html, body, #player {
@@ -64,11 +72,11 @@ internal fun YouTubeEmbeddedPlayer(
                 <body>
                   <div id="player">
                     <iframe
-                      src="https://www.youtube-nocookie.com/embed/$videoId?autoplay=0&amp;playsinline=1&amp;rel=0&amp;controls=1"
+                      src="https://www.www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
                       title="YouTube video player"
                       frameborder="0"
-                      allow="encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerpolicy="strict-origin-when-cross-origin"
+                      allow="autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
+                      referrerpolicy="origin"
                       allowfullscreen>
                     </iframe>
                   </div>
@@ -76,7 +84,7 @@ internal fun YouTubeEmbeddedPlayer(
                 </html>
             """.trimIndent()
             loadDataWithBaseURL(
-                "https://www.youtube-nocookie.com/",
+                "https://www.youtube.com/",
                 html,
                 "text/html",
                 "UTF-8",
@@ -102,7 +110,8 @@ internal fun YouTubeEmbeddedPlayer(
                     <!doctype html>
                     <html>
                     <head>
-                      <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                      <meta name="referrer" content="origin">
+                  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
                       <style>
                         html, body, #player { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
                         iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
@@ -111,18 +120,18 @@ internal fun YouTubeEmbeddedPlayer(
                     <body>
                       <div id="player">
                         <iframe
-                          src="https://www.youtube-nocookie.com/embed/$videoId?autoplay=0&amp;playsinline=1&amp;rel=0&amp;controls=1"
+                          src="https://www.www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
                           title="YouTube video player"
                           frameborder="0"
-                          allow="encrypted-media; gyroscope; picture-in-picture; web-share"
-                          referrerpolicy="strict-origin-when-cross-origin"
+                          allow="autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
+                          referrerpolicy="origin"
                           allowfullscreen>
                         </iframe>
                       </div>
                     </body>
                     </html>
                 """.trimIndent()
-                view.loadDataWithBaseURL("https://www.youtube-nocookie.com/", html, "text/html", "UTF-8", null)
+                view.loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
             }
         },
         modifier = modifier
