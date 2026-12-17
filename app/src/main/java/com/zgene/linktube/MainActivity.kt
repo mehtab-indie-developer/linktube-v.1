@@ -153,6 +153,13 @@ import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.zgene.linktube.ui.theme.LinktubeTheme
 import kotlinx.coroutines.delay
+import coil.ImageLoader
+import coil.decode.SvgDecoder
+import coil.compose.AsyncImage
+import org.json.JSONArray
+import org.json.JSONObject
+import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Language
 
 private val LinkRed = Color(0xFFED102B)
 private val LinkBlue = Color(0xFF075CE5)
@@ -162,26 +169,26 @@ private val Muted = Color(0xFF687386)
 
 private data class LinkTubePlatform(
     val name: String,
-    val symbol: String,
     val color: Color,
-    val url: String
+    val url: String,
+    val iconUrl: String
 )
 
 private val platforms = listOf(
-    LinkTubePlatform("YouTube", "▶", Color(0xFFFF0033), "https://www.youtube.com"),
-    LinkTubePlatform("Instagram", "◎", Color(0xFFC13584), "https://www.instagram.com"),
-    LinkTubePlatform("Facebook", "f", Color(0xFF1877F2), "https://www.facebook.com"),
-    LinkTubePlatform("TikTok", "♪", Color(0xFF111111), "https://www.tiktok.com"),
-    LinkTubePlatform("X", "X", Color(0xFF111111), "https://x.com"),
-    LinkTubePlatform("Reddit", "●", Color(0xFFFF4500), "https://www.reddit.com"),
-    LinkTubePlatform("Twitch", "▣", Color(0xFF9146FF), "https://www.twitch.tv"),
-    LinkTubePlatform("Vimeo", "v", Color(0xFF1AB7EA), "https://vimeo.com"),
-    LinkTubePlatform("Discord", "◉", Color(0xFF5865F2), "https://discord.com"),
-    LinkTubePlatform("WhatsApp", "☎", Color(0xFF25D366), "https://web.whatsapp.com"),
-    LinkTubePlatform("Telegram", "➤", Color(0xFF229ED9), "https://web.telegram.org"),
-    LinkTubePlatform("LinkedIn", "in", Color(0xFF0A66C2), "https://www.linkedin.com"),
-    LinkTubePlatform("Moj", "M", Color(0xFF222222), "https://mojapp.in"),
-    LinkTubePlatform("Josh", "J", Color(0xFFFF6A00), "https://myjosh.in")
+    LinkTubePlatform("YouTube", Color(0xFFFF0033), "https://m.youtube.com", "https://cdn.simpleicons.org/youtube/FF0033"),
+    LinkTubePlatform("Instagram", Color(0xFFE4405F), "https://www.instagram.com", "https://cdn.simpleicons.org/instagram/E4405F"),
+    LinkTubePlatform("Facebook", Color(0xFF0866FF), "https://m.facebook.com", "https://cdn.simpleicons.org/facebook/0866FF"),
+    LinkTubePlatform("TikTok", Color(0xFF111111), "https://www.tiktok.com", "https://cdn.simpleicons.org/tiktok/111111"),
+    LinkTubePlatform("X", Color(0xFF111111), "https://x.com", "https://cdn.simpleicons.org/x/111111"),
+    LinkTubePlatform("Reddit", Color(0xFFFF4500), "https://www.reddit.com", "https://cdn.simpleicons.org/reddit/FF4500"),
+    LinkTubePlatform("Twitch", Color(0xFF9146FF), "https://m.twitch.tv", "https://cdn.simpleicons.org/twitch/9146FF"),
+    LinkTubePlatform("Vimeo", Color(0xFF1AB7EA), "https://vimeo.com", "https://cdn.simpleicons.org/vimeo/1AB7EA"),
+    LinkTubePlatform("Discord", Color(0xFF5865F2), "https://discord.com/app", "https://cdn.simpleicons.org/discord/5865F2"),
+    LinkTubePlatform("WhatsApp", Color(0xFF25D366), "https://web.whatsapp.com", "https://cdn.simpleicons.org/whatsapp/25D366"),
+    LinkTubePlatform("Telegram", Color(0xFF26A5E4), "https://web.telegram.org/k/", "https://cdn.simpleicons.org/telegram/26A5E4"),
+    LinkTubePlatform("LinkedIn", Color(0xFF0A66C2), "https://www.linkedin.com", "https://cdn.simpleicons.org/linkedin/0A66C2"),
+    LinkTubePlatform("Moj", Color(0xFFFFC21C), "https://mojapp.in", "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w240-h480"),
+    LinkTubePlatform("Josh", Color(0xFF111111), "https://myjosh.in/", "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w240-h480")
 )
 
 private data class DemoVideo(
@@ -264,6 +271,26 @@ private fun rememberInternetAvailable(): Boolean {
 @Composable
 private fun LinkTubeRoot() {
     val online = rememberInternetAvailable()
+    val context = LocalContext.current
+    val platformPrefs = remember {
+        context.getSharedPreferences("linktube_custom_platforms", Context.MODE_PRIVATE)
+    }
+    val customPlatforms = remember {
+        mutableStateListOf<LinkTubePlatform>().apply {
+            val saved = runCatching {
+                JSONArray(platformPrefs.getString("items", "[]") ?: "[]")
+            }.getOrElse { JSONArray() }
+            for (index in 0 until saved.length()) {
+                val item = saved.optJSONObject(index) ?: continue
+                val name = item.optString("name").trim()
+                val url = normalizeWebAddress(item.optString("url"))
+                val icon = item.optString("iconUrl").takeIf { it.isNotBlank() && it != "null" } ?: ""
+                if (name.isNotBlank() && url != null) {
+                    add(LinkTubePlatform(name, Color(0xFF64748B), url, icon))
+                }
+            }
+        }
+    }
     var activeTab by remember { mutableStateOf("Home") }
     var selectedCategory by remember { mutableStateOf("All") }
     var searchVisible by remember { mutableStateOf(false) }
@@ -560,10 +587,34 @@ private fun LinkTubeRoot() {
                                 ) + fadeOut(tween(160)) + scaleOut(targetScale = 0.96f)
                             ) {
                                 PlatformPanel(
+                                    platforms = platforms + customPlatforms,
                                     onPlatform = { platform ->
                                         platformPanelOpen = false
                                         browserPlatform = platform
                                         browserStartUrl = platform.url
+                                    },
+                                    onAddPlatform = { name, url, iconUrl ->
+                                        val normalizedUrl = normalizeWebAddress(url)
+                                        if (name.isNotBlank() && normalizedUrl != null) {
+                                            customPlatforms.add(
+                                                LinkTubePlatform(
+                                                    name.trim(),
+                                                    Color(0xFF64748B),
+                                                    normalizedUrl,
+                                                    iconUrl ?: ""
+                                                )
+                                            )
+                                            val saved = JSONArray()
+                                            customPlatforms.forEach { item ->
+                                                saved.put(
+                                                    JSONObject()
+                                                        .put("name", item.name)
+                                                        .put("url", item.url)
+                                                        .put("iconUrl", item.iconUrl)
+                                                )
+                                            }
+                                            platformPrefs.edit().putString("items", saved.toString()).apply()
+                                        }
                                     },
                                     onOpenWeb = {
                                         platformPanelOpen = false
@@ -1273,16 +1324,34 @@ private fun LinkTubeVideoCard(
 
 @Composable
 private fun PlatformPanel(
+    platforms: List<LinkTubePlatform>,
     onPlatform: (LinkTubePlatform) -> Unit,
+    onAddPlatform: (String, String, String?) -> Unit,
     onOpenWeb: () -> Unit
 ) {
+    var showAddDialog by remember { mutableStateOf(false) }
+    var newPlatformName by remember { mutableStateOf("") }
+    var newPlatformUrl by remember { mutableStateOf("") }
+    var newPlatformIcon by remember { mutableStateOf("") }
+    var validationMessage by remember { mutableStateOf("") }
+    val context = LocalContext.current
+    val brandImageLoader = remember(context) {
+        ImageLoader.Builder(context)
+            .components { add(SvgDecoder.Factory()) }
+            .build()
+    }
+
     Surface(
         modifier = Modifier.width(266.dp),
         shape = RoundedCornerShape(22.dp),
         color = Color.White,
         shadowElevation = 14.dp
     ) {
-        Column(modifier = Modifier.padding(12.dp)) {
+        Column(
+            modifier = Modifier
+                .padding(12.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("◎", color = LinkBlue, fontSize = 22.sp)
                 Spacer(modifier = Modifier.width(7.dp))
@@ -1297,12 +1366,28 @@ private fun PlatformPanel(
                     horizontalArrangement = Arrangement.SpaceBetween
                 ) {
                     rowItems.forEach { platform ->
-                        PlatformShortcut(platform = platform, onClick = { onPlatform(platform) })
+                        PlatformShortcut(
+                            platform = platform,
+                            imageLoader = brandImageLoader,
+                            onClick = { onPlatform(platform) }
+                        )
                     }
                     repeat(4 - rowItems.size) { Spacer(modifier = Modifier.width(55.dp)) }
                 }
                 Spacer(modifier = Modifier.height(10.dp))
             }
+            Button(
+                onClick = { showAddDialog = true; validationMessage = "" },
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(12.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF0FF)),
+                contentPadding = PaddingValues(vertical = 8.dp)
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(18.dp))
+                Spacer(modifier = Modifier.width(6.dp))
+                Text("Add platform", color = LinkBlue, fontWeight = FontWeight.Bold)
+            }
+            Spacer(modifier = Modifier.height(7.dp))
             Button(
                 onClick = onOpenWeb,
                 modifier = Modifier.fillMaxWidth(),
@@ -1314,26 +1399,99 @@ private fun PlatformPanel(
             }
         }
     }
+
+    if (showAddDialog) {
+        AlertDialog(
+            onDismissRequest = { showAddDialog = false },
+            title = { Text("Add social platform") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(
+                        value = newPlatformName,
+                        onValueChange = { newPlatformName = it; validationMessage = "" },
+                        label = { Text("Platform name") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = newPlatformUrl,
+                        onValueChange = { newPlatformUrl = it; validationMessage = "" },
+                        label = { Text("Website URL") },
+                        placeholder = { Text("https://example.com") },
+                        singleLine = true
+                    )
+                    OutlinedTextField(
+                        value = newPlatformIcon,
+                        onValueChange = { newPlatformIcon = it },
+                        label = { Text("Logo image URL (optional)") },
+                        singleLine = true
+                    )
+                    if (validationMessage.isNotBlank()) {
+                        Text(validationMessage, color = LinkRed, fontSize = 12.sp)
+                    }
+                    Text(
+                        "Your platforms are saved on this device. Add a direct PNG, JPG or SVG logo URL to show its brand icon.",
+                        color = Muted,
+                        fontSize = 11.sp
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(onClick = {
+                    val normalizedUrl = normalizeWebAddress(newPlatformUrl)
+                    val normalizedIcon = if (newPlatformIcon.isBlank()) null else normalizeWebAddress(newPlatformIcon)
+                    when {
+                        newPlatformName.isBlank() -> validationMessage = "Enter a platform name."
+                        normalizedUrl == null -> validationMessage = "Enter a valid http or https website URL."
+                        newPlatformIcon.isNotBlank() && normalizedIcon == null -> validationMessage = "Logo URL must be a valid http or https link."
+                        else -> {
+                            onAddPlatform(newPlatformName.trim(), normalizedUrl, normalizedIcon)
+                            newPlatformName = ""
+                            newPlatformUrl = ""
+                            newPlatformIcon = ""
+                            showAddDialog = false
+                        }
+                    }
+                }) { Text("Add") }
+            },
+            dismissButton = {
+                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
+            }
+        )
+    }
 }
 
 @Composable
-private fun PlatformShortcut(platform: LinkTubePlatform, onClick: () -> Unit) {
+private fun PlatformShortcut(
+    platform: LinkTubePlatform,
+    imageLoader: ImageLoader,
+    onClick: () -> Unit
+) {
     Column(
         modifier = Modifier.width(55.dp).clickable(onClick = onClick),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
         Surface(
             modifier = Modifier.size(38.dp),
-            shape = CircleShape,
-            color = platform.color
+            shape = RoundedCornerShape(10.dp),
+            color = Color(0xFFF3F4F6)
         ) {
             Box(contentAlignment = Alignment.Center) {
-                Text(
-                    platform.symbol,
-                    color = Color.White,
-                    fontSize = if (platform.symbol.length > 1) 13.sp else 19.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
+                if (platform.iconUrl.isNotBlank()) {
+                    AsyncImage(
+                        model = platform.iconUrl,
+                        imageLoader = imageLoader,
+                        contentDescription = platform.name,
+                        modifier = Modifier.size(34.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.Language,
+                        contentDescription = "Custom platform without logo",
+                        tint = Color(0xFF64748B),
+                        modifier = Modifier.size(22.dp)
+                    )
+                }
             }
         }
         Spacer(modifier = Modifier.height(4.dp))
@@ -1441,13 +1599,26 @@ private fun LinkTubeBrowser(
 ) {
     var webView by remember { mutableStateOf<WebView?>(null) }
     var pageError by remember { mutableStateOf(false) }
+    var loading by remember(startUrl) { mutableStateOf(true) }
+    var webProgress by remember(startUrl) { mutableStateOf(0) }
+    var loadTimedOut by remember(startUrl) { mutableStateOf(false) }
+    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val loadTimeout = remember(startUrl) {
+        Runnable {
+            if (loading) {
+                loading = false
+                loadTimedOut = true
+            }
+        }
+    }
 
     BackHandler(enabled = true) {
         if (webView?.canGoBack() == true) webView?.goBack() else onBack()
     }
 
-    DisposableEffect(Unit) {
+    DisposableEffect(startUrl) {
         onDispose {
+            mainHandler.removeCallbacks(loadTimeout)
             CookieManager.getInstance().flush()
             webView?.let { view ->
                 runCatching { view.stopLoading() }
@@ -1463,22 +1634,57 @@ private fun LinkTubeBrowser(
                 WebView(viewContext).apply {
                     settings.javaScriptEnabled = true
                     settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
                     settings.loadsImagesAutomatically = true
                     settings.allowFileAccess = false
                     settings.allowContentAccess = false
-                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = false
+                    settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                         settings.safeBrowsingEnabled = true
                     }
+
+                    // Remove the Android embedded-WebView marker for services that reject it.
+                    // WhatsApp Web requires a desktop UA to display its linked-device QR flow.
+                    val mobileAgent = settings.userAgentString
+                        .replace("; wv", "")
+                        .replace(" Version/4.0", "")
+                    settings.userAgentString = if (platform?.name == "WhatsApp") {
+                        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                    } else {
+                        mobileAgent
+                    }
+
                     CookieManager.getInstance().setAcceptCookie(true)
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webChromeClient = WebChromeClient()
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                            webProgress = newProgress.coerceIn(0, 100)
+                            if (newProgress >= 100) {
+                                loading = false
+                                loadTimedOut = false
+                                mainHandler.removeCallbacks(loadTimeout)
+                            }
+                        }
+                    }
                     webViewClient = object : WebViewClient() {
                         override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                             pageError = false
+                            loadTimedOut = false
+                            loading = true
+                            webProgress = 0
+                            mainHandler.removeCallbacks(loadTimeout)
+                            mainHandler.postDelayed(loadTimeout, 45_000L)
                         }
 
                         override fun onPageFinished(view: WebView?, url: String?) {
+                            loading = false
+                            webProgress = 100
+                            loadTimedOut = false
+                            mainHandler.removeCallbacks(loadTimeout)
                             CookieManager.getInstance().flush()
                         }
 
@@ -1495,7 +1701,25 @@ private fun LinkTubeBrowser(
                             request: WebResourceRequest?,
                             error: android.webkit.WebResourceError?
                         ) {
-                            if (request?.isForMainFrame == true) pageError = true
+                            if (request?.isForMainFrame == true) {
+                                loading = false
+                                pageError = true
+                                mainHandler.removeCallbacks(loadTimeout)
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView?,
+                            request: WebResourceRequest?,
+                            errorResponse: android.webkit.WebResourceResponse?
+                        ) {
+                            if (request?.isForMainFrame == true &&
+                                (errorResponse?.statusCode ?: 200) >= 400
+                            ) {
+                                loading = false
+                                pageError = true
+                                mainHandler.removeCallbacks(loadTimeout)
+                            }
                         }
                     }
                     webView = this
@@ -1504,33 +1728,40 @@ private fun LinkTubeBrowser(
             }
         )
 
-        // Small LinkTube app mark is the only LinkTube chrome over the real platform page.
-        Surface(
-            modifier = Modifier
-                .align(Alignment.TopEnd)
-                .padding(top = 10.dp, end = 10.dp)
-                .size(38.dp)
-                .clickable(onClick = onBack),
-            shape = CircleShape,
-            color = Color.Transparent,
-            shadowElevation = 5.dp
-        ) {
+        // Thin progress line overlays the website and does not reserve any screen space.
+        if (loading && online) {
             Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(Brush.linearGradient(listOf(LinkRed, LinkBlue))),
-                contentAlignment = Alignment.Center
+                modifier = Modifier.align(Alignment.TopStart).fillMaxWidth()
+                    .height(2.dp).background(Color(0xFFE8ECF4))
             ) {
-                Image(
-                    painter = painterResource(R.drawable.linktube_mark),
-                    contentDescription = "Close WebView and return to LinkTube",
-                    modifier = Modifier.size(27.dp),
-                    contentScale = ContentScale.Fit
+                Box(
+                    modifier = Modifier.fillMaxWidth((webProgress.coerceIn(3, 100)) / 100f)
+                        .fillMaxSize().background(LinkBlue)
                 )
             }
         }
 
-        if (pageError || !online) {
+        // Only a small floating X remains; the actual website keeps its own header and layout.
+        Surface(
+            modifier = Modifier.align(Alignment.TopEnd)
+                .padding(top = 7.dp, end = 8.dp)
+                .size(30.dp)
+                .clickable(onClick = onBack),
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.84f),
+            shadowElevation = 2.dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Icon(
+                    imageVector = Icons.Filled.Close,
+                    contentDescription = "Close platform",
+                    tint = Color(0xFF202124),
+                    modifier = Modifier.size(18.dp)
+                )
+            }
+        }
+
+        if (!online || pageError || loadTimedOut) {
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(22.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -1542,13 +1773,21 @@ private fun LinkTubeBrowser(
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
-                        if (online) "This page could not load" else "You're offline",
+                        when {
+                            !online -> "You're offline"
+                            loadTimedOut -> "This platform is taking too long"
+                            else -> "This page could not load"
+                        },
                         color = Ink,
                         fontWeight = FontWeight.Bold
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        if (online) "Check your connection and try again." else "Reconnect to the internet and try again.",
+                        when {
+                            !online -> "Reconnect to the internet and retry."
+                            loadTimedOut -> "The website did not finish loading. Check your connection and retry."
+                            else -> "The platform could not complete this page. Try again."
+                        },
                         color = Muted,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
@@ -1557,7 +1796,15 @@ private fun LinkTubeBrowser(
                         "Retry",
                         color = LinkBlue,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(top = 10.dp).clickable { webView?.reload() }
+                        modifier = Modifier.padding(top = 10.dp).clickable {
+                            pageError = false
+                            loadTimedOut = false
+                            loading = true
+                            webProgress = 0
+                            webView?.reload()
+                            mainHandler.removeCallbacks(loadTimeout)
+                            mainHandler.postDelayed(loadTimeout, 45_000L)
+                        }
                     )
                 }
             }
