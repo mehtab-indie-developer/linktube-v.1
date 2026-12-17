@@ -4164,6 +4164,7 @@ private fun ShortsPage(
                     )
                 }
             }
+            }
             } else {
                 YouTubeShortFeedPage(
                     short = short,
