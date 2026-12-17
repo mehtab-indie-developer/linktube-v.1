@@ -3058,17 +3058,6 @@ private fun ShortsPage(
         pageCount = { shorts.size }
     )
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
-    val currentShort = shorts[pagerState.currentPage.coerceIn(0, shorts.lastIndex)]
-    val selectedRating = selectedRatings[currentShort.id] ?: 0
-    var sliderRating by remember(currentShort.id) {
-        mutableStateOf((selectedRating.takeIf { it in 1..5 } ?: 1).toFloat())
-    }
-    var ratingTouched by remember(currentShort.id) { mutableStateOf(selectedRating in 1..5) }
-    val animatedRating by animateFloatAsState(
-        targetValue = if (ratingTouched) sliderRating else selectedRating.toFloat(),
-        animationSpec = tween(160),
-        label = "short-rating-stars"
-    )
 
     LaunchedEffect(pagerState.currentPage) {
         onPageChanged(pagerState.currentPage)
@@ -3081,6 +3070,16 @@ private fun ShortsPage(
             beyondViewportPageCount = 1
         ) { page ->
             val short = shorts[page]
+            val pageSelectedRating = selectedRatings[short.id] ?: 0
+            var sliderRating by remember(short.id) {
+                mutableStateOf((pageSelectedRating.takeIf { it in 1..5 } ?: 1).toFloat())
+            }
+            var ratingTouched by remember(short.id) { mutableStateOf(pageSelectedRating in 1..5) }
+            val animatedRating by animateFloatAsState(
+                targetValue = if (ratingTouched) sliderRating else pageSelectedRating.toFloat(),
+                animationSpec = tween(160),
+                label = "short-rating-stars"
+            )
             Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                 Image(
                     painter = painterResource(short.thumbnail),
@@ -3172,7 +3171,7 @@ private fun ShortsPage(
                     verticalArrangement = Arrangement.spacedBy(4.dp)
                 ) {
                     Text(
-                        if (selectedRating in 1..5) "YOUR RATING" else "SLIDE TO RATE",
+                        if (pageSelectedRating in 1..5) "YOUR RATING" else "SLIDE TO RATE",
                         color = Color.White.copy(alpha = 0.88f),
                         fontSize = 8.sp,
                         fontWeight = FontWeight.ExtraBold,
@@ -3200,7 +3199,7 @@ private fun ShortsPage(
                         },
                         onValueChangeFinished = {
                             val finalRating = sliderRating.toInt().coerceIn(1, 5)
-                            selectedRatings[currentShort.id] = finalRating
+                            selectedRatings[short.id] = finalRating
                             sliderRating = finalRating.toFloat()
                             ratingTouched = true
                         },
