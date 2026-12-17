@@ -2286,6 +2286,12 @@ private fun LinkTubeVideoWatchScreen(
     onShare: () -> Unit,
     onVideoClick: (DemoVideo) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
+    watchLaterSaved: Boolean = false,
+    playlists: List<LinkTubePlaylist> = emptyList(),
+    onToggleWatchLater: () -> Unit = {},
+    onSaveToPlaylists: (List<String>, String) -> Unit = { _, _ -> },
+    onDownload: () -> Unit = {},
+    downloadAvailable: Boolean = false,
     playlistPosition: Int? = null,
     playlistSize: Int = 0,
     canGoToPrevious: Boolean = false,
@@ -2294,6 +2300,7 @@ private fun LinkTubeVideoWatchScreen(
     onNextVideo: () -> Unit = {}
 ) {
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
+    var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var selectedRating by remember(video.id) { mutableStateOf(0) }
     val watchScrollState = rememberScrollState()
 
@@ -2448,6 +2455,31 @@ private fun LinkTubeVideoWatchScreen(
                         Text("Share", color = Color.White, fontWeight = FontWeight.Bold)
                     }
                 }
+                Spacer(modifier = Modifier.height(10.dp))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Spacer(modifier = Modifier.weight(1f))
+                    IconOnlyActionButton(
+                        icon = if (watchLaterSaved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        description = if (watchLaterSaved) "Remove from Watch Later" else "Save to Watch Later",
+                        selected = watchLaterSaved,
+                        onClick = onToggleWatchLater
+                    )
+                    IconOnlyActionButton(
+                        icon = Icons.Filled.VideoLibrary,
+                        description = "Save to playlist",
+                        onClick = { showSavePlaylistDialog = true }
+                    )
+                    IconOnlyActionButton(
+                        icon = Icons.Filled.Download,
+                        description = if (downloadAvailable) "Download video" else "Download unavailable for this source",
+                        available = downloadAvailable,
+                        onClick = onDownload
+                    )
+                }
             }
 
             Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 12.dp)) {
@@ -2546,6 +2578,18 @@ private fun LinkTubeVideoWatchScreen(
 
         }
         LinkTubeBannerAd(modifier = Modifier.fillMaxWidth())
+    }
+
+    if (showSavePlaylistDialog) {
+        SaveToPlaylistDialog(
+            title = video.title,
+            playlists = playlists,
+            onDismiss = { showSavePlaylistDialog = false },
+            onSave = { selectedIds, newName ->
+                onSaveToPlaylists(selectedIds, newName)
+                showSavePlaylistDialog = false
+            }
+        )
     }
 
     if (showRatingDialog) {
@@ -3789,7 +3833,12 @@ private fun ShortsPage(
     initialPage: Int,
     availablePlatforms: List<LinkTubePlatform>,
     onPageChanged: (Int) -> Unit,
-    onPlatformClick: (LinkTubePlatform) -> Unit
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    savedContentCodes: Set<String> = emptySet(),
+    playlists: List<LinkTubePlaylist> = emptyList(),
+    onToggleWatchLater: (DemoShort) -> Unit = {},
+    onSaveToPlaylists: (LinkTubeSavedContent, List<String>, String) -> Unit = { _, _, _ -> },
+    onDownload: (DemoShort) -> Unit = {}
 ) {
     if (shorts.isEmpty()) {
         Box(modifier = Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
@@ -3803,6 +3852,7 @@ private fun ShortsPage(
         pageCount = { shorts.size }
     )
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
+    var playlistShort by remember { mutableStateOf<DemoShort?>(null) }
 
     LaunchedEffect(pagerState.currentPage) {
         onPageChanged(pagerState.currentPage)
@@ -3851,6 +3901,31 @@ private fun ShortsPage(
                 ) {
                     Text("${page + 1} / ${shorts.size}", color = Color.White, fontSize = 10.sp,
                         fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp, top = 54.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    IconOnlyActionButton(
+                        icon = if (short.contentCode in savedContentCodes) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        description = if (short.contentCode in savedContentCodes) "Remove Shot from Watch Later" else "Save Shot to Watch Later",
+                        selected = short.contentCode in savedContentCodes,
+                        dark = true,
+                        onClick = { onToggleWatchLater(short) }
+                    )
+                    IconOnlyActionButton(
+                        icon = Icons.Filled.VideoLibrary,
+                        description = "Save Shot to playlist",
+                        dark = true,
+                        onClick = { playlistShort = short }
+                    )
+                    IconOnlyActionButton(
+                        icon = Icons.Filled.Download,
+                        description = if (short.downloadUrl.isNullOrBlank()) "Download unavailable for this Shot" else "Download Shot",
+                        available = !short.downloadUrl.isNullOrBlank(),
+                        dark = true,
+                        onClick = { onDownload(short) }
+                    )
                 }
                 Icon(
                     Icons.Filled.PlayArrow,
@@ -3978,6 +4053,427 @@ private fun ShortsPage(
 
         // Persistent small anchored banner below the Shorts player.
         LinkTubeBannerAd(modifier = Modifier.fillMaxWidth())
+    }
+    playlistShort?.let { short ->
+        SaveToPlaylistDialog(
+            title = short.title,
+            playlists = playlists,
+            onDismiss = { playlistShort = null },
+            onSave = { ids, newName ->
+                onSaveToPlaylists(short.toSavedContent(), ids, newName)
+                playlistShort = null
+            }
+        )
+    }
+}
+
+
+@Composable
+private fun IconOnlyActionButton(
+    icon: ImageVector,
+    description: String,
+    selected: Boolean = false,
+    available: Boolean = true,
+    dark: Boolean = false,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier.size(38.dp).clickable(onClick = onClick),
+        shape = CircleShape,
+        color = when {
+            selected -> LinkBlue
+            dark -> Color.Black.copy(alpha = if (available) 0.58f else 0.34f)
+            else -> Color(0xFFEAF0FF)
+        },
+        border = androidx.compose.foundation.BorderStroke(
+            1.dp,
+            if (dark) Color.White.copy(alpha = 0.22f) else LinkBlue.copy(alpha = 0.10f)
+        )
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = when {
+                    selected -> Color.White
+                    dark && !available -> Color.White.copy(alpha = 0.45f)
+                    dark -> Color.White
+                    !available -> Muted
+                    else -> LinkBlue
+                },
+                modifier = Modifier.size(18.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun SaveToPlaylistDialog(
+    title: String,
+    playlists: List<LinkTubePlaylist>,
+    onDismiss: () -> Unit,
+    onSave: (List<String>, String) -> Unit
+) {
+    val selectedIds = remember(title) { mutableStateListOf<String>() }
+    var newPlaylistName by remember(title) { mutableStateOf("") }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Color.White,
+        title = { Text("Save to playlist", color = Ink, fontWeight = FontWeight.ExtraBold) },
+        text = {
+            Column(
+                modifier = Modifier.height(300.dp).verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(title, color = Muted, fontSize = 11.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                if (playlists.isEmpty()) {
+                    Text("You don't have a playlist yet. Create one below.", color = Muted, fontSize = 12.sp)
+                } else {
+                    playlists.forEach { playlist ->
+                        val checked = playlist.id in selectedIds
+                        Row(
+                            modifier = Modifier.fillMaxWidth().clickable {
+                                if (checked) selectedIds.remove(playlist.id) else selectedIds.add(playlist.id)
+                            }.padding(vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = { value ->
+                                    if (value && playlist.id !in selectedIds) selectedIds.add(playlist.id)
+                                    if (!value) selectedIds.remove(playlist.id)
+                                }
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(playlist.name, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(playlist.items.size.toString() + " items", color = Muted, fontSize = 10.sp)
+                            }
+                        }
+                    }
+                }
+                OutlinedTextField(
+                    value = newPlaylistName,
+                    onValueChange = { newPlaylistName = it.take(80) },
+                    label = { Text("Create a new playlist") },
+                    placeholder = { Text("Playlist name") },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onSave(selectedIds.toList(), newPlaylistName.trim()) },
+                enabled = selectedIds.isNotEmpty() || newPlaylistName.isNotBlank(),
+                colors = ButtonDefaults.buttonColors(containerColor = LinkBlue)
+            ) {
+                Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text("Cancel", color = LinkBlue) }
+        }
+    )
+}
+
+@Composable
+private fun LinkTubeWatchLaterScreen(
+    savedItems: List<LinkTubeSavedContent>,
+    videos: List<DemoVideo>,
+    shorts: List<DemoShort>,
+    loading: Boolean,
+    onBack: () -> Unit,
+    onOpenContent: (LinkTubeSavedContent) -> Unit,
+    onRemove: (String) -> Unit
+) {
+    Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
+        Surface(color = Color.White, shadowElevation = 2.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Watch Later", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(savedItems.size.toString() + " saved items · synced to your account", color = Muted, fontSize = 10.sp)
+                }
+                Icon(Icons.Filled.AccessTime, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(22.dp))
+            }
+        }
+        when {
+            loading -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                CircularProgressIndicator(color = LinkBlue)
+            }
+            savedItems.isEmpty() -> Column(
+                modifier = Modifier.fillMaxSize().padding(25.dp),
+                verticalArrangement = Arrangement.Center,
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Icon(Icons.Filled.BookmarkBorder, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(54.dp))
+                Spacer(Modifier.height(12.dp))
+                Text("Your Watch Later is empty", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Save a video or Shot using the bookmark button and it will appear here.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+            }
+            else -> LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                items(savedItems, key = { it.contentCode }) { item ->
+                    val video = videos.firstOrNull { it.contentCode == item.contentCode }
+                    val short = shorts.firstOrNull { it.contentCode == item.contentCode }
+                    Card(
+                        modifier = Modifier.fillMaxWidth().clickable { onOpenContent(item) },
+                        shape = RoundedCornerShape(13.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                modifier = Modifier.size(width = 112.dp, height = 72.dp).clip(RoundedCornerShape(9.dp))
+                                    .background(Brush.linearGradient(listOf(LinkBlue, LinkRed))),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                when {
+                                    video != null -> Image(painterResource(video.thumbnail), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    short != null -> Image(painterResource(short.thumbnail), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                                    else -> Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                                }
+                            }
+                            Spacer(Modifier.width(10.dp))
+                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(item.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(item.creatorName, color = Muted, fontSize = 10.sp, maxLines = 1)
+                                Text(item.contentType.uppercase() + " · " + item.sourcePlatform, color = LinkBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                            }
+                            IconButton(onClick = { onRemove(item.contentCode) }) {
+                                Icon(Icons.Filled.Bookmark, contentDescription = "Remove from Watch Later", tint = LinkBlue)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkTubeCloudPlaylistsScreen(
+    playlists: List<LinkTubePlaylist>,
+    onBack: () -> Unit,
+    onCreatePlaylist: (String) -> Unit,
+    onDeletePlaylist: (String) -> Unit,
+    onRemoveItem: (String, String) -> Unit,
+    onOpenContent: (LinkTubeSavedContent) -> Unit
+) {
+    var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var playlistName by remember { mutableStateOf("") }
+    var confirmDeleteId by remember { mutableStateOf<String?>(null) }
+    val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
+
+    Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
+        Surface(color = Color.White, shadowElevation = 2.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = { if (selectedPlaylistId != null) selectedPlaylistId = null else onBack() },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(selectedPlaylist?.name ?: "My Playlists", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                    Text(
+                        if (selectedPlaylist == null) playlists.size.toString() + " playlists · synced to your account"
+                        else selectedPlaylist.items.size.toString() + " saved items",
+                        color = Muted,
+                        fontSize = 10.sp
+                    )
+                }
+                IconButton(onClick = { playlistName = ""; showCreateDialog = true }) {
+                    Icon(Icons.Filled.Add, contentDescription = "Create playlist", tint = LinkRed)
+                }
+            }
+        }
+
+        if (selectedPlaylist == null) {
+            if (playlists.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(26.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(54.dp))
+                    Spacer(Modifier.height(12.dp))
+                    Text("Create your first playlist", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(Modifier.height(6.dp))
+                    Text("Save videos and Shots into collections that follow your account.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Spacer(Modifier.height(15.dp))
+                    Button(onClick = { playlistName = ""; showCreateDialog = true }, colors = ButtonDefaults.buttonColors(containerColor = LinkRed)) {
+                        Icon(Icons.Filled.Add, null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Create Playlist")
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    items(playlists, key = { it.id }) { playlist ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { selectedPlaylistId = playlist.id },
+                            shape = RoundedCornerShape(13.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(width = 105.dp, height = 70.dp).clip(RoundedCornerShape(9.dp))
+                                        .background(Brush.linearGradient(listOf(LinkBlue, LinkRed))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(Icons.Filled.VideoLibrary, null, tint = Color.White, modifier = Modifier.size(28.dp))
+                                }
+                                Spacer(Modifier.width(11.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(playlist.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                    Text(playlist.items.size.toString() + " saved items", color = Muted, fontSize = 10.sp)
+                                    Text("Open playlist", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                                }
+                                IconButton(onClick = { confirmDeleteId = playlist.id }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete playlist", tint = LinkRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                if (selectedPlaylist.items.isEmpty()) {
+                    item {
+                        Text("This playlist is empty. Use the list button on any video to add it.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth().padding(24.dp))
+                    }
+                } else {
+                    items(selectedPlaylist.items, key = { it.contentCode }) { item ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onOpenContent(item) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    Modifier.size(width = 108.dp, height = 68.dp).clip(RoundedCornerShape(8.dp))
+                                        .background(Brush.linearGradient(listOf(LinkBlue, LinkRed))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    Icon(
+                                        if (item.contentType == "shot") Icons.Filled.PlayArrow else Icons.Filled.VideoLibrary,
+                                        null,
+                                        tint = Color.White,
+                                        modifier = Modifier.size(27.dp)
+                                    )
+                                }
+                                Spacer(Modifier.width(9.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(item.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+                                    Text(item.creatorName + " · " + item.contentType.uppercase(), color = Muted, fontSize = 9.sp)
+                                }
+                                IconButton(onClick = { onRemoveItem(selectedPlaylist.id, item.contentCode) }) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Remove from playlist", tint = LinkRed)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            containerColor = Color.White,
+            title = { Text("Create playlist", color = Ink, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = playlistName,
+                    onValueChange = { playlistName = it.take(80) },
+                    singleLine = true,
+                    label = { Text("Playlist name") },
+                    placeholder = { Text("e.g. Learning") }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCreatePlaylist(playlistName)
+                        playlistName = ""
+                        showCreateDialog = false
+                    },
+                    enabled = playlistName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
+                ) { Text("Create", color = Color.White) }
+            },
+            dismissButton = { TextButton(onClick = { showCreateDialog = false }) { Text("Cancel", color = LinkBlue) } }
+        )
+    }
+
+    val deleteTarget = playlists.firstOrNull { it.id == confirmDeleteId }
+    if (deleteTarget != null) {
+        AlertDialog(
+            onDismissRequest = { confirmDeleteId = null },
+            containerColor = Color.White,
+            title = { Text("Delete playlist?", color = Ink, fontWeight = FontWeight.ExtraBold) },
+            text = { Text("Delete '" + deleteTarget.name + "'? The videos and Shots themselves will remain saved.", color = Muted, fontSize = 12.sp) },
+            confirmButton = {
+                TextButton(onClick = {
+                    onDeletePlaylist(deleteTarget.id)
+                    if (selectedPlaylistId == deleteTarget.id) selectedPlaylistId = null
+                    confirmDeleteId = null
+                }) { Text("Delete", color = LinkRed, fontWeight = FontWeight.Bold) }
+            },
+            dismissButton = { TextButton(onClick = { confirmDeleteId = null }) { Text("Cancel", color = LinkBlue) } }
+        )
+    }
+}
+
+private fun startDirectVideoDownload(context: Context, content: LinkTubeSavedContent) {
+    val url = content.downloadUrl?.takeIf { it.isNotBlank() }
+    val uri = url?.let { runCatching { Uri.parse(it) }.getOrNull() }
+    if (uri == null || uri.host.isNullOrBlank() || uri.scheme !in listOf("https", "http")) {
+        Toast.makeText(context, "This source has no permitted direct download.", Toast.LENGTH_SHORT).show()
+        return
+    }
+    try {
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as? DownloadManager
+        if (manager == null) {
+            Toast.makeText(context, "Download manager is unavailable on this device.", Toast.LENGTH_SHORT).show()
+            return
+        }
+        val safeTitle = content.title.replace(Regex("[^A-Za-z0-9._-]+"), "_").trim('_').take(80).ifBlank { "LinkTube_video" }
+        val pathSegment = uri.lastPathSegment.orEmpty()
+        val extension = pathSegment.substringAfterLast('.', "").takeIf { it.matches(Regex("[A-Za-z0-9]{2,5}")) } ?: "mp4"
+        val request = DownloadManager.Request(uri)
+            .setTitle(content.title)
+            .setDescription("Downloading from LinkTube")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS, safeTitle + "." + extension)
+        manager.enqueue(request)
+        Toast.makeText(context, "Download started", Toast.LENGTH_SHORT).show()
+    } catch (error: Exception) {
+        Toast.makeText(context, error.message?.take(180) ?: "Could not start download.", Toast.LENGTH_LONG).show()
     }
 }
 
