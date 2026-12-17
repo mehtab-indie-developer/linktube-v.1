@@ -2,6 +2,7 @@ package com.zgene.linktube
 
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -651,7 +652,7 @@ private fun LinkTubeRoot() {
                         .putString("email", user?.email)
                         .apply()
 
-                    if (user != null && (creatorBundle.profile == null || signedInUser?.id != user.id)) {
+                    if (user != null && creatorBundle.profile?.id != user.id) {
                         profileDataLoading = true
                         profileDataError = null
                         scope.launch {

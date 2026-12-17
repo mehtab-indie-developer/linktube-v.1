@@ -67,6 +67,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
@@ -87,6 +88,11 @@ private val UniverseNavy = Color(0xFF111D38)
 private val UniverseInk = Color(0xFF17233D)
 private val UniverseMuted = Color(0xFF78849A)
 private val UniverseCanvas = Color(0xFFF4F6FB)
+
+internal fun UserInfo.metadataString(vararg keys: String): String? =
+    keys.firstNotNullOfOrNull { key ->
+        userMetadata?.get(key)?.jsonPrimitive?.contentOrNull?.takeIf { it.isNotBlank() }
+    }
 
 internal data class LinkTubeProfile(
     val id: String,
