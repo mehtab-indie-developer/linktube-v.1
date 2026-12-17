@@ -46,6 +46,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -85,6 +87,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Download
@@ -139,12 +142,14 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -307,8 +312,14 @@ private fun LinkTubeRoot() {
     var showNativeTestShort by remember { mutableStateOf(false) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
+    var browserReturnTab by remember { mutableStateOf("Home") }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
+    val openPlatform: (LinkTubePlatform) -> Unit = { platform ->
+        browserReturnTab = activeTab
+        browserPlatform = platform
+        browserStartUrl = platform.url
+    }
 
     LaunchedEffect(Unit) {
         // Keep the intro visible until the vector logo formation has completed.
@@ -322,7 +333,7 @@ private fun LinkTubeRoot() {
             platformPanelOpen -> platformPanelOpen = false
             browserPlatform != null -> {
                 browserPlatform = null
-                activeTab = "Home"
+                activeTab = browserReturnTab
             }
             activeTab == "Search" -> activeTab = "Home"
             activeTab == "Features" -> activeTab = "Profile"
@@ -425,7 +436,7 @@ private fun LinkTubeRoot() {
                         online = online,
                         onBack = {
                             browserPlatform = null
-                            activeTab = "Home"
+                            activeTab = browserReturnTab
                         }
                     )
                 }
@@ -440,6 +451,7 @@ private fun LinkTubeRoot() {
                         onBack = { activeTab = "Home" },
                         onFeatures = { activeTab = "Features" },
                         onOpenVideo = {
+                            browserReturnTab = activeTab
                             browserPlatform = platforms.first()
                             browserStartUrl = platforms.first().url
                         }
@@ -455,10 +467,7 @@ private fun LinkTubeRoot() {
                         onQueryChange = { searchQuery = it },
                         videos = demoVideos,
                         onBack = { activeTab = "Home" },
-                        onPlatformClick = { platform ->
-                            browserPlatform = platform
-                            browserStartUrl = platform.url
-                        }
+                        onPlatformClick = openPlatform
                     )
                 } else {
                     Column(
@@ -501,10 +510,7 @@ private fun LinkTubeRoot() {
                                         item {
                                             LinkTubeVideoCard(
                                                 video = visible.first(),
-                                                onPlatformClick = { platform ->
-                                                    browserPlatform = platform
-                                                    browserStartUrl = platform.url
-                                                }
+                                                onPlatformClick = openPlatform
                                             )
                                         }
                                     }
@@ -512,10 +518,7 @@ private fun LinkTubeRoot() {
                                     items(visible.drop(1), key = { it.id }) { video ->
                                         LinkTubeVideoCard(
                                             video = video,
-                                            onPlatformClick = { platform ->
-                                                browserPlatform = platform
-                                                browserStartUrl = platform.url
-                                            }
+                                            onPlatformClick = openPlatform
                                         )
                                     }
                                     if (visible.isEmpty()) {
@@ -575,8 +578,7 @@ private fun LinkTubeRoot() {
                                 PlatformPanel(
                                     onPlatform = { platform ->
                                         platformPanelOpen = false
-                                        browserPlatform = platform
-                                        browserStartUrl = platform.url
+                                        openPlatform(platform)
                                     },
                                     onOpenWeb = {
                                         platformPanelOpen = false
@@ -1059,26 +1061,45 @@ private fun LinkTubeVideoCard(
                     .aspectRatio(16f / 9f)
                     .background(Brush.linearGradient(listOf(video.first, video.second)))
             ) {
-                Column(
-                    modifier = Modifier.align(Alignment.Center).padding(horizontal = 22.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.05f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.24f)
+                                )
+                            )
+                        )
+                )
+                Surface(
+                    modifier = Modifier.align(Alignment.Center).size(52.dp),
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.34f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = "Video thumbnail",
+                            tint = Color.White,
+                            modifier = Modifier.size(34.dp)
+                        )
+                    }
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.TopStart).padding(9.dp),
+                    shape = RoundedCornerShape(5.dp),
+                    color = Color.Black.copy(alpha = 0.48f)
                 ) {
                     Text(
                         video.category.uppercase(),
-                        color = Color.White.copy(alpha = 0.78f),
+                        color = Color.White,
                         fontSize = 9.sp,
                         fontWeight = FontWeight.Bold,
-                        letterSpacing = 2.sp
-                    )
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Text(
-                        video.title.take(42).uppercase(),
-                        color = Color.White,
-                        fontSize = 17.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        textAlign = TextAlign.Center,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
+                        letterSpacing = 0.7.sp,
+                        modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp)
                     )
                 }
                 if (video.live) {
@@ -1222,17 +1243,23 @@ private fun LinkTubeSearchScreen(
     onPlatformClick: (LinkTubePlatform) -> Unit
 ) {
     val normalizedQuery = query.trim()
-    val results = if (normalizedQuery.isBlank()) {
+    val queryTerms = normalizedQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
+    val results = if (queryTerms.isEmpty()) {
         emptyList()
     } else {
         videos.filter { video ->
-            video.title.contains(normalizedQuery, ignoreCase = true) ||
-                video.creator.contains(normalizedQuery, ignoreCase = true) ||
-                video.category.contains(normalizedQuery, ignoreCase = true) ||
-                video.source.contains(normalizedQuery, ignoreCase = true) ||
-                video.connectedPlatforms.any { it.contains(normalizedQuery, ignoreCase = true) }
+            val searchableFields = listOf(
+                video.title,
+                video.creator,
+                video.category,
+                video.source
+            ) + video.connectedPlatforms
+            queryTerms.all { term ->
+                searchableFields.any { field -> field.contains(term, ignoreCase = true) }
+            }
         }
     }
+    val keyboardController = LocalSoftwareKeyboardController.current
 
     Column(
         modifier = Modifier.fillMaxSize().background(PageBackground)
@@ -1243,7 +1270,7 @@ private fun LinkTubeSearchScreen(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                    Text("‹", color = Ink, fontSize = 30.sp)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
                 }
                 OutlinedTextField(
                     value = query,
@@ -1261,7 +1288,9 @@ private fun LinkTubeSearchScreen(
                             }
                         }
                     },
-                    shape = RoundedCornerShape(13.dp)
+                    shape = RoundedCornerShape(13.dp),
+                    keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+                    keyboardActions = KeyboardActions(onSearch = { keyboardController?.hide() })
                 )
             }
         }
