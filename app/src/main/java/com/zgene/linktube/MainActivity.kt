@@ -100,6 +100,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
@@ -721,7 +723,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Monetization") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -745,6 +747,7 @@ private fun LinkTubeRoot() {
             }
             activeTab == "Shorts" -> activeTab = "Home"
             activeTab == "Playlists" -> activeTab = "Home"
+            activeTab == "Monetization" -> activeTab = "Home"
         }
     }
 
@@ -771,7 +774,7 @@ private fun LinkTubeRoot() {
                             contentScale = ContentScale.Fit
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "Features", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -807,6 +810,7 @@ private fun LinkTubeRoot() {
                                         "Technology" -> Icons.Filled.Computer
                                         "Reviews" -> Icons.Filled.Star
                                         "Profile" -> Icons.Filled.AccountCircle
+                                        "Monetization" -> Icons.Filled.AccountBalanceWallet
                                         "Features" -> Icons.Filled.Explore
                                         "Platforms" -> Icons.Filled.Apps
                                         "Settings" -> Icons.Filled.Settings
@@ -828,7 +832,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = {
@@ -989,6 +993,16 @@ private fun LinkTubeRoot() {
                             activeTab = "Watch"
                         }
                     )
+                } else if (activeTab == "Monetization") {
+                    if (signedInUser == null) {
+                        UniverseAuthRequired(onBack = { activeTab = "Home" })
+                    } else {
+                        LinkTubeCreatorEarningsDashboard(
+                            videos = videoItems,
+                            shorts = demoShorts,
+                            onBack = { activeTab = "Home" }
+                        )
+                    }
                 } else if (activeTab == "Search") {
                     LinkTubeSearchScreen(
                         query = searchQuery,
@@ -2320,6 +2334,398 @@ private fun LinkTubeVideoWatchScreen(
     }
 }
 
+
+
+private fun demoRatingLabel(votes: List<Int>): String {
+    val totalVotes = votes.sum()
+    if (totalVotes <= 0) return "No ratings"
+    val weightedTotal = votes.mapIndexed { index, count -> (index + 1) * count }.sum()
+    return "%.1f / 5".format(weightedTotal.toFloat() / totalVotes.toFloat())
+}
+
+@Composable
+private fun EarningsSectionButton(
+    icon: ImageVector,
+    description: String,
+    selected: Boolean,
+    onClick: () -> Unit
+) {
+    Surface(
+        modifier = Modifier
+            .size(width = 66.dp, height = 52.dp)
+            .clip(RoundedCornerShape(13.dp))
+            .clickable(onClick = onClick),
+        color = if (selected) LinkRed else Color(0xFFEAF0FF),
+        shape = RoundedCornerShape(13.dp),
+        shadowElevation = if (selected) 2.dp else 0.dp
+    ) {
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = description,
+                tint = if (selected) Color.White else LinkBlue,
+                modifier = Modifier.size(24.dp)
+            )
+        }
+    }
+}
+
+@Composable
+private fun EarningsContentCard(
+    title: String,
+    creator: String,
+    views: String,
+    rating: String,
+    estimatedEarnings: String,
+    thumbnail: Int,
+    isShort: Boolean
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(14.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Image(
+                    painter = painterResource(thumbnail),
+                    contentDescription = null,
+                    modifier = Modifier
+                        .size(width = 104.dp, height = 68.dp)
+                        .clip(RoundedCornerShape(9.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(modifier = Modifier.width(10.dp))
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        title,
+                        color = Ink,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        creator + if (isShort) " · Short" else " · Video",
+                        color = Muted,
+                        fontSize = 10.sp,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier.padding(top = 5.dp)
+                    ) {
+                        Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFFFB52E), modifier = Modifier.size(14.dp))
+                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(rating, color = Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("VIEWS", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.6.sp)
+                    Text(views, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("ESTIMATED EARNING", color = Muted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.4.sp)
+                    Text(estimatedEarnings, color = LinkBlue, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkTubeCreatorEarningsDashboard(
+    videos: List<DemoVideo>,
+    shorts: List<DemoShort>,
+    onBack: () -> Unit
+) {
+    var selectedSection by remember { mutableStateOf("analysis") }
+    var selectedMedia by remember { mutableStateOf("videos") }
+    var showPaymentInfo by remember { mutableStateOf(false) }
+
+    Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
+        Surface(color = Color.White, shadowElevation = 2.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text("Creator Earnings", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Analytics and payout centre", color = Muted, fontSize = 10.sp)
+                }
+                Surface(shape = RoundedCornerShape(20.dp), color = Color(0xFFFFF3D8)) {
+                    Text(
+                        "DEMO",
+                        color = Color(0xFF946200),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp)
+                    )
+                }
+            }
+        }
+
+        Row(
+            modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
+            horizontalArrangement = Arrangement.SpaceBetween,
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            EarningsSectionButton(Icons.Filled.TrendingUp, "Content analysis", selectedSection == "analysis") { selectedSection = "analysis" }
+            EarningsSectionButton(Icons.Filled.AccountBalanceWallet, "Estimated earnings", selectedSection == "estimate") { selectedSection = "estimate" }
+            EarningsSectionButton(Icons.Filled.CreditCard, "Payment method", selectedSection == "payment") { selectedSection = "payment" }
+            EarningsSectionButton(Icons.Filled.History, "Payment history", selectedSection == "history") { selectedSection = "history" }
+        }
+
+        when (selectedSection) {
+            "analysis" -> {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Text("Content analysis", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Views, viewer ratings and estimated earnings by content.", color = Muted, fontSize = 11.sp)
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        FilterChip(
+                            selected = selectedMedia == "videos",
+                            onClick = { selectedMedia = "videos" },
+                            label = { Text("Videos") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = LinkBlue,
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                        FilterChip(
+                            selected = selectedMedia == "shorts",
+                            onClick = { selectedMedia = "shorts" },
+                            label = { Text("Shorts") },
+                            colors = FilterChipDefaults.filterChipColors(
+                                selectedContainerColor = LinkRed,
+                                selectedLabelColor = Color.White
+                            )
+                        )
+                    }
+
+                    if (selectedMedia == "videos") {
+                        val demoAmounts = listOf("₹2,450*", "₹1,620*", "₹980*", "₹710*", "₹540*")
+                        videos.forEachIndexed { index, video ->
+                            EarningsContentCard(
+                                title = video.title,
+                                creator = video.creator,
+                                views = video.views,
+                                rating = demoRatingLabel(video.ratingVotes),
+                                estimatedEarnings = demoAmounts.getOrElse(index) { "Not available" },
+                                thumbnail = video.thumbnail,
+                                isShort = false
+                            )
+                        }
+                    } else {
+                        val demoAmounts = listOf("₹1,850*", "₹760*", "₹490*")
+                        shorts.forEachIndexed { index, short ->
+                            EarningsContentCard(
+                                title = short.title,
+                                creator = short.creator,
+                                views = short.views,
+                                rating = demoRatingLabel(short.ratingVotes),
+                                estimatedEarnings = demoAmounts.getOrElse(index) { "Not available" },
+                                thumbnail = short.thumbnail,
+                                isShort = true
+                            )
+                        }
+                    }
+                    Text(
+                        "* Illustrative sample earnings only. These are not account balances or payable amounts. Real per-content earnings require LinkTube's server-side revenue records.",
+                        color = Muted,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp
+                    )
+                }
+            }
+
+            "estimate" -> {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Estimated earnings", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(17.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF17345D))
+                    ) {
+                        Column(modifier = Modifier.padding(17.dp)) {
+                            Text("ESTIMATED THIS MONTH", color = Color.White.copy(alpha = 0.76f), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp)
+                            Text("₹18,420.00*", color = Color.White, fontSize = 29.sp, fontWeight = FontWeight.Black, modifier = Modifier.padding(top = 7.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(Icons.Filled.TrendingUp, contentDescription = null, tint = Color(0xFF8EE2B1), modifier = Modifier.size(15.dp))
+                                Text("+8.4% sample change vs previous month", color = Color(0xFF8EE2B1), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text("VIDEOS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("₹11,250*", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        Card(
+                            modifier = Modifier.weight(1f),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Column(modifier = Modifier.padding(12.dp)) {
+                                Text("SHORTS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("₹7,170*", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                    Text("Weekly estimate trend", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        val bars = listOf(42, 55, 69, 88)
+                        Row(
+                            modifier = Modifier.fillMaxWidth().height(145.dp).padding(horizontal = 18.dp, vertical = 12.dp),
+                            horizontalArrangement = Arrangement.SpaceEvenly,
+                            verticalAlignment = Alignment.Bottom
+                        ) {
+                            bars.forEachIndexed { index, height ->
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Bottom
+                                ) {
+                                    Box(
+                                        modifier = Modifier.width(26.dp).height(height.dp)
+                                            .clip(RoundedCornerShape(topStart = 7.dp, topEnd = 7.dp))
+                                            .background(Brush.verticalGradient(listOf(LinkBlue, LinkRed)))
+                                    )
+                                    Text("W" + (index + 1), color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
+                                }
+                            }
+                        }
+                    }
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFFFFF6E5))
+                    ) {
+                        Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.Top) {
+                            Icon(Icons.Filled.Star, contentDescription = null, tint = Color(0xFFB47A12), modifier = Modifier.size(18.dp))
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Text(
+                                "Estimates can increase or decrease as eligible views, ad revenue, invalid-traffic checks and final adjustments are processed. The sample figures above are not guaranteed payments.",
+                                color = Color(0xFF75520D),
+                                fontSize = 11.sp,
+                                lineHeight = 16.sp
+                            )
+                        }
+                    }
+                    Text("* Demo values for layout preview only; no live earnings feed is connected.", color = Muted, fontSize = 10.sp)
+                }
+            }
+
+            "payment" -> {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Text("Payment method", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxWidth().padding(17.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally
+                        ) {
+                            Icon(Icons.Filled.CreditCard, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(42.dp))
+                            Text("No payment method connected", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
+                            Text(
+                                "Link a verified payout method when LinkTube's secure payment provider is enabled. Bank or wallet details are not collected in this demo screen.",
+                                color = Muted,
+                                fontSize = 11.sp,
+                                textAlign = TextAlign.Center,
+                                lineHeight = 16.sp,
+                                modifier = Modifier.padding(top = 6.dp)
+                            )
+                            Button(
+                                onClick = { showPaymentInfo = true },
+                                modifier = Modifier.fillMaxWidth().padding(top = 12.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = LinkBlue)
+                            ) {
+                                Icon(Icons.Filled.Add, contentDescription = null)
+                                Spacer(modifier = Modifier.width(6.dp))
+                                Text("Set up payment method")
+                            }
+                        }
+                    }
+                    Text("Payment details will be encrypted and managed by the payout provider after integration.", color = Muted, fontSize = 10.sp)
+                }
+            }
+
+            else -> {
+                Column(
+                    modifier = Modifier.weight(1f).fillMaxWidth()
+                        .verticalScroll(rememberScrollState()).padding(14.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.Center
+                ) {
+                    Icon(Icons.Filled.History, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(54.dp))
+                    Text("Payment history", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(top = 10.dp))
+                    Text(
+                        "No confirmed payouts yet.",
+                        color = Ink,
+                        fontSize = 13.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(top = 7.dp)
+                    )
+                    Text(
+                        "Completed payments and withdrawal updates will appear here once the earnings ledger and payout provider are connected.",
+                        color = Muted,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        lineHeight = 16.sp,
+                        modifier = Modifier.padding(horizontal = 20.dp, vertical = 7.dp)
+                    )
+                }
+            }
+        }
+    }
+
+    if (showPaymentInfo) {
+        AlertDialog(
+            onDismissRequest = { showPaymentInfo = false },
+            title = { Text("Payment setup") },
+            text = {
+                Text("Secure payment setup will become available after LinkTube connects its verified payout provider. This screen does not store bank details.")
+            },
+            confirmButton = {
+                TextButton(onClick = { showPaymentInfo = false }) {
+                    Text("OK", color = LinkBlue)
+                }
+            }
+        )
+    }
+}
 
 @Composable
 private fun LinkTubePlaylistsScreen(
