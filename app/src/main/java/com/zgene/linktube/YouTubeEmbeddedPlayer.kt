@@ -49,7 +49,7 @@ internal fun YouTubeEmbeddedPlayer(
                 <!doctype html>
                 <html>
                 <head>
-                  <meta name="referrer" content="origin">
+                  <meta name="referrer" content="strict-origin-when-cross-origin">
                   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
                   <style>
                     html, body, #player {
@@ -72,11 +72,11 @@ internal fun YouTubeEmbeddedPlayer(
                 <body>
                   <div id="player">
                     <iframe
-                      src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
+                      src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1&amp;enablejsapi=1&amp;origin=https%3A%2F%2Fcom.zgene.linktube"
                       title="YouTube video player"
                       frameborder="0"
                       allow="autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
-                      referrerpolicy="origin"
+                      referrerpolicy="strict-origin-when-cross-origin"
                       allowfullscreen>
                     </iframe>
                   </div>
@@ -84,7 +84,7 @@ internal fun YouTubeEmbeddedPlayer(
                 </html>
             """.trimIndent()
             loadDataWithBaseURL(
-                "https://www.youtube.com/",
+                "https://com.zgene.linktube/",
                 html,
                 "text/html",
                 "UTF-8",
@@ -110,7 +110,7 @@ internal fun YouTubeEmbeddedPlayer(
                     <!doctype html>
                     <html>
                     <head>
-                      <meta name="referrer" content="origin">
+                      <meta name="referrer" content="strict-origin-when-cross-origin">
                   <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
                       <style>
                         html, body, #player { margin:0; padding:0; width:100%; height:100%; overflow:hidden; background:#000; }
@@ -120,18 +120,18 @@ internal fun YouTubeEmbeddedPlayer(
                     <body>
                       <div id="player">
                         <iframe
-                          src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1"
+                          src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;rel=0&amp;controls=1&amp;enablejsapi=1&amp;origin=https%3A%2F%2Fcom.zgene.linktube"
                           title="YouTube video player"
                           frameborder="0"
                           allow="autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
-                          referrerpolicy="origin"
+                          referrerpolicy="strict-origin-when-cross-origin"
                           allowfullscreen>
                         </iframe>
                       </div>
                     </body>
                     </html>
                 """.trimIndent()
-                view.loadDataWithBaseURL("https://www.youtube.com/", html, "text/html", "UTF-8", null)
+                view.loadDataWithBaseURL("https://com.zgene.linktube/", html, "text/html", "UTF-8", null)
             }
         },
         modifier = modifier
