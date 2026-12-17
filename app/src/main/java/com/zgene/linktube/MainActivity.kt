@@ -2449,6 +2449,7 @@ private fun LinkTubeCreatorEarningsDashboard(
     var selectedSection by remember { mutableStateOf("analysis") }
     var selectedMedia by remember { mutableStateOf("videos") }
     var showPaymentInfo by remember { mutableStateOf(false) }
+    var showWithdrawalInfo by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
         Surface(color = Color.White, shadowElevation = 2.dp) {
@@ -2679,6 +2680,63 @@ private fun LinkTubeCreatorEarningsDashboard(
                         }
                     }
                     Text("Payment details will be encrypted and managed by the payout provider after integration.", color = Muted, fontSize = 10.sp)
+
+                    Text("Withdraw earnings", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Card(
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(15.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF17345D))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(16.dp)) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Icon(
+                                    Icons.Filled.AccountBalanceWallet,
+                                    contentDescription = null,
+                                    tint = Color.White,
+                                    modifier = Modifier.size(24.dp)
+                                )
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text(
+                                    "Available to withdraw",
+                                    color = Color.White.copy(alpha = 0.82f),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            }
+                            Text(
+                                "Balance not available yet",
+                                color = Color.White,
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.padding(top = 9.dp)
+                            )
+                            Text(
+                                "Your withdrawable balance will appear here after verified earnings are recorded and a payment method is connected.",
+                                color = Color.White.copy(alpha = 0.78f),
+                                fontSize = 10.sp,
+                                lineHeight = 15.sp,
+                                modifier = Modifier.padding(top = 5.dp)
+                            )
+                            Button(
+                                onClick = { showWithdrawalInfo = true },
+                                modifier = Modifier.fillMaxWidth().padding(top = 13.dp),
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = LinkRed,
+                                    contentColor = Color.White
+                                )
+                            ) {
+                                Icon(Icons.Filled.AccountBalanceWallet, contentDescription = null, modifier = Modifier.size(17.dp))
+                                Spacer(modifier = Modifier.width(7.dp))
+                                Text("Request withdrawal")
+                            }
+                        }
+                    }
+                    Text(
+                        "Withdrawal requests will be enabled after LinkTube connects its earnings ledger, payout provider and creator verification checks.",
+                        color = Muted,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp
+                    )
                 }
             }
 
@@ -2709,6 +2767,23 @@ private fun LinkTubeCreatorEarningsDashboard(
                 }
             }
         }
+    }
+
+    if (showWithdrawalInfo) {
+        AlertDialog(
+            onDismissRequest = { showWithdrawalInfo = false },
+            title = { Text("Withdrawals not available yet") },
+            text = {
+                Text(
+                    "LinkTube will enable withdrawal requests after your verified earnings balance and payment method are connected. No withdrawal has been submitted."
+                )
+            },
+            confirmButton = {
+                TextButton(onClick = { showWithdrawalInfo = false }) {
+                    Text("OK", color = LinkBlue)
+                }
+            }
+        )
     }
 
     if (showPaymentInfo) {
