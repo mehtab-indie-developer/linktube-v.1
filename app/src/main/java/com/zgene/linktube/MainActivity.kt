@@ -257,6 +257,12 @@ private val demoVideos = listOf(
     DemoVideo(4, "Pet World", "Cute pets and funny animal moments", "5.2K views", "Yesterday", "Animals", "Facebook", "09:16", false, Color(0xFF11625A), Color(0xFF54AA99), R.drawable.short_kitten, R.drawable.short_kitten, listOf(0, 5, 18, 61, 16), listOf("YouTube", "Facebook", "Instagram")),
     DemoVideo(5, "Tech Daily", "The technology stories everyone is talking about", "32K views", "2 days ago", "Technology", "YouTube", "14:08", false, Color(0xFF123C70), Color(0xFF17A7C8), R.drawable.thumbnail_tech, R.drawable.home_featured, listOf(1, 6, 20, 36, 30), listOf("YouTube", "X", "LinkedIn"))
 )
+ 
+private data class DemoPlaylist(
+    val id: Long,
+    val name: String,
+    val videoIds: List<Int>
+)
 
 private fun creatorVideosFor(video: DemoVideo): List<DemoVideo> {
     val titles = when (video.category) {
@@ -454,11 +460,35 @@ private fun LinkTubeRoot() {
             }
         }
     }
+
+    val playlistPrefs = remember {
+        context.getSharedPreferences("linktube_playlists", Context.MODE_PRIVATE)
+    }
+    val playlists = remember {
+        mutableStateListOf<DemoPlaylist>().apply {
+            val stored = runCatching {
+                JSONArray(playlistPrefs.getString("items", "[]") ?: "[]")
+            }.getOrElse { JSONArray() }
+            for (index in 0 until stored.length()) {
+                val item = stored.optJSONObject(index) ?: continue
+                val name = item.optString("name").trim()
+                if (name.isBlank()) continue
+                val idsJson = item.optJSONArray("videoIds") ?: JSONArray()
+                val ids = (0 until idsJson.length()).mapNotNull { position ->
+                    idsJson.optInt(position, Int.MIN_VALUE).takeIf { it != Int.MIN_VALUE }
+                }.distinct()
+                add(DemoPlaylist(item.optLong("id", index.toLong() + 1L), name, ids))
+            }
+        }
+    }
+
     var activeTab by remember { mutableStateOf("Home") }
     var selectedCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
     var videoItems by remember { mutableStateOf(demoVideos) }
     var selectedWatchVideo by remember { mutableStateOf<DemoVideo?>(null) }
+    var playlistQueueIds by remember { mutableStateOf<List<Int>>(emptyList()) }
+    var playlistQueueIndex by remember { mutableStateOf(-1) }
     var selectedShortIndex by remember { mutableStateOf(0) }
     var watchReturnTab by remember { mutableStateOf("Home") }
     val subscribedCreators = remember { mutableStateListOf<String>() }
@@ -472,6 +502,46 @@ private fun LinkTubeRoot() {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val availablePlatforms = platforms + customPlatforms
+
+    val savePlaylists: () -> Unit = {
+        val saved = JSONArray()
+        playlists.forEach { playlist ->
+            val ids = JSONArray()
+            playlist.videoIds.forEach { ids.put(it) }
+            saved.put(
+                JSONObject()
+                    .put("id", playlist.id)
+                    .put("name", playlist.name)
+                    .put("videoIds", ids)
+            )
+        }
+        playlistPrefs.edit().putString("items", saved.toString()).apply()
+    }
+    val createPlaylist: (String) -> Unit = { rawName ->
+        val name = rawName.trim()
+        if (name.isNotEmpty()) {
+            playlists.add(DemoPlaylist(System.currentTimeMillis().coerceAtLeast(1L), name, emptyList()))
+            savePlaylists()
+        }
+    }
+    val addVideosToPlaylist: (Long, List<Int>) -> Unit = { playlistId, videoIds ->
+        val index = playlists.indexOfFirst { it.id == playlistId }
+        if (index >= 0) {
+            playlists[index] = playlists[index].copy(
+                videoIds = (playlists[index].videoIds + videoIds).distinct()
+            )
+            savePlaylists()
+        }
+    }
+    val movePlaylistQueue: (Int) -> Unit = { step ->
+        val nextIndex = playlistQueueIndex + step
+        if (nextIndex in playlistQueueIds.indices) {
+            playlistQueueIndex = nextIndex
+            val nextId = playlistQueueIds[nextIndex]
+            videoItems.firstOrNull { it.id == nextId }?.let { selectedWatchVideo = it }
+        }
+    }
+
     val authPreferences = remember {
         context.getSharedPreferences("linktube_auth_flow", Context.MODE_PRIVATE)
     }
@@ -593,7 +663,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Playlists") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -609,9 +679,12 @@ private fun LinkTubeRoot() {
             activeTab == "Search" -> activeTab = "Home"
             activeTab == "Watch" -> {
                 selectedWatchVideo = null
+                playlistQueueIds = emptyList()
+                playlistQueueIndex = -1
                 activeTab = watchReturnTab
             }
             activeTab == "Shorts" -> activeTab = "Home"
+            activeTab == "Playlists" -> activeTab = "Home"
         }
     }
 
@@ -638,7 +711,7 @@ private fun LinkTubeRoot() {
                             contentScale = ContentScale.Fit
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -664,7 +737,7 @@ private fun LinkTubeRoot() {
                                         "History" -> Icons.Filled.History
                                         "Your Videos" -> Icons.Filled.VideoLibrary
                                         "Watch Later" -> Icons.Filled.AccessTime
-                                        "Liked Videos" -> Icons.Filled.ThumbUp
+                                        "Playlists" -> Icons.Filled.VideoLibrary
                                         "Downloads" -> Icons.Filled.Download
                                         "Music" -> Icons.Filled.MusicNote
                                         "Gaming" -> Icons.Filled.SportsEsports
@@ -763,11 +836,47 @@ private fun LinkTubeRoot() {
                                 context.startActivity(Intent.createChooser(shareIntent, "Share video"))
                             },
                             onVideoClick = { nextVideo ->
+                                playlistQueueIds = emptyList()
+                                playlistQueueIndex = -1
                                 selectedWatchVideo = nextVideo
                             },
-                            onPlatformClick = openPlatform
+                            onPlatformClick = openPlatform,
+                            playlistPosition = (playlistQueueIndex + 1).takeIf { playlistQueueIds.isNotEmpty() },
+                            playlistSize = playlistQueueIds.size,
+                            canGoToPrevious = playlistQueueIndex > 0 && playlistQueueIds.isNotEmpty(),
+                            canGoToNext = playlistQueueIndex >= 0 && playlistQueueIndex < playlistQueueIds.lastIndex,
+                            onPreviousVideo = { movePlaylistQueue(-1) },
+                            onNextVideo = { movePlaylistQueue(1) }
                         )
                     }
+
+                } else if (activeTab == "Playlists") {
+                    LinkTubePlaylistsScreen(
+                        playlists = playlists,
+                        videos = videoItems,
+                        onBack = { activeTab = "Home" },
+                        onCreatePlaylist = createPlaylist,
+                        onAddVideos = addVideosToPlaylist,
+                        onPlayAll = { requestedIds ->
+                            val validIds = requestedIds.distinct().filter { id ->
+                                videoItems.any { it.id == id }
+                            }
+                            if (validIds.isNotEmpty()) {
+                                playlistQueueIds = validIds
+                                playlistQueueIndex = 0
+                                selectedWatchVideo = videoItems.first { it.id == validIds.first() }
+                                watchReturnTab = "Playlists"
+                                activeTab = "Watch"
+                            }
+                        },
+                        onVideoClick = { video ->
+                            playlistQueueIds = emptyList()
+                            playlistQueueIndex = -1
+                            selectedWatchVideo = video
+                            watchReturnTab = "Playlists"
+                            activeTab = "Watch"
+                        }
+                    )
                 } else if (activeTab == "Search") {
                     LinkTubeSearchScreen(
                         query = searchQuery,
@@ -1768,7 +1877,13 @@ private fun LinkTubeVideoWatchScreen(
     onRate: (Int) -> Unit,
     onShare: () -> Unit,
     onVideoClick: (DemoVideo) -> Unit,
-    onPlatformClick: (LinkTubePlatform) -> Unit
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    playlistPosition: Int? = null,
+    playlistSize: Int = 0,
+    canGoToPrevious: Boolean = false,
+    canGoToNext: Boolean = false,
+    onPreviousVideo: () -> Unit = {},
+    onNextVideo: () -> Unit = {}
 ) {
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var selectedRating by remember(video.id) { mutableStateOf(0) }
@@ -1831,6 +1946,48 @@ private fun LinkTubeVideoWatchScreen(
                 }
             }
 
+
+            if (playlistPosition != null && playlistSize > 0) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 10.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("PLAYING FROM PLAYLIST", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(modifier = Modifier.weight(1f))
+                        Text("$playlistPosition / $playlistSize", color = Muted, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Row(
+                        modifier = Modifier.fillMaxWidth().padding(top = 8.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        Button(
+                            onClick = onPreviousVideo,
+                            enabled = canGoToPrevious,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = LinkBlue),
+                            contentPadding = PaddingValues(vertical = 9.dp)
+                        ) {
+                            Icon(Icons.Filled.ArrowBack, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Text("Previous", fontSize = 11.sp)
+                        }
+                        Button(
+                            onClick = onNextVideo,
+                            enabled = canGoToNext,
+                            modifier = Modifier.weight(1f),
+                            colors = ButtonDefaults.buttonColors(containerColor = LinkRed),
+                            contentPadding = PaddingValues(vertical = 9.dp)
+                        ) {
+                            Text("Next", fontSize = 11.sp)
+                            Spacer(modifier = Modifier.width(5.dp))
+                            Icon(Icons.Filled.PlayArrow, contentDescription = null, modifier = Modifier.size(16.dp))
+                        }
+                    }
+                    if (!canGoToNext) {
+                        Text("Last video in this playlist", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 5.dp))
+                    }
+                }
+            }
             Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(14.dp)) {
                 Text(video.title, color = Ink, fontSize = 17.sp, lineHeight = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(modifier = Modifier.height(5.dp))
@@ -2015,6 +2172,325 @@ private fun LinkTubeVideoWatchScreen(
         )
     }
 }
+
+
+@Composable
+private fun LinkTubePlaylistsScreen(
+    playlists: List<DemoPlaylist>,
+    videos: List<DemoVideo>,
+    onBack: () -> Unit,
+    onCreatePlaylist: (String) -> Unit,
+    onAddVideos: (Long, List<Int>) -> Unit,
+    onPlayAll: (List<Int>) -> Unit,
+    onVideoClick: (DemoVideo) -> Unit
+) {
+    var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
+    var showCreateDialog by remember { mutableStateOf(false) }
+    var showAddVideosDialog by remember { mutableStateOf(false) }
+    var playlistName by remember { mutableStateOf("") }
+    val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
+    val selectedVideos = selectedPlaylist?.videoIds?.mapNotNull { id ->
+        videos.firstOrNull { it.id == id }
+    } ?: emptyList()
+
+    Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
+        Surface(color = Color.White, shadowElevation = 2.dp) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(
+                    onClick = {
+                        if (selectedPlaylistId != null) selectedPlaylistId = null else onBack()
+                    },
+                    modifier = Modifier.size(40.dp)
+                ) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        selectedPlaylist?.name ?: "My Playlists",
+                        color = Ink,
+                        fontSize = 16.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    Text(
+                        if (selectedPlaylist == null) "Your saved video collections"
+                        else "\${selectedVideos.size} videos",
+                        color = Muted,
+                        fontSize = 10.sp
+                    )
+                }
+                if (selectedPlaylist == null) {
+                    IconButton(onClick = { playlistName = ""; showCreateDialog = true }) {
+                        Icon(Icons.Filled.Add, contentDescription = "Create playlist", tint = LinkRed)
+                    }
+                }
+            }
+        }
+
+        if (selectedPlaylist == null) {
+            if (playlists.isEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxSize().padding(26.dp),
+                    verticalArrangement = Arrangement.Center,
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(54.dp))
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text("Create your first playlist", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text("Collect videos and play them in your chosen order.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Spacer(modifier = Modifier.height(15.dp))
+                    Button(
+                        onClick = { playlistName = ""; showCreateDialog = true },
+                        colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
+                    ) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text("Create Playlist")
+                    }
+                }
+            } else {
+                LazyColumn(
+                    modifier = Modifier.fillMaxSize(),
+                    contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    item {
+                        Button(
+                            onClick = { playlistName = ""; showCreateDialog = true },
+                            modifier = Modifier.fillMaxWidth(),
+                            colors = ButtonDefaults.buttonColors(containerColor = LinkRed),
+                            contentPadding = PaddingValues(vertical = 11.dp)
+                        ) {
+                            Icon(Icons.Filled.Add, contentDescription = null)
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Text("Create Playlist")
+                        }
+                    }
+                    items(playlists, key = { it.id }) { playlist ->
+                        val firstVideo = playlist.videoIds.firstNotNullOfOrNull { id ->
+                            videos.firstOrNull { it.id == id }
+                        }
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { selectedPlaylistId = playlist.id },
+                            shape = RoundedCornerShape(14.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White),
+                            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+                        ) {
+                            Row(modifier = Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Box(
+                                    modifier = Modifier.size(width = 112.dp, height = 72.dp)
+                                        .clip(RoundedCornerShape(9.dp))
+                                        .background(Brush.linearGradient(listOf(LinkBlue, LinkRed))),
+                                    contentAlignment = Alignment.Center
+                                ) {
+                                    if (firstVideo != null) {
+                                        Image(
+                                            painter = painterResource(firstVideo.thumbnail),
+                                            contentDescription = null,
+                                            modifier = Modifier.fillMaxSize(),
+                                            contentScale = ContentScale.Crop
+                                        )
+                                    } else {
+                                        Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                                    }
+                                    Surface(
+                                        modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
+                                        shape = RoundedCornerShape(4.dp),
+                                        color = Color.Black.copy(alpha = 0.72f)
+                                    ) {
+                                        Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.padding(3.dp).size(15.dp))
+                                    }
+                                }
+                                Spacer(modifier = Modifier.width(12.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(playlist.name, color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Spacer(modifier = Modifier.height(4.dp))
+                                    Text("\${playlist.videoIds.size} videos", color = Muted, fontSize = 11.sp)
+                                    Text("Open playlist", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                                }
+                                Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = Muted, modifier = Modifier.graphicsLayer(rotationZ = 180f).size(18.dp))
+                            }
+                        }
+                    }
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                item {
+                    Card(
+                        shape = RoundedCornerShape(16.dp),
+                        colors = CardDefaults.cardColors(containerColor = Color(0xFF243B62))
+                    ) {
+                        Column(modifier = Modifier.fillMaxWidth().padding(15.dp)) {
+                            Text(selectedPlaylist.name, color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("\${selectedVideos.size} videos · Saved on this device", color = Color.White.copy(alpha = 0.82f), fontSize = 11.sp, modifier = Modifier.padding(top = 4.dp))
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(top = 14.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                Button(
+                                    onClick = { onPlayAll(selectedVideos.map { it.id }) },
+                                    enabled = selectedVideos.isNotEmpty(),
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = LinkRed),
+                                    contentPadding = PaddingValues(vertical = 9.dp)
+                                ) {
+                                    Icon(Icons.Filled.PlayArrow, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Play All", fontSize = 11.sp)
+                                }
+                                Button(
+                                    onClick = { showAddVideosDialog = true },
+                                    modifier = Modifier.weight(1f),
+                                    colors = ButtonDefaults.buttonColors(containerColor = LinkBlue),
+                                    contentPadding = PaddingValues(vertical = 9.dp)
+                                ) {
+                                    Icon(Icons.Filled.Add, contentDescription = null)
+                                    Spacer(modifier = Modifier.width(4.dp))
+                                    Text("Add Videos", fontSize = 11.sp)
+                                }
+                            }
+                        }
+                    }
+                }
+                if (selectedVideos.isEmpty()) {
+                    item {
+                        Text(
+                            "This playlist is empty. Tap Add Videos to start building it.",
+                            color = Muted,
+                            fontSize = 12.sp,
+                            textAlign = TextAlign.Center,
+                            modifier = Modifier.fillMaxWidth().padding(22.dp)
+                        )
+                    }
+                } else {
+                    items(selectedVideos, key = { it.id }) { video ->
+                        Card(
+                            modifier = Modifier.fillMaxWidth().clickable { onVideoClick(video) },
+                            shape = RoundedCornerShape(12.dp),
+                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                        ) {
+                            Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
+                                Image(
+                                    painter = painterResource(video.thumbnail),
+                                    contentDescription = null,
+                                    modifier = Modifier.size(width = 116.dp, height = 68.dp).clip(RoundedCornerShape(8.dp)),
+                                    contentScale = ContentScale.Crop
+                                )
+                                Spacer(modifier = Modifier.width(9.dp))
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(video.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                    Text("\${video.creator} · \${video.duration}", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp))
+                                }
+                                Icon(Icons.Filled.PlayArrow, contentDescription = "Open video", tint = LinkBlue)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    if (showCreateDialog) {
+        AlertDialog(
+            onDismissRequest = { showCreateDialog = false },
+            containerColor = Color.White,
+            title = { Text("Create playlist", color = Ink, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                OutlinedTextField(
+                    value = playlistName,
+                    onValueChange = { playlistName = it },
+                    singleLine = true,
+                    label = { Text("Playlist name") },
+                    placeholder = { Text("e.g. Learning") }
+                )
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCreatePlaylist(playlistName)
+                        playlistName = ""
+                        showCreateDialog = false
+                    },
+                    enabled = playlistName.isNotBlank(),
+                    colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
+                ) {
+                    Text("Create", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showCreateDialog = false }) {
+                    Text("Cancel", color = LinkBlue)
+                }
+            }
+        )
+    }
+
+    if (showAddVideosDialog && selectedPlaylist != null) {
+        val selectedIds = remember(selectedPlaylist.id) { mutableStateListOf<Int>() }
+        AlertDialog(
+            onDismissRequest = { showAddVideosDialog = false },
+            containerColor = Color.White,
+            title = { Text("Add videos", color = Ink, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                    videos.forEach { video ->
+                        val alreadyAdded = video.id in selectedPlaylist.videoIds
+                        val isSelected = video.id in selectedIds
+                        Row(
+                            modifier = Modifier.fillMaxWidth()
+                                .clickable(enabled = !alreadyAdded) {
+                                    if (isSelected) selectedIds.remove(video.id) else selectedIds.add(video.id)
+                                }
+                                .padding(vertical = 9.dp, horizontal = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Text(
+                                if (alreadyAdded) "✓" else if (isSelected) "✓" else "+",
+                                color = if (alreadyAdded || isSelected) LinkRed else LinkBlue,
+                                fontSize = 18.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                modifier = Modifier.width(28.dp)
+                            )
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(video.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                                Text(if (alreadyAdded) "Already in playlist" else video.creator, color = Muted, fontSize = 9.sp)
+                            }
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onAddVideos(selectedPlaylist.id, selectedIds.toList())
+                        selectedIds.clear()
+                        showAddVideosDialog = false
+                    },
+                    enabled = selectedIds.isNotEmpty(),
+                    colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
+                ) {
+                    Text("Add selected", color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { selectedIds.clear(); showAddVideosDialog = false }) {
+                    Text("Cancel", color = LinkBlue)
+                }
+            }
+        )
+    }
+}
+
 
 @Composable
 private fun LinkTubeSearchScreen(
