@@ -40,7 +40,6 @@ import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.createSupabaseClient
-import kotlinx.datetime.toEpochMilliseconds
 import java.security.SecureRandom
 import kotlin.math.abs
 
@@ -136,10 +135,11 @@ internal object LinkTubeAuth {
     }
 
     fun isNewAccount(user: UserInfo?, requestedMode: String): Boolean {
-        val createdAt = user?.createdAt?.toEpochMilliseconds()
-        val lastSignInAt = user?.lastSignInAt?.toEpochMilliseconds()
+        val createdAt = user?.createdAt?.epochSeconds
+        val lastSignInAt = user?.lastSignInAt?.epochSeconds
         if (createdAt != null && lastSignInAt != null) {
-            return abs(lastSignInAt - createdAt) <= 30_000L
+            // Supabase timestamps are Instants; compare their seconds directly.
+            return abs(lastSignInAt - createdAt) <= 30L
         }
         return requestedMode == "signup"
     }
