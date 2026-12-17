@@ -2407,29 +2407,12 @@ private fun LinkTubeVideoWatchScreen(
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var selectedRating by remember(video.id) { mutableStateOf(0) }
-    var testAdVisible by remember(video.id) { mutableStateOf(false) }
-    var testAdProgress by remember(video.id) { mutableStateOf(0f) }
+    var showPauseAd by remember(video.id) { mutableStateOf(false) }
+    var pauseAdShownForVideo by remember(video.id) { mutableStateOf(false) }
     val watchScrollState = rememberScrollState()
 
     LaunchedEffect(video.id) {
         watchScrollState.scrollTo(0)
-    }
-
-    // Test-only lifecycle: show a non-playing ad preview once at a random
-    // point after entering a YouTube watch screen, then hide it after 15 seconds.
-    LaunchedEffect(video.id, video.contentUrl) {
-        testAdVisible = false
-        testAdProgress = 0f
-        if (youtubeVideoId(video.contentUrl) != null) {
-            delay(kotlin.random.Random.nextLong(8_000L, 20_001L))
-            testAdVisible = true
-            for (step in 1..150) {
-                testAdProgress = step / 150f
-                delay(100L)
-            }
-            testAdVisible = false
-            testAdProgress = 0f
-        }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
@@ -2462,7 +2445,18 @@ private fun LinkTubeVideoWatchScreen(
             if (!video.contentUrl.isNullOrBlank() && youtubeVideoId(video.contentUrl) != null) {
                 YouTubeEmbeddedPlayer(
                     url = video.contentUrl.orEmpty(),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                    onPlaybackStateChanged = { playerState ->
+                        when (playerState) {
+                            2 -> { // YouTube player is paused by the viewer.
+                                if (!pauseAdShownForVideo) {
+                                    pauseAdShownForVideo = true
+                                    showPauseAd = true
+                                }
+                            }
+                            0, 1, 3 -> showPauseAd = false // Ended, playing, or buffering.
+                        }
+                    }
                 )
             } else {
                 // Poster fallback for LinkTube-owned demo entries without a playable media URL.
@@ -2504,19 +2498,18 @@ private fun LinkTubeVideoWatchScreen(
             }
 
             AnimatedVisibility(
-                visible = testAdVisible && youtubeVideoId(video.contentUrl) != null,
+                visible = showPauseAd && youtubeVideoId(video.contentUrl) != null,
                 enter = fadeIn(animationSpec = tween(280)) + slideInVertically(
                     animationSpec = tween(280, easing = FastOutSlowInEasing),
                     initialOffsetY = { it / 5 }
                 ),
-                exit = fadeOut(animationSpec = tween(220)) + slideOutVertically(
-                    animationSpec = tween(220),
+                exit = fadeOut(animationSpec = tween(180)) + slideOutVertically(
+                    animationSpec = tween(180),
                     targetOffsetY = { it / 6 }
                 )
             ) {
-                LinkTubeYouTubeAdPlacementTestPreview(
-                    progress = testAdProgress,
-                    modifier = Modifier.fillMaxWidth()
+                LinkTubeNativeAdCard(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
 
