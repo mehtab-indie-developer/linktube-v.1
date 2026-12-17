@@ -533,6 +533,18 @@ private fun LinkTubeRoot() {
             savePlaylists()
         }
     }
+    val movePlaylistVideo: (Long, Int, Int) -> Unit = { playlistId, fromIndex, toIndex ->
+        val index = playlists.indexOfFirst { it.id == playlistId }
+        if (index >= 0) {
+            val reordered = playlists[index].videoIds.toMutableList()
+            if (fromIndex in reordered.indices && toIndex in reordered.indices) {
+                val movingId = reordered.removeAt(fromIndex)
+                reordered.add(toIndex, movingId)
+                playlists[index] = playlists[index].copy(videoIds = reordered)
+                savePlaylists()
+            }
+        }
+    }
     val movePlaylistQueue: (Int) -> Unit = { step ->
         val nextIndex = playlistQueueIndex + step
         if (nextIndex in playlistQueueIds.indices) {
@@ -859,6 +871,7 @@ private fun LinkTubeRoot() {
                         onBack = { activeTab = "Home" },
                         onCreatePlaylist = createPlaylist,
                         onAddVideos = addVideosToPlaylist,
+                        onMoveVideo = movePlaylistVideo,
                         onPlayAll = { requestedIds ->
                             val validIds = requestedIds.distinct().filter { id ->
                                 videoItems.any { it.id == id }
@@ -2187,6 +2200,7 @@ private fun LinkTubePlaylistsScreen(
     onBack: () -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onAddVideos: (Long, List<Int>) -> Unit,
+    onMoveVideo: (Long, Int, Int) -> Unit,
     onPlayAll: (List<Int>) -> Unit,
     onVideoClick: (DemoVideo) -> Unit
 ) {
@@ -2379,7 +2393,9 @@ private fun LinkTubePlaylistsScreen(
                         )
                     }
                 } else {
-                    items(selectedVideos, key = { it.id }) { video ->
+                    items(selectedVideos.mapIndexed { index, video -> index to video }, key = { it.second.id }) { item ->
+                        val index = item.first
+                        val video = item.second
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { onVideoClick(video) },
                             shape = RoundedCornerShape(12.dp),
@@ -2397,7 +2413,26 @@ private fun LinkTubePlaylistsScreen(
                                     Text(video.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                                     Text("${video.creator} · ${video.duration}", color = Muted, fontSize = 9.sp, modifier = Modifier.padding(top = 4.dp))
                                 }
-                                Icon(Icons.Filled.PlayArrow, contentDescription = "Open video", tint = LinkBlue)
+                                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                    Text(
+                                        "↑",
+                                        color = if (index > 0) LinkBlue else Muted,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.clickable(enabled = index > 0) {
+                                            selectedPlaylist?.let { onMoveVideo(it.id, index, index - 1) }
+                                        }.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                    Text(
+                                        "↓",
+                                        color = if (index < selectedVideos.lastIndex) LinkBlue else Muted,
+                                        fontSize = 15.sp,
+                                        fontWeight = FontWeight.ExtraBold,
+                                        modifier = Modifier.clickable(enabled = index < selectedVideos.lastIndex) {
+                                            selectedPlaylist?.let { onMoveVideo(it.id, index, index + 1) }
+                                        }.padding(horizontal = 5.dp, vertical = 1.dp)
+                                    )
+                                }
                             }
                         }
                     }
