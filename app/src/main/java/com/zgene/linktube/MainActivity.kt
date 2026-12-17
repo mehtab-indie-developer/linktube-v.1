@@ -135,6 +135,8 @@ import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1042,7 +1044,14 @@ private fun LinkTubeRoot() {
                             onSearch = { activeTab = "Search"; platformPanelOpen = false },
                             onNotifications = { activeTab = "Notifications" },
                             onProfile = openProfile,
-                            onMenu = { scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() } }
+                            onMenu = {
+                                if (activeTab == "Shorts") {
+                                    activeTab = "Home"
+                                } else {
+                                    scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() }
+                                }
+                            },
+                            isShorts = activeTab == "Shorts"
                         )
     
                         if (!online) {
@@ -1129,7 +1138,6 @@ private fun LinkTubeRoot() {
                                 shorts = demoShorts,
                                 initialPage = selectedShortIndex,
                                 availablePlatforms = availablePlatforms,
-                                onBackHome = { activeTab = "Home" },
                                 onPageChanged = { selectedShortIndex = it },
                                 onPlatformClick = openPlatform
                             )
@@ -1487,7 +1495,8 @@ private fun LinkTubeHeader(
     onSearch: () -> Unit,
     onNotifications: () -> Unit,
     onProfile: () -> Unit,
-    onMenu: () -> Unit
+    onMenu: () -> Unit,
+    isShorts: Boolean = false
 ) {
     Surface(color = Color.White, shadowElevation = 2.dp) {
         Row(
@@ -1497,7 +1506,12 @@ private fun LinkTubeHeader(
             verticalAlignment = Alignment.CenterVertically
         ) {
             IconButton(onClick = onMenu, modifier = Modifier.size(38.dp)) {
-                Icon(Icons.Filled.MoreVert, contentDescription = "Open left navigation", tint = Ink, modifier = Modifier.size(27.dp))
+                Icon(
+                    imageVector = if (isShorts) Icons.Filled.ArrowBack else Icons.Filled.MoreVert,
+                    contentDescription = if (isShorts) "Back to Home" else "Open left navigation",
+                    tint = Ink,
+                    modifier = Modifier.size(27.dp)
+                )
             }
             Image(
                 painter = painterResource(R.drawable.linktube_wordmark),
@@ -3029,7 +3043,6 @@ private fun ShortsPage(
     shorts: List<DemoShort>,
     initialPage: Int,
     availablePlatforms: List<LinkTubePlatform>,
-    onBackHome: () -> Unit,
     onPageChanged: (Int) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit
 ) {
@@ -3047,34 +3060,21 @@ private fun ShortsPage(
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
     val currentShort = shorts[pagerState.currentPage.coerceIn(0, shorts.lastIndex)]
     val selectedRating = selectedRatings[currentShort.id] ?: 0
+    var sliderRating by remember(currentShort.id) {
+        mutableStateOf((selectedRating.takeIf { it in 1..5 } ?: 1).toFloat())
+    }
+    var ratingTouched by remember(currentShort.id) { mutableStateOf(selectedRating in 1..5) }
+    val animatedRating by animateFloatAsState(
+        targetValue = if (ratingTouched) sliderRating else selectedRating.toFloat(),
+        animationSpec = tween(160),
+        label = "short-rating-stars"
+    )
 
     LaunchedEffect(pagerState.currentPage) {
         onPageChanged(pagerState.currentPage)
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-        // Branded navigation control requested for this full-screen experience.
-        Surface(color = Color.White, shadowElevation = 3.dp) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(50.dp).padding(horizontal = 9.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Button(
-                    onClick = onBackHome,
-                    shape = RoundedCornerShape(18.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = LinkBlue),
-                    contentPadding = PaddingValues(horizontal = 11.dp, vertical = 6.dp)
-                ) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = Color.White, modifier = Modifier.size(15.dp))
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Text("Back to Home", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                }
-                Spacer(modifier = Modifier.weight(1f))
-                Text("Link", color = LinkBlue, fontSize = 18.sp, fontWeight = FontWeight.Black)
-                Text("Tube", color = LinkRed, fontSize = 18.sp, fontWeight = FontWeight.Black)
-            }
-        }
-
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
@@ -3115,8 +3115,8 @@ private fun ShortsPage(
                     modifier = Modifier.align(Alignment.Center).size(54.dp)
                 )
                 Column(
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth()
-                        .padding(start = 14.dp, end = 14.dp, bottom = 16.dp),
+                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(0.60f)
+                        .padding(start = 14.dp, end = 4.dp, bottom = 16.dp),
                     verticalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -3157,21 +3157,69 @@ private fun ShortsPage(
                     }
                 }
             }
-        }
 
-        Surface(color = Color.White) {
-            Row(
-                modifier = Modifier.fillMaxWidth().height(48.dp).padding(horizontal = 13.dp),
-                verticalAlignment = Alignment.CenterVertically
+            Surface(
+                modifier = Modifier.align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 13.dp)
+                    .width(154.dp),
+                shape = RoundedCornerShape(18.dp),
+                color = Color.Black.copy(alpha = 0.62f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
             ) {
-                Text("Rate this Short", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(modifier = Modifier.weight(1f))
-                (1..5).forEach { star ->
+                Column(
+                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
                     Text(
-                        if (selectedRating >= star) "★" else "☆",
-                        color = if (selectedRating >= star) LinkRed else Color(0xFF9AA4B2),
-                        fontSize = 25.sp,
-                        modifier = Modifier.clickable { selectedRatings[currentShort.id] = star }.padding(horizontal = 2.dp)
+                        if (selectedRating in 1..5) "YOUR RATING" else "SLIDE TO RATE",
+                        color = Color.White.copy(alpha = 0.88f),
+                        fontSize = 8.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.8.sp
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        (1..5).forEach { star ->
+                            Text(
+                                "★",
+                                color = if (animatedRating >= star) Color(0xFFFFC83D) else Color.White.copy(alpha = 0.38f),
+                                fontSize = 19.sp,
+                                fontWeight = FontWeight.Black
+                            )
+                        }
+                    }
+                    Slider(
+                        value = sliderRating,
+                        onValueChange = {
+                            sliderRating = it
+                            ratingTouched = true
+                        },
+                        onValueChangeFinished = {
+                            val finalRating = sliderRating.toInt().coerceIn(1, 5)
+                            selectedRatings[currentShort.id] = finalRating
+                            sliderRating = finalRating.toFloat()
+                            ratingTouched = true
+                        },
+                        valueRange = 1f..5f,
+                        steps = 3,
+                        modifier = Modifier.fillMaxWidth().height(27.dp),
+                        colors = SliderDefaults.colors(
+                            thumbColor = Color.White,
+                            activeTrackColor = Color(0xFFFFC83D),
+                            inactiveTrackColor = Color.White.copy(alpha = 0.35f),
+                            activeTickColor = Color(0xFFFFC83D),
+                            inactiveTickColor = Color.White.copy(alpha = 0.4f)
+                        )
+                    )
+                    Text(
+                        if (ratingTouched) "${sliderRating.toInt().coerceIn(1, 5)} / 5 stars" else "Move the slider",
+                        color = Color.White.copy(alpha = 0.9f),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold
                     )
                 }
             }
