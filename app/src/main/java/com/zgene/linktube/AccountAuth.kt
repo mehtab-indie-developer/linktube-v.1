@@ -55,8 +55,11 @@ internal object LinkTubeAuth {
                 flowType = FlowType.PKCE
                 scheme = CALLBACK_SCHEME
                 host = CALLBACK_HOST
-                alwaysAutoRefresh = true
+                // Persist the Supabase access/refresh token pair across app restarts.
+                autoSaveToStorage = true
                 autoLoadFromStorage = true
+                // Refresh expired access tokens while the stored refresh token is valid.
+                alwaysAutoRefresh = true
                 defaultExternalAuthAction = ExternalAuthAction.CustomTabs()
             }
         }

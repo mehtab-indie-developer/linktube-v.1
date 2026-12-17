@@ -447,11 +447,16 @@ private fun LinkTubeRoot() {
     }
     var accountSignedIn by remember { mutableStateOf(false) }
     var accountAuthReady by remember { mutableStateOf(false) }
+    // Keep a profile tap pending while Supabase restores the saved session at startup/resume.
+    var profileOpenRequested by remember { mutableStateOf(false) }
     var showAccountDialog by remember { mutableStateOf(false) }
     var accountAuthBusy by remember { mutableStateOf(false) }
     var accountAuthError by remember { mutableStateOf<String?>(null) }
     val openProfile: () -> Unit = {
-        if (accountSignedIn) {
+        if (!accountAuthReady) {
+            // Don't show the guest popup until the saved Supabase session has been checked.
+            profileOpenRequested = true
+        } else if (accountSignedIn) {
             showAccountDialog = false
             activeTab = "Profile"
             platformPanelOpen = false
@@ -503,6 +508,8 @@ private fun LinkTubeRoot() {
                 is SessionStatus.Authenticated -> {
                     accountAuthReady = true
                     accountSignedIn = true
+                    val shouldOpenRequestedProfile = profileOpenRequested
+                    profileOpenRequested = false
                     val user = status.session.user
                     accountSessionPreferences.edit()
                         .putBoolean("is_logged_in", true)
@@ -520,11 +527,21 @@ private fun LinkTubeRoot() {
                         showAccountDialog = false
                         accountAuthError = null
                         authPreferences.edit().remove("pending_auth_mode").apply()
+                    } else if (shouldOpenRequestedProfile) {
+                        // A restored session belongs to an existing user; open their profile.
+                        activeTab = "Profile"
+                        showAccountDialog = false
+                        platformPanelOpen = false
                     }
                 }
                 is SessionStatus.NotAuthenticated -> {
                     accountAuthReady = true
                     accountSignedIn = false
+                    if (profileOpenRequested) {
+                        profileOpenRequested = false
+                        accountAuthError = null
+                        showAccountDialog = true
+                    }
                     accountSessionPreferences.edit()
                         .putBoolean("is_logged_in", false)
                         .remove("user_id")
