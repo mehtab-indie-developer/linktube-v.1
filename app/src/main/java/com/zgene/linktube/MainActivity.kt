@@ -1349,6 +1349,8 @@ private fun LinkTubeRoot() {
                             onSearch = { activeTab = "Search"; platformPanelOpen = false },
                             onNotifications = { activeTab = "Notifications" },
                             onProfile = openProfile,
+                            profileAvatarUrl = creatorBundle.profile?.avatarUrl
+                                ?: signedInUser?.metadataString("avatar_url", "picture"),
                             onMenu = {
                                 if (activeTab == "Shorts") {
                                     activeTab = "Home"
@@ -1834,6 +1836,7 @@ private fun LinkTubeHeader(
     onSearch: () -> Unit,
     onNotifications: () -> Unit,
     onProfile: () -> Unit,
+    profileAvatarUrl: String?,
     onMenu: () -> Unit,
     isShorts: Boolean = false
 ) {
@@ -1872,12 +1875,24 @@ private fun LinkTubeHeader(
                 )
             }
             IconButton(onClick = onProfile, modifier = Modifier.size(42.dp)) {
-                Icon(
-                    imageVector = Icons.Filled.AccountCircle,
-                    contentDescription = "Profile",
-                    tint = LinkBlue,
-                    modifier = Modifier.size(32.dp)
-                )
+                if (!profileAvatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = profileAvatarUrl,
+                        contentDescription = "Profile photo",
+                        modifier = Modifier
+                            .size(32.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, Color(0xFFE6EAF1), CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Icon(
+                        imageVector = Icons.Filled.AccountCircle,
+                        contentDescription = "Profile",
+                        tint = LinkBlue,
+                        modifier = Modifier.size(32.dp)
+                    )
+                }
             }
         }
     }
