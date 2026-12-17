@@ -27,6 +27,7 @@ internal fun YouTubeEmbeddedPlayer(
     val context = LocalContext.current
     val webView = remember(context, videoId) {
         WebView(context).apply {
+            tag = videoId
             setBackgroundColor(android.graphics.Color.BLACK)
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
