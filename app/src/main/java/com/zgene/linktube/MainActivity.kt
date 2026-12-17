@@ -320,11 +320,11 @@ private fun LinkTubeRoot() {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
-            activeTab == "Search" -> activeTab = "Home"
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = "Home"
             }
+            activeTab == "Search" -> activeTab = "Home"
             activeTab == "Features" -> activeTab = "Profile"
             activeTab == "Profile" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
