@@ -19,6 +19,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import io.github.jan.supabase.auth.auth
+import io.github.jan.supabase.auth.status.SessionStatus
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -331,12 +333,19 @@ private val demoShorts = listOf(
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        LinkTubeAuth.handleAuthIntent(intent)
         enableEdgeToEdge()
         setContent {
             LinktubeTheme {
                 LinkTubeRoot()
             }
         }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        LinkTubeAuth.handleAuthIntent(intent)
     }
 }
 
@@ -423,10 +432,112 @@ private fun LinkTubeRoot() {
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
     val availablePlatforms = platforms + customPlatforms
+    val authPreferences = remember {
+        context.getSharedPreferences("linktube_auth_flow", Context.MODE_PRIVATE)
+    }
+    val accountSessionPreferences = remember {
+        context.getSharedPreferences("linktube_account_session", Context.MODE_PRIVATE)
+    }
+    var accountSignedIn by remember { mutableStateOf(false) }
+    var accountAuthReady by remember { mutableStateOf(false) }
+    var showAccountDialog by remember { mutableStateOf(false) }
+    var accountAuthBusy by remember { mutableStateOf(false) }
+    var accountAuthError by remember { mutableStateOf<String?>(null) }
+    val openProfile: () -> Unit = {
+        if (accountSignedIn) {
+            showAccountDialog = false
+            activeTab = "Profile"
+            platformPanelOpen = false
+        } else {
+            accountAuthError = null
+            showAccountDialog = true
+        }
+    }
+    val startGoogleAuth: (String) -> Unit = { mode ->
+        if (!LinkTubeAuth.isConfigured) {
+            accountAuthError = "Supabase is not configured for this build."
+        } else if (!accountAuthReady) {
+            accountAuthError = "Checking your account. Please try again in a moment."
+        } else {
+            accountAuthBusy = true
+            accountAuthError = null
+            authPreferences.edit().putString("pending_auth_mode", mode).apply()
+            scope.launch {
+                try {
+                    if (mode == "signup") {
+                        LinkTubeAuth.signUpWithGoogle()
+                    } else {
+                        LinkTubeAuth.signInWithGoogle()
+                    }
+                } catch (error: Exception) {
+                    authPreferences.edit().remove("pending_auth_mode").apply()
+                    accountAuthError = error.message?.takeIf { it.isNotBlank() }
+                        ?: "Google authentication could not be started. Please try again."
+                } finally {
+                    accountAuthBusy = false
+                }
+            }
+        }
+    }
     val openPlatform: (LinkTubePlatform) -> Unit = { platform ->
         browserReturnTab = activeTab
         browserPlatform = platform
         browserStartUrl = platform.url
+    }
+
+    LaunchedEffect(LinkTubeAuth.isConfigured) {
+        if (!LinkTubeAuth.isConfigured) {
+            accountAuthReady = true
+            return@LaunchedEffect
+        }
+        LinkTubeAuth.client.auth.sessionStatus.collect { status ->
+            when (status) {
+                SessionStatus.Initializing -> accountAuthReady = false
+                is SessionStatus.Authenticated -> {
+                    accountAuthReady = true
+                    accountSignedIn = true
+                    val user = status.session.user
+                    accountSessionPreferences.edit()
+                        .putBoolean("is_logged_in", true)
+                        .putString("user_id", user?.id)
+                        .putString("email", user?.email)
+                        .apply()
+
+                    if (status.isNew) {
+                        val pendingMode = authPreferences.getString("pending_auth_mode", "") ?: ""
+                        activeTab = if (LinkTubeAuth.isNewAccount(user, pendingMode)) {
+                            "Profile Setup"
+                        } else {
+                            "Profile"
+                        }
+                        showAccountDialog = false
+                        accountAuthError = null
+                        authPreferences.edit().remove("pending_auth_mode").apply()
+                    }
+                }
+                is SessionStatus.NotAuthenticated -> {
+                    accountAuthReady = true
+                    accountSignedIn = false
+                    accountSessionPreferences.edit()
+                        .putBoolean("is_logged_in", false)
+                        .remove("user_id")
+                        .remove("email")
+                        .apply()
+                }
+                is SessionStatus.RefreshFailure -> accountAuthReady = true
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
+        LinkTubeAuth.callbackError.collect { message ->
+            if (!message.isNullOrBlank()) {
+                accountAuthError = message
+                showAccountDialog = true
+                authPreferences.edit().remove("pending_auth_mode").apply()
+                LinkTubeAuth.clearCallbackError()
+            }
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -435,7 +546,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Profile Setup") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -444,6 +555,7 @@ private fun LinkTubeRoot() {
                 activeTab = browserReturnTab
             }
             activeTab == "Features" -> activeTab = "Profile"
+            activeTab == "Profile Setup" -> activeTab = "Home"
             activeTab == "Profile" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
             activeTab == "Create" -> activeTab = "Home"
@@ -486,6 +598,8 @@ private fun LinkTubeRoot() {
                                     if (destination == "Platforms") {
                                         browserStartUrl = "https://www.google.com"
                                         activeTab = "Open Web"
+                                    } else if (destination == "Profile") {
+                                        openProfile()
                                     } else {
                                         activeTab = destination
                                     }
@@ -533,10 +647,13 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Profile Setup") {
                     LinkTubeNavigation(
                         selected = activeTab,
-                        onSelected = { activeTab = it; platformPanelOpen = false }
+                        onSelected = {
+                            if (it == "Profile") openProfile()
+                            else { activeTab = it; platformPanelOpen = false }
+                        }
                     )
                 }
             }
@@ -559,7 +676,9 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                if (activeTab == "Watch") {
+                if (activeTab == "Profile Setup") {
+                    LinkTubeProfileSetupPlaceholder(onBack = { activeTab = "Home" })
+                } else if (activeTab == "Watch") {
                     val watchVideo = selectedWatchVideo
                     if (watchVideo != null) {
                         LinkTubeVideoWatchScreen(
@@ -640,7 +759,7 @@ private fun LinkTubeRoot() {
                         LinkTubeHeader(
                             onSearch = { activeTab = "Search"; platformPanelOpen = false },
                             onNotifications = { activeTab = "Notifications" },
-                            onProfile = { activeTab = "Profile" },
+                            onProfile = openProfile,
                             onMenu = { scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() } }
                         )
     
@@ -732,7 +851,7 @@ private fun LinkTubeRoot() {
                 }
 
                 // Floating platform launcher stays above bottom navigation on the Home experience.
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Profile Setup") {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
@@ -840,6 +959,20 @@ private fun LinkTubeRoot() {
 
         if (showNativeTestShort) {
             NativeShortReelScreen(onClose = { showNativeTestShort = false })
+        }
+
+        if (showAccountDialog) {
+            LinkTubeAccountDialog(
+                authReady = accountAuthReady,
+                busy = accountAuthBusy,
+                errorMessage = accountAuthError,
+                onDismiss = {
+                    showAccountDialog = false
+                    authPreferences.edit().remove("pending_auth_mode").apply()
+                },
+                onLogin = { startGoogleAuth("login") },
+                onCreateAccount = { startGoogleAuth("signup") }
+            )
         }
     }
 }
