@@ -42,7 +42,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 @Keep
 class LinkTubeYouTubePlaybackBridge(
     private val onStateChanged: (Int) -> Unit,
-    private val onPlayerError: (Int) -> Unit
+    private val onError: (Int) -> Unit
 ) {
     @JavascriptInterface
     fun onPlayerStateChanged(state: Int) {
@@ -51,7 +51,7 @@ class LinkTubeYouTubePlaybackBridge(
 
     @JavascriptInterface
     fun onPlayerError(errorCode: Int) {
-        Handler(Looper.getMainLooper()).post { onPlayerError.invoke(errorCode) }
+        Handler(Looper.getMainLooper()).post { onError(errorCode) }
     }
 }
 
