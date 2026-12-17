@@ -39,7 +39,6 @@ import androidx.compose.material.icons.filled.AddShoppingCart
 import androidx.compose.material.icons.filled.Storefront
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material.icons.filled.Collections
-import androidx.compose.material.icons.filled.People
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Person
@@ -580,7 +579,7 @@ internal fun LinkTubeCreatorUniverseScreen(
 ) {
     var selectedSection by remember { mutableStateOf("Universe") }
     val enabledModules = modules.filter { it.isEnabled }.sortedBy { it.sortOrder }
-    val tabs = listOf("Universe", "Videos", "Shots", "Shop", "Community", "About")
+    val tabs = listOf("Universe", "Videos", "Shots", "Shop", "About")
     Column(Modifier.fillMaxSize().background(UniverseNavy)) {
         Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(UniverseRed, UniversePurple, UniverseBlue)))) {
             Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, UniverseNavy.copy(alpha = 0.8f)))).padding(horizontal = 16.dp, vertical = 12.dp)) {
@@ -678,7 +677,6 @@ internal fun LinkTubeCreatorUniverseScreen(
                     }
                     "Videos" -> UniverseEmptyCard("video", "Your videos live here", "Your published LinkTube videos will appear in this space.")
                     "Shots" -> UniverseEmptyCard("shots", "Your Shots live here", "Short-form creator content will appear in this space.")
-                    "Community" -> UniverseEmptyCard("community", "Your community", "A home for creator updates, conversations and community tools.")
                     "About" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
                         UniverseSectionTitle("ABOUT THE CREATOR", "A little more about this universe")
                         UniverseSectionCard("CREATOR BIO", profile.bio.ifBlank { "No bio added yet." })
@@ -693,14 +691,12 @@ internal fun LinkTubeCreatorUniverseScreen(
                                 "videos" -> "My Videos"
                                 "shots" -> "My Shots"
                                 "shop" -> "My Shop"
-                                "community" -> "My Community"
                                 else -> module.moduleKey.replaceFirstChar { it.uppercase() }
                             }
                             val detail = when (module.moduleKey) {
                                 "videos" -> "Long-form content and featured videos"
                                 "shots" -> "Short videos and quick moments"
                                 "shop" -> "My curated product recommendations"
-                                "community" -> "Updates and conversations"
                                 else -> "A new creator section"
                             }
                             AnimatedVisibility(visible = true, enter = fadeIn(tween(260, delayMillis = index * 65)) + slideInVertically(tween(300, delayMillis = index * 65)) { it / 9 }) {
@@ -709,7 +705,6 @@ internal fun LinkTubeCreatorUniverseScreen(
                                         "videos" -> "Videos"
                                         "shots" -> "Shots"
                                         "shop" -> "Shop"
-                                        "community" -> "Community"
                                         else -> "About"
                                     }
                                 }
@@ -777,14 +772,12 @@ private fun UniverseModuleCard(key: String, title: String, detail: String, onCli
         "videos" -> Icons.Filled.VideoLibrary
         "shots" -> Icons.Filled.Collections
         "shop" -> Icons.Filled.ShoppingBag
-        "community" -> Icons.Filled.People
         else -> Icons.Filled.AutoAwesome
     }
     val accent = when (key) {
         "videos" -> UniverseBlue
         "shots" -> UniverseRed
         "shop" -> Color(0xFF0A9F7A)
-        "community" -> UniversePurple
         else -> UniverseBlue
     }
     Card(
@@ -822,7 +815,6 @@ private fun UniverseEmptyCard(icon: String, title: String, detail: String) {
         "shop" -> Icons.Filled.ShoppingBag
         "video" -> Icons.Filled.VideoLibrary
         "shots" -> Icons.Filled.PlayCircle
-        "community" -> Icons.Filled.People
         else -> Icons.Filled.Link
     }
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182946)), shape = RoundedCornerShape(21.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))) {
@@ -880,7 +872,7 @@ internal fun LinkTubeShopEditorScreen(client: SupabaseClient, userId: String, on
             }
         }
         Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            UniverseFormSection("01", "Product details", "Tell your community what you recommend") {
+            UniverseFormSection("01", "Product details", "Tell people what you recommend") {
                 PremiumProfileField("PRODUCT NAME", title, { title = it }, "e.g. Wireless headphones")
                 PremiumProfileField("AFFILIATE PRODUCT URL", affiliateUrl, { affiliateUrl = it }, "Paste your complete affiliate link")
                 AnimatedVisibility(detectedMerchant != null, enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 8 }) {
