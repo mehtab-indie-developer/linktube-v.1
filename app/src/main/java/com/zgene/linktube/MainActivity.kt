@@ -1439,9 +1439,7 @@ private fun LinkTubeBrowser(
     online: Boolean,
     onBack: () -> Unit
 ) {
-    var address by remember(startUrl) { mutableStateOf(startUrl) }
     var webView by remember { mutableStateOf<WebView?>(null) }
-    var loading by remember { mutableStateOf(true) }
     var pageError by remember { mutableStateOf(false) }
 
     BackHandler(enabled = true) {
@@ -1458,167 +1456,70 @@ private fun LinkTubeBrowser(
         }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconButton(onClick = onBack) { Text("‹", color = Ink, fontSize = 30.sp) }
-            Column(modifier = Modifier.weight(1f)) {
-                Text(platform?.name ?: "Open Web", color = Ink, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text("In-app browser", color = Muted, fontSize = 10.sp)
-            }
-            Text(
-                "●",
-                color = if (online) Color(0xFF16A34A) else LinkRed,
-                fontSize = 12.sp,
-                modifier = Modifier.padding(horizontal = 12.dp)
-            )
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            OutlinedTextField(
-                value = address,
-                onValueChange = { address = it },
-                modifier = Modifier.weight(1f),
-                singleLine = true,
-                placeholder = { Text("Enter website or video URL") },
-                shape = RoundedCornerShape(12.dp)
-            )
-            Spacer(modifier = Modifier.width(6.dp))
-            Button(
-                onClick = {
-                    val normalized = normalizeWebAddress(address)
-                    if (normalized != null) {
-                        address = normalized
-                        pageError = false
-                        webView?.loadUrl(normalized)
-                    } else {
-                        pageError = true
-                    }
-                },
-                shape = RoundedCornerShape(11.dp),
-                contentPadding = PaddingValues(horizontal = 13.dp, vertical = 12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = LinkBlue)
-            ) { Text("Go") }
-        }
-
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 5.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(20.dp)
-        ) {
-            Text("‹ Back", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.goBack() })
-            Text("Forward ›", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.goForward() })
-            Text("↻ Reload", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.reload() })
-            Text("⌂ Home", color = LinkBlue, fontSize = 12.sp, modifier = Modifier.clickable { webView?.loadUrl(startUrl) })
-        }
-
-        if (!online) {
-            OfflineNotice(onRetry = { webView?.reload() })
-        }
-
-        Box(modifier = Modifier.weight(1f).fillMaxWidth()) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize(),
-                factory = { viewContext ->
-                    WebView(viewContext).apply {
-                        settings.javaScriptEnabled = true
-                        settings.domStorageEnabled = true
-                        settings.loadsImagesAutomatically = true
-                        settings.allowFileAccess = false
-                        settings.allowContentAccess = false
-                        settings.javaScriptCanOpenWindowsAutomatically = false
-                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                            settings.safeBrowsingEnabled = true
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                WebView(viewContext).apply {
+                    settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    settings.loadsImagesAutomatically = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = false
+                    settings.javaScriptCanOpenWindowsAutomatically = false
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) settings.safeBrowsingEnabled = true
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+                    webChromeClient = WebChromeClient()
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
+                            pageError = false
                         }
-                        CookieManager.getInstance().setAcceptCookie(true)
-                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webChromeClient = WebChromeClient()
-                        webViewClient = object : WebViewClient() {
-                            override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                                loading = true
-                                pageError = false
-                                if (!url.isNullOrBlank()) address = url
-                            }
-
-                            override fun onPageFinished(view: WebView?, url: String?) {
-                                loading = false
-                                if (!url.isNullOrBlank()) address = url
-                                CookieManager.getInstance().flush()
-                            }
-
-                            override fun shouldOverrideUrlLoading(
-                                view: WebView?,
-                                request: WebResourceRequest?
-                            ): Boolean {
-                                val scheme = request?.url?.scheme?.lowercase()
-                                return scheme != "https" && scheme != "http"
-                            }
-
-                            override fun onReceivedError(
-                                view: WebView?,
-                                request: WebResourceRequest?,
-                                error: android.webkit.WebResourceError?
-                            ) {
-                                if (request?.isForMainFrame == true) {
-                                    loading = false
-                                    pageError = true
-                                }
-                            }
+                        override fun onPageFinished(view: WebView?, url: String?) {
+                            CookieManager.getInstance().flush()
                         }
-                        webView = this
-                        loadUrl(startUrl)
+                        override fun shouldOverrideUrlLoading(view: WebView?, request: WebResourceRequest?): Boolean {
+                            val scheme = request?.url?.scheme?.lowercase()
+                            return scheme != "https" && scheme != "http"
+                        }
+                        override fun onReceivedError(view: WebView?, request: WebResourceRequest?, error: android.webkit.WebResourceError?) {
+                            if (request?.isForMainFrame == true) pageError = true
+                        }
                     }
-                }
-            )
-
-            if (loading && online) {
-                Surface(
-                    modifier = Modifier.align(Alignment.TopCenter).padding(10.dp),
-                    shape = RoundedCornerShape(20.dp),
-                    color = Color(0xFFEAF0FF)
-                ) {
-                    Text("Loading page…", color = LinkBlue, fontSize = 11.sp, modifier = Modifier.padding(horizontal = 12.dp, vertical = 7.dp))
+                    webView = this
+                    loadUrl(startUrl)
                 }
             }
+        )
 
-            if (pageError || !online) {
-                Surface(
-                    modifier = Modifier.align(Alignment.Center).padding(22.dp),
-                    shape = RoundedCornerShape(16.dp),
-                    color = Color.White,
-                    shadowElevation = 4.dp
-                ) {
-                    Column(
-                        modifier = Modifier.padding(18.dp),
-                        horizontalAlignment = Alignment.CenterHorizontally
-                    ) {
-                        Text(if (online) "This page could not load" else "You're offline", color = Ink, fontWeight = FontWeight.Bold)
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            if (online) "Try another link or refresh the page." else "Reconnect to the internet and tap Reload.",
-                            color = Muted,
-                            fontSize = 12.sp,
-                            textAlign = TextAlign.Center
-                        )
-                        Text("Reload", color = LinkBlue, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp).clickable { webView?.reload() })
-                    }
-                }
+        Surface(
+            modifier = Modifier.align(Alignment.TopEnd).padding(8.dp).size(38.dp).clickable(onClick = onBack),
+            shape = CircleShape,
+            color = Color.White.copy(alpha = 0.94f),
+            shadowElevation = 5.dp
+        ) {
+            Box(contentAlignment = Alignment.Center) {
+                Image(
+                    painter = painterResource(R.drawable.linktube_mark),
+                    contentDescription = "Close ${platform?.name ?: "web"} and return to LinkTube",
+                    modifier = Modifier.size(28.dp),
+                    contentScale = ContentScale.Fit
+                )
             }
         }
 
-        Surface(color = Color(0xFFF4F6FA)) {
-            Text(
-                "Platform login sessions may persist through website cookies. LinkTube does not save platform passwords. Some services require their official browser or app for sign-in.",
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),
-                color = Muted,
-                fontSize = 9.sp,
-                textAlign = TextAlign.Center
-            )
+        if (!online || pageError) {
+            Surface(modifier = Modifier.align(Alignment.Center).padding(22.dp), shape = RoundedCornerShape(16.dp), color = Color.White, shadowElevation = 4.dp) {
+                Column(modifier = Modifier.padding(18.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(if (!online) "You're offline" else "This page could not load", color = Ink, fontWeight = FontWeight.Bold)
+                    Spacer(modifier = Modifier.height(6.dp))
+                    Text(if (!online) "Reconnect to the internet to use this platform." else "Check your connection and try again.", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
+                    Text("Retry", color = LinkBlue, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 10.dp).clickable { pageError = false; webView?.reload() })
+                }
+            }
         }
     }
 }
