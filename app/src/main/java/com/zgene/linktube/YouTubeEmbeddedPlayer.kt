@@ -100,7 +100,7 @@ internal fun YouTubeEmbeddedPlayer(
                     error: android.webkit.WebResourceError?
                 ) {
                     if (request?.isForMainFrame == true) {
-                        loadError = "YouTube could not load this player. Check your internet connection and retry."
+                        loadErrorState.value = "YouTube could not load this player. Check your internet connection and retry."
                     }
                 }
 
@@ -110,7 +110,7 @@ internal fun YouTubeEmbeddedPlayer(
                     errorResponse: android.webkit.WebResourceResponse?
                 ) {
                     if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
-                        loadError = "YouTube returned an HTTP error while loading the player."
+                        loadErrorState.value = "YouTube returned an HTTP error while loading the player."
                     }
                 }
             }
