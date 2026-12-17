@@ -99,6 +99,7 @@ import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.BookmarkBorder
 import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.History
@@ -533,6 +534,13 @@ private fun LinkTubeRoot() {
             savePlaylists()
         }
     }
+    val deletePlaylist: (Long) -> Unit = { playlistId ->
+        val index = playlists.indexOfFirst { it.id == playlistId }
+        if (index >= 0) {
+            playlists.removeAt(index)
+            savePlaylists()
+        }
+    }
     val movePlaylistVideo: (Long, Int, Int) -> Unit = { playlistId, fromIndex, toIndex ->
         val index = playlists.indexOfFirst { it.id == playlistId }
         if (index >= 0) {
@@ -871,6 +879,7 @@ private fun LinkTubeRoot() {
                         onBack = { activeTab = "Home" },
                         onCreatePlaylist = createPlaylist,
                         onAddVideos = addVideosToPlaylist,
+                        onDeletePlaylist = deletePlaylist,
                         onMoveVideo = movePlaylistVideo,
                         onPlayAll = { requestedIds ->
                             val validIds = requestedIds.distinct().filter { id ->
@@ -1906,6 +1915,11 @@ private fun LinkTubeVideoWatchScreen(
 ) {
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var selectedRating by remember(video.id) { mutableStateOf(0) }
+    val watchScrollState = rememberScrollState()
+
+    LaunchedEffect(video.id) {
+        watchScrollState.scrollTo(0)
+    }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
         Surface(color = Color.White, shadowElevation = 2.dp) {
@@ -1927,7 +1941,7 @@ private fun LinkTubeVideoWatchScreen(
             }
         }
 
-        Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState())) {
+        Column(modifier = Modifier.fillMaxSize().verticalScroll(watchScrollState)) {
             // Poster-based player surface; a real stream URL can be connected when video records include one.
             Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
                 Image(
@@ -2200,6 +2214,7 @@ private fun LinkTubePlaylistsScreen(
     onBack: () -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onAddVideos: (Long, List<Int>) -> Unit,
+    onDeletePlaylist: (Long) -> Unit,
     onMoveVideo: (Long, Int, Int) -> Unit,
     onPlayAll: (List<Int>) -> Unit,
     onVideoClick: (DemoVideo) -> Unit
@@ -2207,6 +2222,8 @@ private fun LinkTubePlaylistsScreen(
     var selectedPlaylistId by remember { mutableStateOf<Long?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
     var showAddVideosDialog by remember { mutableStateOf(false) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
+    var pendingDeletePlaylistId by remember { mutableStateOf<Long?>(null) }
     var playlistName by remember { mutableStateOf("") }
     val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
     val selectedVideos = selectedPlaylist?.videoIds?.mapNotNull { id ->
@@ -2246,6 +2263,15 @@ private fun LinkTubePlaylistsScreen(
                 if (selectedPlaylist == null) {
                     IconButton(onClick = { playlistName = ""; showCreateDialog = true }) {
                         Icon(Icons.Filled.Add, contentDescription = "Create playlist", tint = LinkRed)
+                    }
+                } else {
+                    IconButton(
+                        onClick = {
+                            pendingDeletePlaylistId = selectedPlaylist.id
+                            showDeleteDialog = true
+                        }
+                    ) {
+                        Icon(Icons.Filled.Delete, contentDescription = "Delete playlist", tint = LinkRed)
                     }
                 }
             }
@@ -2332,6 +2358,14 @@ private fun LinkTubePlaylistsScreen(
                                     Spacer(modifier = Modifier.height(4.dp))
                                     Text("${playlist.videoIds.size} videos", color = Muted, fontSize = 11.sp)
                                     Text("Open playlist", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(top = 4.dp))
+                                }
+                                IconButton(
+                                    onClick = {
+                                        pendingDeletePlaylistId = playlist.id
+                                        showDeleteDialog = true
+                                    }
+                                ) {
+                                    Icon(Icons.Filled.Delete, contentDescription = "Delete ${playlist.name}", tint = LinkRed)
                                 }
                                 Icon(Icons.Filled.ArrowBack, contentDescription = null, tint = Muted, modifier = Modifier.graphicsLayer(rotationZ = 180f).size(18.dp))
                             }
@@ -2470,6 +2504,49 @@ private fun LinkTubePlaylistsScreen(
             },
             dismissButton = {
                 TextButton(onClick = { showCreateDialog = false }) {
+                    Text("Cancel", color = LinkBlue)
+                }
+            }
+        )
+    }
+
+    val pendingDeletePlaylist = playlists.firstOrNull { it.id == pendingDeletePlaylistId }
+    if (showDeleteDialog && pendingDeletePlaylist != null) {
+        AlertDialog(
+            onDismissRequest = {
+                showDeleteDialog = false
+                pendingDeletePlaylistId = null
+            },
+            containerColor = Color.White,
+            title = { Text("Delete playlist?", color = Ink, fontWeight = FontWeight.ExtraBold) },
+            text = {
+                Text(
+                    "Delete \"${pendingDeletePlaylist.name}\"? The playlist will be removed, but the videos themselves will not be deleted.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        onDeletePlaylist(pendingDeletePlaylist.id)
+                        if (selectedPlaylistId == pendingDeletePlaylist.id) {
+                            selectedPlaylistId = null
+                        }
+                        showDeleteDialog = false
+                        pendingDeletePlaylistId = null
+                    }
+                ) {
+                    Text("Delete Playlist", color = LinkRed, fontWeight = FontWeight.Bold)
+                }
+            },
+            dismissButton = {
+                TextButton(
+                    onClick = {
+                        showDeleteDialog = false
+                        pendingDeletePlaylistId = null
+                    }
+                ) {
                     Text("Cancel", color = LinkBlue)
                 }
             }
