@@ -23,7 +23,6 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -36,13 +35,13 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 
 /**
- * Receives official YouTube IFrame Player API state changes and dispatches
- * them onto the Android main thread before updating Compose state.
+ * Receives official YouTube IFrame Player API callbacks on the Android main thread.
+ * Player states: -1 unstarted, 0 ended, 1 playing, 2 paused, 3 buffering, 5 cued.
  */
 @Keep
 class LinkTubeYouTubePlaybackBridge(
     private val onStateChanged: (Int) -> Unit,
-    private val onError: (Int) -> Unit
+    private val onPlayerError: (Int) -> Unit
 ) {
     @JavascriptInterface
     fun onPlayerStateChanged(state: Int) {
@@ -51,13 +50,14 @@ class LinkTubeYouTubePlaybackBridge(
 
     @JavascriptInterface
     fun onPlayerError(errorCode: Int) {
-        Handler(Looper.getMainLooper()).post { onError(errorCode) }
+        Handler(Looper.getMainLooper()).post { onPlayerError(errorCode) }
     }
 }
 
 /**
- * Loads the official YouTube embedded player and observes its playback state.
- * The YouTube player and its controls remain inside the unmodified player frame.
+ * Official YouTube embedded player with pause/resume event observation.
+ * The original YouTube iframe is created directly from its embed URL; the
+ * IFrame API attaches to that existing iframe rather than replacing it.
  */
 @Composable
 internal fun YouTubeEmbeddedPlayer(
@@ -68,25 +68,17 @@ internal fun YouTubeEmbeddedPlayer(
     val videoId = youtubeVideoId(url) ?: return
     val context = LocalContext.current
     val latestPlaybackCallback = rememberUpdatedState(onPlaybackStateChanged)
-    val appOrigin = remember(context) { "https://${context.packageName}" }
-    val requestHeaders = remember(appOrigin) { mapOf("Referer" to appOrigin) }
     var loadError by remember(videoId) { mutableStateOf<String?>(null) }
     var playerErrorCode by remember(videoId) { mutableStateOf<Int?>(null) }
-
-    val playbackBridge = remember(context, videoId) {
+    val appOrigin = remember(context) { "https://${context.packageName}/" }
+    val bridge = remember(context, videoId) {
         LinkTubeYouTubePlaybackBridge(
-            onStateChanged = { state ->
-                latestPlaybackCallback.value?.invoke(state)
-            },
-            onPlayerError = { errorCode ->
-                playerErrorCode = errorCode
-            }
+            onStateChanged = { state -> latestPlaybackCallback.value?.invoke(state) },
+            onPlayerError = { code -> playerErrorCode = code }
         )
     }
-
-    val playerHtml = remember(videoId, appOrigin) {
-        youtubePlayerHtml(videoId, appOrigin)
-    }
+    val requestHeaders = remember(appOrigin) { mapOf("Referer" to appOrigin) }
+    val html = remember(videoId, appOrigin) { youtubePlayerHtml(videoId, appOrigin) }
 
     val webView = remember(context, videoId) {
         WebView(context).apply {
@@ -107,7 +99,7 @@ internal fun YouTubeEmbeddedPlayer(
             settings.allowContentAccess = true
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-            addJavascriptInterface(playbackBridge, "LinkTubePlaybackBridge")
+            addJavascriptInterface(bridge, "LinkTubePlaybackBridge")
             webChromeClient = WebChromeClient()
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(
@@ -139,13 +131,7 @@ internal fun YouTubeEmbeddedPlayer(
                     }
                 }
             }
-            loadDataWithBaseURL(
-                appOrigin,
-                playerHtml,
-                "text/html",
-                "UTF-8",
-                null
-            )
+            loadDataWithBaseURL(appOrigin, html, "text/html", "UTF-8", null)
         }
     }
 
@@ -163,36 +149,31 @@ internal fun YouTubeEmbeddedPlayer(
             update = { view ->
                 if (view.tag != videoId) {
                     view.tag = videoId
-                    view.loadDataWithBaseURL(
-                        appOrigin,
-                        playerHtml,
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
+                    loadError = null
+                    playerErrorCode = null
+                    view.loadDataWithBaseURL(appOrigin, html, "text/html", "UTF-8", null)
                 }
             },
             modifier = Modifier.fillMaxSize()
         )
 
         if (loadError != null || playerErrorCode != null) {
-            val playerErrorMessage = when (playerErrorCode) {
-                2 -> "YouTube player error 2: the video ID or request is invalid."
-                5 -> "YouTube player error 5: this video cannot play in the HTML5 player."
-                100 -> "YouTube player error 100: this video is private, removed, or unavailable."
-                101, 150 -> "YouTube player error $playerErrorCode: the video owner has disabled embedded playback."
-                153 -> "YouTube player error 153: YouTube did not receive LinkTube's required app referrer."
-                -1 -> "YouTube blocked automatic playback. Tap Play inside the YouTube player."
-                else -> loadError ?: "YouTube could not start this video."
-            }
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
                     .padding(20.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
+                val message = loadError ?: when (playerErrorCode) {
+                    2 -> "YouTube rejected the video URL (error 2)."
+                    5 -> "This video cannot be played in the embedded HTML5 player (error 5)."
+                    100 -> "This YouTube video was removed or is private (error 100)."
+                    101, 150 -> "The video owner does not allow playback in embedded players (error $playerErrorCode)."
+                    153 -> "YouTube did not receive LinkTube's app identity (error 153)."
+                    else -> "YouTube player error ${playerErrorCode}."
+                }
                 Text(
-                    text = playerErrorMessage,
+                    text = message.orEmpty(),
                     color = Color.White,
                     style = MaterialTheme.typography.bodyMedium
                 )
@@ -200,13 +181,7 @@ internal fun YouTubeEmbeddedPlayer(
                 Button(onClick = {
                     loadError = null
                     playerErrorCode = null
-                    webView.loadDataWithBaseURL(
-                        appOrigin,
-                        playerHtml,
-                        "text/html",
-                        "UTF-8",
-                        null
-                    )
+                    webView.loadDataWithBaseURL(appOrigin, html, "text/html", "UTF-8", null)
                 }) {
                     Text("Retry YouTube player")
                 }
@@ -223,7 +198,7 @@ internal fun YouTubeEmbeddedPlayer(
 }
 
 private fun youtubePlayerHtml(videoId: String, appOrigin: String): String {
-    val safeOrigin = appOrigin.replace("'", "")
+    val encodedOrigin = Uri.encode(appOrigin.trimEnd('/'))
     return """
         <!doctype html>
         <html>
@@ -239,6 +214,11 @@ private fun youtubePlayerHtml(videoId: String, appOrigin: String): String {
               overflow: hidden;
               background: #000;
             }
+            #player {
+              position: relative;
+              min-width: 200px;
+              min-height: 200px;
+            }
             #player iframe {
               position: absolute;
               inset: 0;
@@ -249,24 +229,20 @@ private fun youtubePlayerHtml(videoId: String, appOrigin: String): String {
           </style>
         </head>
         <body>
-          <div id="player"></div>
+          <iframe
+            id="player"
+            title="YouTube video player"
+            src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;controls=1&amp;rel=0&amp;enablejsapi=1&amp;origin=$encodedOrigin"
+            frameborder="0"
+            allow="autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen>
+          </iframe>
           <script>
+            var player;
             function onYouTubeIframeAPIReady() {
-              new YT.Player('player', {
-                width: '100%',
-                height: '100%',
-                videoId: '$videoId',
-                playerVars: {
-                  autoplay: 1,
-                  playsinline: 1,
-                  controls: 1,
-                  rel: 0,
-                  origin: '$safeOrigin'
-                },
+              player = new YT.Player('player', {
                 events: {
-                  onReady: function(event) {
-                    event.target.playVideo();
-                  },
                   onStateChange: function(event) {
                     if (window.LinkTubePlaybackBridge) {
                       window.LinkTubePlaybackBridge.onPlayerStateChanged(event.data);
@@ -275,11 +251,6 @@ private fun youtubePlayerHtml(videoId: String, appOrigin: String): String {
                   onError: function(event) {
                     if (window.LinkTubePlaybackBridge) {
                       window.LinkTubePlaybackBridge.onPlayerError(event.data);
-                    }
-                  },
-                  onAutoplayBlocked: function() {
-                    if (window.LinkTubePlaybackBridge) {
-                      window.LinkTubePlaybackBridge.onPlayerError(-1);
                     }
                   }
                 }
