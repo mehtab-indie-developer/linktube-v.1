@@ -723,7 +723,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Monetization") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -748,6 +748,7 @@ private fun LinkTubeRoot() {
             activeTab == "Shorts" -> activeTab = "Home"
             activeTab == "Playlists" -> activeTab = "Home"
             activeTab == "Monetization" -> activeTab = "Home"
+            activeTab == "LinkTube Pass" -> activeTab = "Home"
         }
     }
 
@@ -774,7 +775,7 @@ private fun LinkTubeRoot() {
                             contentScale = ContentScale.Fit
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "Features", "Platforms", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Features", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -811,6 +812,7 @@ private fun LinkTubeRoot() {
                                         "Reviews" -> Icons.Filled.Star
                                         "Profile" -> Icons.Filled.AccountCircle
                                         "Monetization" -> Icons.Filled.AccountBalanceWallet
+                                        "LinkTube Pass" -> Icons.Filled.Star
                                         "Features" -> Icons.Filled.Explore
                                         "Platforms" -> Icons.Filled.Apps
                                         "Settings" -> Icons.Filled.Settings
@@ -832,7 +834,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = {
@@ -1003,6 +1005,8 @@ private fun LinkTubeRoot() {
                             onBack = { activeTab = "Home" }
                         )
                     }
+                } else if (activeTab == "LinkTube Pass") {
+                    LinkTubePassScreen(onBack = { activeTab = "Home" })
                 } else if (activeTab == "Search") {
                     LinkTubeSearchScreen(
                         query = searchQuery,
@@ -4025,5 +4029,257 @@ internal fun normalizeWebAddress(input: String): String? {
 private fun LinkTubeHomePreview() {
     LinktubeTheme {
         LinkTubeRoot()
+    }
+}
+
+
+@Composable
+private fun LinkTubePassScreen(
+    onBack: () -> Unit
+) {
+    var selectedPass by remember { mutableStateOf("LinkTube Pass") }
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PageBackground)
+    ) {
+        Surface(
+            color = Color.White,
+            shadowElevation = 2.dp
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 12.dp, vertical = 11.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
+                    Icon(
+                        imageVector = Icons.Filled.ArrowBack,
+                        contentDescription = "Back",
+                        tint = Ink
+                    )
+                }
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "LinkTube Pass",
+                        color = Ink,
+                        fontSize = 17.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        "Memberships for viewers and creator communities",
+                        color = Muted,
+                        fontSize = 10.sp
+                    )
+                }
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "Pass",
+                    tint = LinkRed,
+                    modifier = Modifier.size(22.dp)
+                )
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .verticalScroll(rememberScrollState())
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(
+                    "TWO WAYS TO JOIN",
+                    color = LinkBlue,
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 1.2.sp
+                )
+                Text(
+                    "Choose your LinkTube Pass",
+                    color = Ink,
+                    fontSize = 21.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    "Explore platform membership or join a creator's exclusive community.",
+                    color = Muted,
+                    fontSize = 12.sp
+                )
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { selectedPass = "LinkTube Pass" },
+                shape = RoundedCornerShape(22.dp),
+                color = Color.White,
+                shadowElevation = if (selectedPass == "LinkTube Pass") 4.dp else 1.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(17.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .background(Color(0xFFFFF0EC), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Star,
+                                contentDescription = null,
+                                tint = LinkRed,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp)
+                        ) {
+                            Text(
+                                "LinkTube Pass",
+                                color = Ink,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                "VIEWER MEMBERSHIP",
+                                color = LinkRed,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                        }
+                        Text(
+                            if (selectedPass == "LinkTube Pass") "SELECTED" else "VIEW",
+                            color = if (selectedPass == "LinkTube Pass") LinkRed else LinkBlue,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Text(
+                        "A LinkTube membership for viewers who want to join the platform's premium experience.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                    if (selectedPass == "LinkTube Pass") {
+                        Surface(
+                            color = Color(0xFFFFF6F3),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Text(
+                                "Membership benefits and pricing will be shown here when the LinkTube Pass plan is finalized.",
+                                modifier = Modifier.padding(12.dp),
+                                color = Ink,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { selectedPass = "Creator Pass" },
+                shape = RoundedCornerShape(22.dp),
+                color = Color.White,
+                shadowElevation = if (selectedPass == "Creator Pass") 4.dp else 1.dp
+            ) {
+                Column(
+                    modifier = Modifier.padding(17.dp),
+                    verticalArrangement = Arrangement.spacedBy(11.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(
+                            modifier = Modifier
+                                .size(46.dp)
+                                .background(Color(0xFFEEF4FF), CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Verified,
+                                contentDescription = null,
+                                tint = LinkBlue,
+                                modifier = Modifier.size(25.dp)
+                            )
+                        }
+                        Column(
+                            modifier = Modifier
+                                .weight(1f)
+                                .padding(start = 12.dp)
+                        ) {
+                            Text(
+                                "Creator Pass",
+                                color = Ink,
+                                fontSize = 16.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                "CREATOR MEMBERSHIP",
+                                color = LinkBlue,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.Bold,
+                                letterSpacing = 0.8.sp
+                            )
+                        }
+                        Text(
+                            if (selectedPass == "Creator Pass") "SELECTED" else "VIEW",
+                            color = if (selectedPass == "Creator Pass") LinkBlue else Muted,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    Text(
+                        "Join an individual creator's Pass to access that creator's exclusive videos.",
+                        color = Muted,
+                        fontSize = 12.sp
+                    )
+                    if (selectedPass == "Creator Pass") {
+                        Surface(
+                            color = Color(0xFFF1F6FF),
+                            shape = RoundedCornerShape(13.dp)
+                        ) {
+                            Text(
+                                "Creators can offer special videos to their Pass subscribers. Exclusive video links are hidden from public viewers and are shown only to users with an active Pass for that creator.",
+                                modifier = Modifier.padding(12.dp),
+                                color = Ink,
+                                fontSize = 11.sp
+                            )
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = Color(0xFFF2F5FA),
+                shape = RoundedCornerShape(16.dp)
+            ) {
+                Column(
+                    modifier = Modifier.padding(14.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Text(
+                        "PASS PURCHASES NOT ACTIVE YET",
+                        color = Ink,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.6.sp
+                    )
+                    Text(
+                        "This is the Pass preview. Secure billing, subscription records and server-side access checks must be connected before anyone can purchase a Pass or unlock private creator videos. No payment is taken here.",
+                        color = Muted,
+                        fontSize = 11.sp
+                    )
+                }
+            }
+        }
     }
 }
