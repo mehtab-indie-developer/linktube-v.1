@@ -1,6 +1,9 @@
 package com.zgene.linktube
 
 import android.content.Context
+import android.app.DownloadManager
+import android.os.Environment
+import android.widget.Toast
 import android.content.Intent
 import android.net.Uri
 import android.net.ConnectivityManager
@@ -95,6 +98,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FilterChipDefaults
 import androidx.compose.material3.IconButton
@@ -251,8 +255,11 @@ private data class DemoVideo(
     val avatar: Int,
     // Counts are ordered from 1-star votes through 5-star votes.
     val ratingVotes: List<Int>,
-    val connectedPlatforms: List<String>
+    val connectedPlatforms: List<String>,
+    val contentUrl: String? = null,
+    val downloadUrl: String? = null
 ) {
+    val contentCode: String get() = "LT-VID-" + id.toString().padStart(8, '0')
     val topRating: Int?
         get() {
             val highestVoteCount = ratingVotes.maxOrNull() ?: 0
@@ -272,7 +279,8 @@ private val demoVideos = listOf(
 private data class DemoPlaylist(
     val id: Long,
     val name: String,
-    val videoIds: List<Int>
+    val videoIds: List<Int>,
+    val cloudId: String? = null
 )
 
 private fun creatorVideosFor(video: DemoVideo): List<DemoVideo> {
@@ -353,8 +361,11 @@ private data class DemoShort(
     val thumbnail: Int,
     val avatar: Int,
     val connectedPlatforms: List<String>,
-    val ratingVotes: List<Int>
+    val ratingVotes: List<Int>,
+    val contentUrl: String? = null,
+    val downloadUrl: String? = null
 ) {
+    val contentCode: String get() = "LT-SHT-" + id.toString().padStart(8, '0')
     val topRating: Int?
         get() {
             val highestVoteCount = ratingVotes.maxOrNull() ?: 0
@@ -367,6 +378,28 @@ private val demoShorts = listOf(
     DemoShort(1, "Creator Daily", "Creator moments", "64M views", "2 hours ago", R.drawable.short_creator, R.drawable.short_creator, listOf("YouTube", "Instagram", "TikTok", "Facebook"), listOf(2, 8, 20, 11, 7)),
     DemoShort(2, "GameVerse", "Gaming highlights", "32M views", "5 hours ago", R.drawable.short_gaming, R.drawable.short_gaming, listOf("YouTube", "Instagram", "TikTok", "Twitch", "X"), listOf(1, 3, 5, 10, 38)),
     DemoShort(3, "Pet World", "Cute discoveries", "28M views", "Yesterday", R.drawable.short_kitten, R.drawable.short_kitten, listOf("YouTube", "Facebook", "Instagram", "WhatsApp"), listOf(1, 1, 6, 12, 9))
+)
+
+private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
+    contentCode = contentCode,
+    contentType = "video",
+    title = title,
+    creatorName = creator,
+    sourcePlatform = source,
+    duration = duration,
+    contentUrl = contentUrl,
+    downloadUrl = downloadUrl
+)
+
+private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
+    contentCode = contentCode,
+    contentType = "shot",
+    title = title,
+    creatorName = creator,
+    sourcePlatform = connectedPlatforms.firstOrNull() ?: "LinkTube",
+    duration = "",
+    contentUrl = contentUrl,
+    downloadUrl = downloadUrl
 )
 
 class MainActivity : ComponentActivity() {
@@ -588,6 +621,10 @@ private fun LinkTubeRoot() {
     var accountSignedIn by remember { mutableStateOf(false) }
     var accountAuthReady by remember { mutableStateOf(false) }
     var signedInUser by remember { mutableStateOf<UserInfo?>(null) }
+    var savedWatchLater by remember { mutableStateOf<List<LinkTubeSavedContent>>(emptyList()) }
+    var cloudPlaylists by remember { mutableStateOf<List<LinkTubePlaylist>>(emptyList()) }
+    var videoSaveLoading by remember { mutableStateOf(false) }
+    var videoSaveError by remember { mutableStateOf<String?>(null) }
     var creatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
     var profileDataLoading by remember { mutableStateOf(false) }
     var profileDataError by remember { mutableStateOf<String?>(null) }
@@ -613,6 +650,168 @@ private fun LinkTubeRoot() {
             showAccountDialog = true
         }
     }
+    suspend fun reloadVideoCollections(userId: String) {
+        savedWatchLater = LinkTubeVideoSaveStore.loadWatchLater(LinkTubeAuth.client, userId)
+        cloudPlaylists = LinkTubeVideoSaveStore.loadPlaylists(LinkTubeAuth.client, userId)
+        playlists.clear()
+        playlists.addAll(
+            cloudPlaylists.map { cloud ->
+                DemoPlaylist(
+                    id = cloud.id.hashCode().toLong(),
+                    name = cloud.name,
+                    videoIds = cloud.items.mapNotNull { item ->
+                        videoItems.firstOrNull { it.contentCode == item.contentCode }?.id
+                    },
+                    cloudId = cloud.id
+                )
+            }
+        )
+    }
+
+    val toggleWatchLater: (LinkTubeSavedContent) -> Unit = { content ->
+        val userId = signedInUser?.id
+        if (userId == null) {
+            Toast.makeText(context, "Sign in to sync Watch Later.", Toast.LENGTH_SHORT).show()
+            openProfile()
+        } else {
+            scope.launch {
+                videoSaveError = null
+                try {
+                    val alreadySaved = savedWatchLater.any { it.contentCode == content.contentCode }
+                    if (alreadySaved) {
+                        LinkTubeVideoSaveStore.removeWatchLater(LinkTubeAuth.client, userId, content.contentCode)
+                        Toast.makeText(context, "Removed from Watch Later", Toast.LENGTH_SHORT).show()
+                    } else {
+                        LinkTubeVideoSaveStore.saveWatchLater(LinkTubeAuth.client, userId, content)
+                        Toast.makeText(context, "Saved to Watch Later", Toast.LENGTH_SHORT).show()
+                    }
+                    reloadVideoCollections(userId)
+                } catch (error: Exception) {
+                    videoSaveError = error.message?.take(220) ?: "Could not update Watch Later."
+                    Toast.makeText(context, videoSaveError, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val saveContentToPlaylists: (LinkTubeSavedContent, List<String>, String) -> Unit = { content, selectedIds, rawNewName ->
+        val userId = signedInUser?.id
+        if (userId == null) {
+            Toast.makeText(context, "Sign in to save playlists.", Toast.LENGTH_SHORT).show()
+            openProfile()
+        } else {
+            scope.launch {
+                videoSaveError = null
+                try {
+                    val ids = selectedIds.toMutableList()
+                    val newName = rawNewName.trim()
+                    if (newName.isNotBlank()) {
+                        val created = LinkTubeVideoSaveStore.createPlaylist(LinkTubeAuth.client, userId, newName)
+                        ids.add(created.id)
+                    }
+                    val distinctIds = ids.distinct()
+                    if (distinctIds.isEmpty()) {
+                        Toast.makeText(context, "Choose a playlist or create one.", Toast.LENGTH_SHORT).show()
+                    } else {
+                        distinctIds.forEach { playlistId ->
+                            val order = cloudPlaylists.firstOrNull { it.id == playlistId }?.items?.size ?: 0
+                            LinkTubeVideoSaveStore.addToPlaylist(LinkTubeAuth.client, userId, playlistId, content, order)
+                        }
+                        reloadVideoCollections(userId)
+                        Toast.makeText(context, "Saved to playlist", Toast.LENGTH_SHORT).show()
+                    }
+                } catch (error: Exception) {
+                    videoSaveError = error.message?.take(220) ?: "Could not save to playlist."
+                    Toast.makeText(context, videoSaveError, Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val createCloudPlaylist: (String) -> Unit = { rawName ->
+        val userId = signedInUser?.id
+        if (userId == null) {
+            openProfile()
+        } else {
+            scope.launch {
+                try {
+                    LinkTubeVideoSaveStore.createPlaylist(LinkTubeAuth.client, userId, rawName)
+                    reloadVideoCollections(userId)
+                    Toast.makeText(context, "Playlist created", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) {
+                    Toast.makeText(context, error.message?.take(220) ?: "Could not create playlist.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val deleteCloudPlaylist: (String) -> Unit = { playlistId ->
+        val userId = signedInUser?.id
+        if (userId != null) {
+            scope.launch {
+                try {
+                    LinkTubeVideoSaveStore.deletePlaylist(LinkTubeAuth.client, userId, playlistId)
+                    reloadVideoCollections(userId)
+                } catch (error: Exception) {
+                    Toast.makeText(context, error.message?.take(220) ?: "Could not delete playlist.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val removeCloudPlaylistItem: (String, String) -> Unit = { playlistId, contentCode ->
+        val userId = signedInUser?.id
+        if (userId != null) {
+            scope.launch {
+                try {
+                    LinkTubeVideoSaveStore.removeFromPlaylist(LinkTubeAuth.client, userId, playlistId, contentCode)
+                    reloadVideoCollections(userId)
+                } catch (error: Exception) {
+                    Toast.makeText(context, error.message?.take(220) ?: "Could not remove item.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val removeWatchLaterItem: (String) -> Unit = { contentCode ->
+        val userId = signedInUser?.id
+        if (userId != null) {
+            scope.launch {
+                try {
+                    LinkTubeVideoSaveStore.removeWatchLater(LinkTubeAuth.client, userId, contentCode)
+                    reloadVideoCollections(userId)
+                    Toast.makeText(context, "Removed from Watch Later", Toast.LENGTH_SHORT).show()
+                } catch (error: Exception) {
+                    Toast.makeText(context, error.message?.take(220) ?: "Could not remove saved video.", Toast.LENGTH_LONG).show()
+                }
+            }
+        }
+    }
+
+    val openSavedContent: (LinkTubeSavedContent) -> Unit = { saved ->
+        val video = videoItems.firstOrNull { it.contentCode == saved.contentCode }
+        val shortIndex = demoShorts.indexOfFirst { it.contentCode == saved.contentCode }
+        when {
+            video != null -> {
+                selectedWatchVideo = video
+                watchReturnTab = activeTab
+                activeTab = "Watch"
+            }
+            shortIndex >= 0 -> {
+                selectedShortIndex = shortIndex
+                activeTab = "Shorts"
+            }
+            !saved.contentUrl.isNullOrBlank() -> {
+                runCatching {
+                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(saved.contentUrl)))
+                }.onFailure {
+                    Toast.makeText(context, "Could not open this saved item.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            else -> Toast.makeText(context, "This item does not have a playable source yet.", Toast.LENGTH_SHORT).show()
+        }
+    }
+
     val startGoogleAuth: (String) -> Unit = { mode ->
         if (!LinkTubeAuth.isConfigured) {
             accountAuthError = "Supabase is not configured for this build."
@@ -725,13 +924,33 @@ private fun LinkTubeRoot() {
         }
     }
 
+    LaunchedEffect(signedInUser?.id) {
+        val userId = signedInUser?.id
+        if (userId == null) {
+            savedWatchLater = emptyList()
+            cloudPlaylists = emptyList()
+            playlists.clear()
+            videoSaveLoading = false
+        } else {
+            videoSaveLoading = true
+            try {
+                reloadVideoCollections(userId)
+                videoSaveError = null
+            } catch (error: Exception) {
+                videoSaveError = error.message?.take(220) ?: "Could not load saved videos."
+            } finally {
+                videoSaveLoading = false
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         // Keep the intro visible until the vector logo formation has completed.
         delay(3000)
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -967,6 +1186,14 @@ private fun LinkTubeRoot() {
                                 }
                             },
                             onPlatformClick = openPlatform,
+                            watchLaterSaved = savedWatchLater.any { it.contentCode == watchVideo.contentCode },
+                            playlists = cloudPlaylists,
+                            onToggleWatchLater = { toggleWatchLater(watchVideo.toSavedContent()) },
+                            onSaveToPlaylists = { ids, newName ->
+                                saveContentToPlaylists(watchVideo.toSavedContent(), ids, newName)
+                            },
+                            onDownload = { startDirectVideoDownload(context, watchVideo.toSavedContent()) },
+                            downloadAvailable = !watchVideo.downloadUrl.isNullOrBlank(),
                             playlistPosition = (playlistQueueIndex + 1).takeIf { playlistQueueIds.isNotEmpty() },
                             playlistSize = playlistQueueIds.size,
                             canGoToPrevious = playlistQueueIndex > 0 && playlistQueueIds.isNotEmpty(),
@@ -977,34 +1204,18 @@ private fun LinkTubeRoot() {
                     }
 
                 } else if (activeTab == "Playlists") {
-                    LinkTubePlaylistsScreen(
-                        playlists = playlists,
-                        videos = videoItems,
-                        onBack = { activeTab = "Home" },
-                        onCreatePlaylist = createPlaylist,
-                        onAddVideos = addVideosToPlaylist,
-                        onDeletePlaylist = deletePlaylist,
-                        onMoveVideo = movePlaylistVideo,
-                        onPlayAll = { requestedIds ->
-                            val validIds = requestedIds.distinct().filter { id ->
-                                videoItems.any { it.id == id }
-                            }
-                            if (validIds.isNotEmpty()) {
-                                playlistQueueIds = validIds
-                                playlistQueueIndex = 0
-                                selectedWatchVideo = videoItems.first { it.id == validIds.first() }
-                                watchReturnTab = "Playlists"
-                                activeTab = "Watch"
-                            }
-                        },
-                        onVideoClick = { video ->
-                            playlistQueueIds = emptyList()
-                            playlistQueueIndex = -1
-                            selectedWatchVideo = video
-                            watchReturnTab = "Playlists"
-                            activeTab = "Watch"
-                        }
-                    )
+                    if (signedInUser == null) {
+                        UniverseAuthRequired(onBack = { activeTab = "Home" })
+                    } else {
+                        LinkTubeCloudPlaylistsScreen(
+                            playlists = cloudPlaylists,
+                            onBack = { activeTab = "Home" },
+                            onCreatePlaylist = createCloudPlaylist,
+                            onDeletePlaylist = deleteCloudPlaylist,
+                            onRemoveItem = removeCloudPlaylistItem,
+                            onOpenContent = openSavedContent
+                        )
+                    }
                 } else if (activeTab == "Monetization") {
                     if (signedInUser == null) {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
@@ -1175,8 +1386,28 @@ private fun LinkTubeRoot() {
                                         runVideoTransition { selectedShortIndex = page }
                                     }
                                 },
-                                onPlatformClick = openPlatform
+                                onPlatformClick = openPlatform,
+                                savedContentCodes = savedWatchLater.map { it.contentCode }.toSet(),
+                                playlists = cloudPlaylists,
+                                onToggleWatchLater = { toggleWatchLater(it.toSavedContent()) },
+                                onSaveToPlaylists = { content, ids, name -> saveContentToPlaylists(content, ids, name) },
+                                onDownload = { startDirectVideoDownload(context, it.toSavedContent()) }
                             )
+                            "Watch Later" -> {
+                                if (signedInUser == null) {
+                                    UniverseAuthRequired(onBack = { activeTab = "Home" })
+                                } else {
+                                    LinkTubeWatchLaterScreen(
+                                        savedItems = savedWatchLater,
+                                        videos = videoItems,
+                                        shorts = demoShorts,
+                                        loading = videoSaveLoading,
+                                        onBack = { activeTab = "Home" },
+                                        onOpenContent = openSavedContent,
+                                        onRemove = removeWatchLaterItem
+                                    )
+                                }
+                            }
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
