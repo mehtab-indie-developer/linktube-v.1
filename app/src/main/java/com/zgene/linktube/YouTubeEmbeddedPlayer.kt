@@ -54,8 +54,8 @@ private data class LinkTubeVideoTarget(
 )
 
 /**
- * LinkTube owns the playback experience. Only direct video media URLs are
- * handed to Media3; third-party watch pages are never embedded or played here.
+ * Direct media files use LinkTube's native Media3 player. Third-party video
+ * links use their provider's embedded player in this same Watch-page surface.
  */
 @UnstableApi
 @Composable
@@ -66,28 +66,7 @@ internal fun LinkTubeVideoPlayer(
     if (isDirectMediaUrl(url)) {
         LinkTubeDirectMediaPlayer(url = url, modifier = modifier)
     } else {
-        Box(
-            modifier = modifier.background(Color.Black),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                modifier = Modifier.padding(20.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    text = "Video unavailable",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-                Text(
-                    text = "LinkTube plays direct video files uploaded to LinkTube. " +
-                        "Web-page links, including YouTube watch pages, are not played here.",
-                    color = Color.White.copy(alpha = 0.78f),
-                    style = MaterialTheme.typography.bodySmall
-                )
-            }
-        }
+        LinkTubeEmbeddedWebPlayer(url = url, modifier = modifier)
     }
 }
 
