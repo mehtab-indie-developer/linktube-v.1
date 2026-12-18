@@ -1,0 +1,190 @@
+package com.zgene.linktube
+
+import android.app.DownloadManager
+import android.content.Context
+import android.net.Uri
+import android.os.Environment
+import android.webkit.JavascriptInterface
+import android.webkit.WebChromeClient
+import android.webkit.WebView
+import android.webkit.WebViewClient
+import android.widget.Toast
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.viewinterop.AndroidView
+import java.net.URL
+import java.util.Locale
+
+/**
+ * LinkTube's first working downloader path.
+ * It downloads direct media URLs and HTML5 video sources exposed by a page.
+ * It deliberately does not scrape private/protected streams or bypass DRM.
+ */
+@Composable
+internal fun LinkTubeDownloaderScreen() {
+    val context = LocalContext.current
+    val activity = remember(context) { context.linkTubeActivity() }
+    var address by remember { mutableStateOf("") }
+    var detectedMedia by remember { mutableStateOf("") }
+    var pageStatus by remember { mutableStateOf("Paste a direct media link or open a page containing a downloadable HTML5 video.") }
+    var webView by remember { mutableStateOf<WebView?>(null) }
+
+    val browser = remember(context) {
+        WebView(context).apply {
+            settings.javaScriptEnabled = true
+            settings.domStorageEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = true
+            settings.allowFileAccess = false
+            settings.allowContentAccess = true
+            webChromeClient = WebChromeClient()
+            addJavascriptInterface(object {
+                @JavascriptInterface
+                fun onMediaFound(mediaUrl: String) {
+                    post {
+                        if (isDirectMediaUrl(mediaUrl)) {
+                            detectedMedia = mediaUrl
+                            pageStatus = "Video detected. Available source: Original quality."
+                        }
+                    }
+                }
+            }, "LinkTubeMedia")
+            webViewClient = object : WebViewClient() {
+                override fun onPageFinished(view: WebView, url: String) {
+                    super.onPageFinished(view, url)
+                    pageStatus = "Page loaded. Looking for downloadable HTML5 video…"
+                    view.evaluateJavascript(
+                        "(function(){var a=[];document.querySelectorAll('video').forEach(function(v){if(v.currentSrc)a.push(v.currentSrc);if(v.src)a.push(v.src);v.querySelectorAll('source').forEach(function(s){if(s.src)a.push(s.src);});});a.forEach(function(u){LinkTubeMedia.onMediaFound(u);});return a.length;})();",
+                        null
+                    )
+                }
+            }
+        }
+    }
+    webView = browser
+    DisposableEffect(browser) { onDispose { browser.stopLoading(); browser.destroy(); webView = null } }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Text("Paste a video URL or use the built-in browser. LinkTube will show only media sources it can actually access.", fontSize = 13.sp)
+        OutlinedTextField(
+            value = address,
+            onValueChange = { address = it },
+            modifier = Modifier.fillMaxWidth(),
+            label = { Text("Video or webpage URL") },
+            placeholder = { Text("https://…") },
+            singleLine = true
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            Button(onClick = {
+                val normalized = normalizeWebUrl(address)
+                if (normalized == null) {
+                    pageStatus = "Enter a valid http or https URL."
+                } else if (isDirectMediaUrl(normalized)) {
+                    detectedMedia = normalized
+                    pageStatus = "Direct media link detected. Available source: Original quality."
+                } else {
+                    detectedMedia = ""
+                    pageStatus = "Opening page and checking for accessible HTML5 video…"
+                    browser.loadUrl(normalized)
+                }
+            }, modifier = Modifier.weight(1f)) { Text("CHECK LINK") }
+            Button(onClick = {
+                val normalized = normalizeWebUrl(address)
+                if (normalized == null) pageStatus = "Enter a valid http or https URL."
+                else browser.loadUrl(normalized)
+            }, modifier = Modifier.weight(1f)) { Text("OPEN PAGE") }
+        }
+
+        Text(pageStatus, fontSize = 12.sp)
+        if (detectedMedia.isNotBlank()) {
+            Text("Available quality: Original source", fontSize = 14.sp)
+            Text("LinkTube will not invent 720p/1080p options when the source does not provide them.", fontSize = 11.sp)
+            Button(
+                onClick = {
+                    val host = activity
+                    if (host == null) {
+                        pageStatus = "Unable to start download from this screen."
+                    } else {
+                        val started = LinkTubeAds.showRewarded(host, onRewardEarned = { _, _ ->
+                            enqueueLinkTubeDownload(context, detectedMedia) { message ->
+                                pageStatus = message
+                            }
+                        }, onDismissedWithoutReward = {
+                            pageStatus = "Reward not completed. Download was not started."
+                        })
+                        if (!started) pageStatus = "Rewarded ad is loading. Tap download again when it is ready."
+                    }
+                },
+                modifier = Modifier.fillMaxWidth().height(52.dp)
+            ) { Text("▶ Watch Ad & Download") }
+            Text("Watch a full rewarded ad to start your download.", fontSize = 11.sp)
+        }
+
+        Text("Built-in browser", fontSize = 16.sp)
+        AndroidView(
+            factory = { browser },
+            modifier = Modifier.fillMaxWidth().height(360.dp)
+        )
+        Text("Downloads are saved in the device's Downloads/LinkTube folder. Protected, DRM, private or platform-restricted streams are not bypassed.", fontSize = 11.sp)
+    }
+}
+
+private fun normalizeWebUrl(value: String): String? {
+    val raw = value.trim()
+    if (raw.isEmpty()) return null
+    val candidate = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://$raw"
+    return runCatching {
+        val parsed = URL(candidate)
+        if (parsed.protocol !in listOf("http", "https") || parsed.host.isBlank()) null else parsed.toString()
+    }.getOrNull()
+}
+
+private fun isDirectMediaUrl(value: String): Boolean {
+    val path = runCatching { Uri.parse(value).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
+    return listOf(".mp4", ".m4v", ".webm", ".3gp", ".mp3", ".m4a", ".aac", ".wav", ".ogg").any { path.endsWith(it) }
+}
+
+private fun enqueueLinkTubeDownload(context: Context, mediaUrl: String, report: (String) -> Unit) {
+    if (!isDirectMediaUrl(mediaUrl) || normalizeWebUrl(mediaUrl) == null) {
+        report("This page did not expose a direct downloadable media file.")
+        return
+    }
+    runCatching {
+        val uri = Uri.parse(mediaUrl)
+        val rawName = uri.lastPathSegment?.takeIf { it.isNotBlank() } ?: "linktube_media.mp4"
+        val safeName = rawName.replace(Regex("[^A-Za-z0-9._-]"), "_").take(100)
+        val request = DownloadManager.Request(uri)
+            .setTitle(safeName)
+            .setDescription("Downloading with LinkTube")
+            .setNotificationVisibility(DownloadManager.Request.VISIBILITY_VISIBLE_NOTIFY_COMPLETED)
+            .setAllowedOverMetered(true)
+            .setAllowedOverRoaming(false)
+            .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS + "/LinkTube", safeName)
+        val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+        manager.enqueue(request)
+        report("Download queued. Check Android notifications for progress and completion.")
+    }.onFailure {
+        report("Could not start download: ${it.message ?: "unknown error"}")
+    }
+}
