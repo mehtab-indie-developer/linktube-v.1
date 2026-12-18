@@ -5,6 +5,7 @@ import android.view.ViewGroup
 import android.widget.FrameLayout
 import android.widget.Toast
 import androidx.activity.ComponentActivity
+import androidx.annotation.OptIn
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
@@ -23,7 +24,7 @@ import androidx.media3.ui.PlayerView
  * PlayerView lives in a normal Activity view hierarchy so its native controls and video
  * surface are not nested inside Compose AndroidView.
  */
-@UnstableApi
+@OptIn(UnstableApi::class)
 class VideoPlayerActivity : ComponentActivity() {
     private var exoPlayer: ExoPlayer? = null
     private lateinit var playerView: PlayerView
