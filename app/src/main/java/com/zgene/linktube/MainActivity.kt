@@ -227,7 +227,8 @@ private data class DemoVideo(
     // Votes are stored from 1-star through 5-star. The most-voted rating is shown on cards.
     val ratingVotes: List<Int>,
     // Demo assignments mirror the creator's connected-platform list.
-    val connectedPlatforms: List<String>
+    val connectedPlatforms: List<String>,
+    val mediaUrl: String? = null
 ) {
     val topRating: Int?
         get() {
@@ -238,6 +239,13 @@ private data class DemoVideo(
 }
 
 private val demoVideos = listOf(
+    DemoVideo(
+        99, "Blender Foundation", PlaybackDemo.SAMPLE_VIDEO_TITLE,
+        "Direct MP4 sample", "Tap to play", "All", "LinkTube Demo", "09:56", false,
+        Color(0xFF172C56), Color(0xFF287CEB), R.drawable.home_featured,
+        R.drawable.short_creator, emptyList(), listOf("YouTube"),
+        mediaUrl = PlaybackDemo.SAMPLE_VIDEO_URL
+    ),
     DemoVideo(1, "LinkTube Creators", "Welcome to LinkTube — discover more in one place", "24K views", "1 hour ago", "All", "YouTube", "12:45", false, Color(0xFF172C56), Color(0xFF287CEB), R.drawable.home_featured, R.drawable.linktube_mark, listOf(1, 2, 5, 18, 86), listOf("YouTube", "Instagram", "TikTok")),
     DemoVideo(2, "GameVerse", "The biggest gaming moments you should not miss", "18K views", "3 hours ago", "Gaming", "Instagram", "18:20", false, Color(0xFF421B67), Color(0xFFD13A62), R.drawable.short_gaming, R.drawable.short_gaming, listOf(6, 12, 68, 24, 8), listOf("YouTube", "Instagram", "Facebook", "TikTok")),
     DemoVideo(3, "Music Studio", "Live music and performances from around the world", "8.6K watching", "Live now", "Live", "Twitch", "LIVE", true, Color(0xFF6C235A), Color(0xFFEA625D), R.drawable.short_creator, R.drawable.short_creator, listOf(1, 3, 14, 42, 18), listOf("YouTube", "Twitch", "Instagram")),
@@ -252,7 +260,8 @@ private data class DemoShort(
     val views: String,
     val age: String,
     val thumbnail: Int,
-    val ratingVotes: List<Int>
+    val ratingVotes: List<Int>,
+    val mediaUrl: String? = null
 ) {
     val topRating: Int?
         get() {
@@ -263,6 +272,11 @@ private data class DemoShort(
 }
 
 private val demoShorts = listOf(
+    DemoShort(
+        99, "LinkTube Test Media", PlaybackDemo.SAMPLE_REEL_TITLE,
+        "10-second MP4", "Tap to play", R.drawable.short_creator, emptyList(),
+        mediaUrl = PlaybackDemo.SAMPLE_REEL_URL
+    ),
     DemoShort(1, "LinkTube Creators", "Creator moments", "64K views", "1 day ago", R.drawable.short_creator, listOf(0, 2, 7, 21, 54)),
     DemoShort(2, "GameVerse", "Gaming highlights", "32K views", "5 hours ago", R.drawable.short_gaming, listOf(3, 12, 48, 18, 6)),
     DemoShort(3, "Music Studio", "Daily discoveries", "28K views", "2 days ago", R.drawable.short_kitten, listOf(1, 5, 17, 43, 22))
@@ -343,11 +357,25 @@ private fun LinkTubeRoot() {
         browserPlatform = platform
         browserStartUrl = platform.url
     }
-    val openDemoVideo: (String, String) -> Unit = { source, title ->
-        val platform = platforms.firstOrNull { it.name.equals(source, ignoreCase = true) } ?: platforms.first()
-        browserReturnTab = activeTab
-        browserPlatform = platform
-        browserStartUrl = buildPlatformVideoSearchUrl(platform, title)
+    val launchMediaPlayer: (String, String) -> Unit = { title, mediaUrl ->
+        if (PlaybackDemo.isHttpMediaUrl(mediaUrl)) {
+            context.startActivity(
+                android.content.Intent(context, VideoPlayerActivity::class.java).apply {
+                    putExtra(PlaybackDemo.EXTRA_MEDIA_URL, mediaUrl)
+                    putExtra(PlaybackDemo.EXTRA_TITLE, title)
+                }
+            )
+        }
+    }
+    val openDemoVideo: (String, String, String?) -> Unit = { source, title, mediaUrl ->
+        if (!mediaUrl.isNullOrBlank() && PlaybackDemo.isHttpMediaUrl(mediaUrl)) {
+            launchMediaPlayer(title, mediaUrl)
+        } else {
+            val platform = platforms.firstOrNull { it.name.equals(source, ignoreCase = true) } ?: platforms.first()
+            browserReturnTab = activeTab
+            browserPlatform = platform
+            browserStartUrl = buildPlatformVideoSearchUrl(platform, title)
+        }
     }
 
     LaunchedEffect(Unit) {
@@ -394,7 +422,7 @@ private fun LinkTubeRoot() {
                             contentScale = ContentScale.Fit
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "YouTube Player", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "YouTube Player", "Video Playback Test", "Reel Playback Test", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -405,6 +433,16 @@ private fun LinkTubeRoot() {
                                     } else if (destination == "YouTube Player") {
                                         context.startActivity(
                                             android.content.Intent(context, YouTubePlayerActivity::class.java)
+                                        )
+                                    } else if (destination == "Video Playback Test") {
+                                        launchMediaPlayer(
+                                            PlaybackDemo.SAMPLE_VIDEO_TITLE,
+                                            PlaybackDemo.SAMPLE_VIDEO_URL
+                                        )
+                                    } else if (destination == "Reel Playback Test") {
+                                        launchMediaPlayer(
+                                            PlaybackDemo.SAMPLE_REEL_TITLE,
+                                            PlaybackDemo.SAMPLE_REEL_URL
                                         )
                                     } else {
                                         activeTab = destination
@@ -435,6 +473,8 @@ private fun LinkTubeRoot() {
                                         "Features" -> Icons.Filled.Explore
                                         "Platforms" -> Icons.Filled.Apps
                                         "YouTube Player" -> Icons.Filled.PlayArrow
+                                        "Video Playback Test" -> Icons.Filled.PlayArrow
+                                        "Reel Playback Test" -> Icons.Filled.PlayArrow
                                         "Settings" -> Icons.Filled.Settings
                                         else -> Icons.Filled.MoreVert
                                     }
@@ -502,7 +542,7 @@ private fun LinkTubeRoot() {
                         videos = demoVideos,
                         onBack = { activeTab = "Home" },
                         onPlatformClick = openPlatform,
-                        onVideoClick = { video -> openDemoVideo(video.source, video.title) }
+                        onVideoClick = { video -> openDemoVideo(video.source, video.title, video.mediaUrl) }
                     )
                 } else {
                     Column(
@@ -546,21 +586,21 @@ private fun LinkTubeRoot() {
                                             LinkTubeVideoCard(
                                                 video = visible.first(),
                                                 onPlatformClick = openPlatform,
-                                                onVideoClick = { openDemoVideo(visible.first().source, visible.first().title) }
+                                                onVideoClick = { selected -> openDemoVideo(selected.source, selected.title, selected.mediaUrl) }
                                             )
                                         }
                                     }
                                     item {
                                         ShortsStrip(
                                             onSeeAll = { activeTab = "Shorts" },
-                                            onShortClick = { short -> openDemoVideo("YouTube", short.title) }
+                                            onShortClick = { short -> openDemoVideo("YouTube", short.title, short.mediaUrl) }
                                         )
                                     }
                                     items(visible.drop(1), key = { it.id }) { video ->
                                         LinkTubeVideoCard(
                                             video = video,
                                             onPlatformClick = openPlatform,
-                                            onVideoClick = { openDemoVideo(video.source, video.title) }
+                                            onVideoClick = { selected -> openDemoVideo(selected.source, selected.title, selected.mediaUrl) }
                                         )
                                     }
                                     if (visible.isEmpty()) {
@@ -577,7 +617,7 @@ private fun LinkTubeRoot() {
                                     }
                                 }
                             }
-                            "Shorts" -> ShortsPage(onShortClick = { short -> openDemoVideo("YouTube", short.title) })
+                            "Shorts" -> ShortsPage(onShortClick = { short -> openDemoVideo("YouTube", short.title, short.mediaUrl) })
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
