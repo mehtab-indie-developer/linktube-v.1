@@ -129,7 +129,20 @@ private fun extractAudioToM4a(context: Context, source: Uri): Result<String> = r
                 info.offset = 0
                 info.size = size
                 info.presentationTimeUs = extractor.sampleTime
-                info.flags = extractor.sampleFlags
+                val sampleFlags = extractor.sampleFlags
+                require((sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) {
+                    "Encrypted audio samples cannot be copied into an M4A file"
+                }
+                info.flags = if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
+                    android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
+                } else {
+                    0
+                }
+                if (Build.VERSION.SDK_INT >= 26 &&
+                    (sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0
+                ) {
+                    info.flags = info.flags or android.media.MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
+                }
                 muxer.writeSampleData(outputTrack, buffer, info)
                 if (!extractor.advance()) break
             }
