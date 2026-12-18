@@ -292,18 +292,27 @@ private fun writeWav(out: OutputStream, samples: ShortArray, rate: Int, channels
 }
 
 private fun saveIntoDownloads(context: Context, source: File, displayName: String, mime: String) {
-    val values = ContentValues().apply {
-        put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
-        put(MediaStore.MediaColumns.MIME_TYPE, mime)
-        if (Build.VERSION.SDK_INT >= 29) put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/LinkTube")
-    }
-    val collection = if (mime.startsWith("audio/")) MediaStore.Audio.Media.EXTERNAL_CONTENT_URI else MediaStore.Downloads.EXTERNAL_CONTENT_URI
-    val uri = context.contentResolver.insert(collection, values) ?: error("Cannot create output file")
-    try {
-        context.contentResolver.openOutputStream(uri)?.use { output -> FileInputStream(source).use { it.copyTo(output) } }
-            ?: error("Cannot write output file")
-    } catch (error: Throwable) {
-        context.contentResolver.delete(uri, null, null)
-        throw error
+    if (Build.VERSION.SDK_INT >= 29) {
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
+            put(MediaStore.MediaColumns.MIME_TYPE, mime)
+            put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/LinkTube")
+        }
+        val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
+            ?: error("Cannot create output file")
+        try {
+            context.contentResolver.openOutputStream(uri)?.use { output ->
+                FileInputStream(source).use { it.copyTo(output) }
+            } ?: error("Cannot write output file")
+        } catch (error: Throwable) {
+            context.contentResolver.delete(uri, null, null)
+            throw error
+        }
+    } else {
+        val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "LinkTube")
+        if (!folder.exists() && !folder.mkdirs()) error("Cannot create LinkTube output folder")
+        File(folder, displayName).outputStream().use { output ->
+            FileInputStream(source).use { it.copyTo(output) }
+        }
     }
 }
