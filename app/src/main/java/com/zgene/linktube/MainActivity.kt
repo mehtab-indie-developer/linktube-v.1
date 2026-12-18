@@ -274,12 +274,12 @@ private val demoVideos = listOf(
     DemoVideo(
         101,
         "Blender Foundation",
-        "Big Buck Bunny — YouTube playback test",
-        "YouTube test video",
+        "Big Buck Bunny — LinkTube native video test",
+        "LinkTube sample video",
         "Test source",
         "All",
-        "YouTube",
-        "10:34",
+        "LinkTube",
+        "00:10",
         false,
         Color(0xFF173B5C),
         Color(0xFF368BD6),
@@ -287,7 +287,7 @@ private val demoVideos = listOf(
         R.drawable.home_featured,
         listOf(0, 0, 0, 0, 0),
         listOf("YouTube"),
-        contentUrl = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+        contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
     )
 )
  
@@ -397,13 +397,13 @@ private val demoShorts = listOf(
         101,
         "Blender Foundation",
         "Big Buck Bunny — Shorts player test",
-        "YouTube test video",
+        "LinkTube sample video",
         "Test source",
         R.drawable.short_creator,
         R.drawable.short_creator,
         listOf("YouTube"),
         listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+        contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
     )
 )
 
@@ -2148,7 +2148,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                 )
             } else {
                 AsyncImage(
-                    model = youtubeThumbnailUrl(short.contentUrl),
+                    model = youtubeVideoId(short.contentUrl) != null ? youtubeThumbnailUrl(short.contentUrl) : null,
                     contentDescription = short.title,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
@@ -2245,7 +2245,7 @@ private fun LinkTubeVideoCard(
                     )
                 } else {
                     AsyncImage(
-                        model = youtubeThumbnailUrl(video.contentUrl),
+                        model = youtubeVideoId(video.contentUrl) != null ? youtubeThumbnailUrl(video.contentUrl) : null,
                         contentDescription = "${video.title} thumbnail",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
@@ -2299,7 +2299,7 @@ private fun LinkTubeVideoCard(
                     color = Color.Black.copy(alpha = 0.82f)
                 ) {
                     Text(
-                        if (video.contentUrl.isNullOrBlank()) video.duration else "YOUTUBE",
+                        if (video.contentUrl.isNullOrBlank()) video.duration else video.source.uppercase(),
                         color = Color.White,
                         fontSize = 10.sp,
                         fontWeight = FontWeight.Bold,
@@ -4426,7 +4426,7 @@ private fun YouTubeShortFeedPage(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
         )
         Text(
-            "YouTube · External video",
+            "LinkTube native player · sample MP4",
             color = Color.White.copy(alpha = 0.66f),
             fontSize = 9.sp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
@@ -4449,7 +4449,7 @@ private fun YouTubeShortFeedPage(
             )
             IconOnlyActionButton(
                 icon = Icons.Filled.Download,
-                description = if (downloadAvailable) "Download Short" else "Download unavailable for YouTube videos",
+                description = if (downloadAvailable) "Download Short" else "Download unavailable for this source",
                 available = downloadAvailable,
                 onClick = onDownload
             )
