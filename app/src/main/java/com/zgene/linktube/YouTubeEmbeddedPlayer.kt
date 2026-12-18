@@ -28,10 +28,12 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.Button
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -44,6 +46,7 @@ import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
+import kotlinx.coroutines.delay
 
 private data class LinkTubeVideoTarget(
     val key: String,
@@ -127,6 +130,16 @@ private fun LinkTubeEmbeddedWebPlayer(
     val latestTarget = rememberUpdatedState(target)
     val webViewState = remember { mutableStateOf<WebView?>(null) }
     val loadErrorState = remember { mutableStateOf<String?>(null) }
+    val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
+    LaunchedEffect(target.key) {
+        if (target.platformName == "YouTube") {
+            delay(18_000)
+            if (!youtubePlayerReadyState.value && loadErrorState.value == null) {
+                loadErrorState.value =
+                    "YouTube did not initialize within 18 seconds. Check internet access, Android System WebView, and the app Referer configuration."
+            }
+        }
+    }
     val isFullscreen = remember { mutableStateOf(false) }
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
@@ -200,11 +213,18 @@ private fun LinkTubeEmbeddedWebPlayer(
                         override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
                             val message = consoleMessage.message()
                             Log.d("LinkTubePlayer", message)
+
+                            if (message.contains("LINKTUBE_YT_READY")) {
+                                youtubePlayerReadyState.value = true
+                                loadErrorState.value = null
+                            }
+
                             val errorCode = Regex("LINKTUBE_YT_ERROR:(\\d+)")
                                 .find(message)
                                 ?.groupValues
                                 ?.getOrNull(1)
                             if (errorCode != null) {
+                                youtubePlayerReadyState.value = false
                                 loadErrorState.value = when (errorCode) {
                                     "101", "150" ->
                                         "YouTube does not allow this video to be embedded (error $errorCode)."
@@ -270,8 +290,10 @@ private fun LinkTubeEmbeddedWebPlayer(
                             error: android.webkit.WebResourceError?
                         ) {
                             if (request?.isForMainFrame == true) {
+                                val detail = error?.description?.toString()?.takeIf { it.isNotBlank() }
                                 loadErrorState.value = latestTarget.value.platformName +
-                                    " could not load this video. Check your connection or try its original page."
+                                    " could not load this page" +
+                                    (detail?.let { ": $it" } ?: ". Check your connection.")
                             }
                         }
 
@@ -283,8 +305,9 @@ private fun LinkTubeEmbeddedWebPlayer(
                             if (request?.isForMainFrame == true &&
                                 (errorResponse?.statusCode ?: 0) >= 400
                             ) {
+                                val status = errorResponse?.statusCode
                                 loadErrorState.value = latestTarget.value.platformName +
-                                    " did not allow this video to be embedded."
+                                    " returned HTTP $status while loading the player page."
                             }
                         }
                     }
@@ -319,6 +342,20 @@ private fun LinkTubeEmbeddedWebPlayer(
         )
 
         val error = loadErrorState.value
+        if (target.platformName == "YouTube" && !youtubePlayerReadyState.value && error == null) {
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(20.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator(color = Color.White)
+                Spacer(modifier = Modifier.height(10.dp))
+                Text(
+                    "Connecting to YouTube...",
+                    color = Color.White,
+                    style = MaterialTheme.typography.bodyMedium
+                )
+            }
+        }
         if (error != null) {
             Column(
                 modifier = Modifier
@@ -334,6 +371,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(onClick = {
                     loadErrorState.value = null
+                    youtubePlayerReadyState.value = false
                     webViewState.value?.let { loadLinkTubeTarget(it, target) }
                 }) {
                     Text("Retry video")
@@ -435,26 +473,70 @@ private fun createLinkTubeVideoTarget(
     val youtubeId = youtubeVideoId(sourceUrl)
     if (youtubeId != null) {
         val appOrigin = "https://${BuildConfig.APPLICATION_ID.lowercase(Locale.ROOT)}"
-        // YouTube's direct WebView embed route requires the app identity in the
-        // HTTP Referer header. This avoids a local script-generated player page.
-        val embedUrl = Uri.Builder()
-            .scheme("https")
-            .authority("www.youtube.com")
-            .appendPath("embed")
-            .appendPath(youtubeId)
-            .appendQueryParameter("autoplay", "0")
-            .appendQueryParameter("controls", "1")
-            .appendQueryParameter("playsinline", "1")
-            .appendQueryParameter("rel", "0")
-            .build()
-            .toString()
+        // YouTube requires an app identity in Referer. Android documents that
+        // loadDataWithBaseURL sends baseUrl as Referer for page subresources.
+        // Loading the IFrame Player API here also gives LinkTube onReady/onError
+        // callbacks, which a bare /embed navigation cannot provide to the app.
+        val html = """
+            <!doctype html>
+            <html>
+            <head>
+              <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+              <meta name="referrer" content="strict-origin-when-cross-origin">
+              <style>
+                html, body, #player {
+                  width: 100%; height: 100%; margin: 0; padding: 0;
+                  overflow: hidden; background: #000;
+                }
+                #player iframe {
+                  position: absolute; inset: 0; width: 100%; height: 100%;
+                  border: 0; background: #000;
+                }
+              </style>
+            </head>
+            <body>
+              <div id="player"></div>
+              <script>
+                function onYouTubeIframeAPIReady() {
+                  new YT.Player('player', {
+                    width: '100%',
+                    height: '100%',
+                    videoId: '$youtubeId',
+                    playerVars: {
+                      autoplay: 0,
+                      controls: 1,
+                      playsinline: 1,
+                      enablejsapi: 1,
+                      rel: 0,
+                      origin: '$appOrigin'
+                    },
+                    events: {
+                      onReady: function() {
+                        console.info('LINKTUBE_YT_READY');
+                      },
+                      onError: function(event) {
+                        console.error('LINKTUBE_YT_ERROR:' + event.data);
+                      }
+                    }
+                  });
+                }
+
+                window.addEventListener('error', function(event) {
+                  console.error('LINKTUBE_YT_SCRIPT_ERROR:' +
+                    (event.message || 'unknown JavaScript error'));
+                });
+              </script>
+              <script src="https://www.youtube.com/iframe_api"></script>
+            </body>
+            </html>
+        """.trimIndent()
 
         return LinkTubeVideoTarget(
             key = "youtube:" + youtubeId,
             platformName = "YouTube",
             sourceUrl = sourceUrl,
-            pageUrl = embedUrl,
-            headers = mapOf("Referer" to "$appOrigin/")
+            html = html,
+            baseUrl = "$appOrigin/"
         )
     }
 
