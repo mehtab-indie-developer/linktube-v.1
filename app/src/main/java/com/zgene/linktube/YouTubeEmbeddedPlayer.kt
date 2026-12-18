@@ -23,6 +23,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -69,7 +70,6 @@ internal fun YouTubeEmbeddedPlayer(
         WebView(context).apply {
             tag = videoId
             setBackgroundColor(android.graphics.Color.BLACK)
-            setLayerType(View.LAYER_TYPE_HARDWARE, null)
             isFocusable = true
             isFocusableInTouchMode = true
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -135,17 +135,19 @@ internal fun YouTubeEmbeddedPlayer(
     }
 
     Box(modifier = modifier.background(Color.Black)) {
-        AndroidView(
-            factory = { webView },
-            update = { view ->
-                if (view.tag != videoId) {
-                    view.tag = videoId
-                    loadErrorState.value = null
-                    view.loadUrl(embedUrl, requestHeaders)
-                }
-            },
-            modifier = Modifier.fillMaxSize()
-        )
+        key(videoId) {
+            AndroidView(
+                factory = { webView },
+                update = { view ->
+                    if (view.tag != videoId) {
+                        view.tag = videoId
+                        loadErrorState.value = null
+                        view.loadUrl(embedUrl, requestHeaders)
+                    }
+                },
+                modifier = Modifier.fillMaxSize()
+            )
+        }
 
         if (loadError != null) {
             Column(
