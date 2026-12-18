@@ -2451,7 +2451,7 @@ private fun LinkTubeVideoWatchScreen(
                 )
             }
             if (!video.contentUrl.isNullOrBlank() && youtubeVideoId(video.contentUrl) != null) {
-                YouTubeEmbeddedPlayer(
+                LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
 
@@ -4385,7 +4385,7 @@ private fun YouTubeShortFeedPage(
         modifier = Modifier.fillMaxSize().background(Color(0xFF08090D)),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        YouTubeEmbeddedPlayer(
+        LinkTubeVideoPlayer(
             url = short.contentUrl.orEmpty(),
             modifier = Modifier.fillMaxWidth().weight(1f)
         )
