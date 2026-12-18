@@ -56,6 +56,7 @@ private data class LinkTubeVideoTarget(
  * Official public embeds are used where providers publish them. Other URLs
  * remain inside LinkTube so the platform's own web player can handle playback.
  */
+@androidx.annotation.OptIn(UnstableApi::class)
 @Composable
 internal fun LinkTubeVideoPlayer(
     url: String,
