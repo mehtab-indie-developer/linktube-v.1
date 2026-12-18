@@ -999,6 +999,32 @@ private fun LinkTubeRoot() {
         browserStartUrl = platform.url
     }
 
+    // Opening a Home video is gated by a full rewarded ad; no navigation occurs without reward.
+    val selectHomeVideo: (DemoVideo) -> Unit = { video ->
+        val host = linkTubeActivity
+        if (host == null) {
+            Toast.makeText(context, "Unable to open the rewarded ad.", Toast.LENGTH_SHORT).show()
+        } else {
+            LinkTubeAds.showRewarded(
+                activity = host,
+                onRewardEarned = { _, _ ->
+                    playlistQueueIds = emptyList()
+                    playlistQueueIndex = -1
+                    watchReturnTab = "Home"
+                    selectedWatchVideo = video
+                    activeTab = "Watch"
+                },
+                onDismissedWithoutReward = {
+                    Toast.makeText(
+                        context,
+                        "Complete the rewarded ad to unlock this video.",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                }
+            )
+        }
+    }
+
     LaunchedEffect(LinkTubeAuth.isConfigured) {
         if (!LinkTubeAuth.isConfigured) {
             accountAuthReady = true
@@ -1508,13 +1534,9 @@ private fun LinkTubeRoot() {
                                                 video = visible.first(),
                                                 availablePlatforms = availablePlatforms,
                                                 onPlatformClick = openPlatform,
-                                                onVideoClick = { video ->
-                                                    playlistQueueIds = emptyList()
-                                                    playlistQueueIndex = -1
-                                                    watchReturnTab = "Home"
-                                                    selectedWatchVideo = video
-                                                    activeTab = "Watch"
-                                                }
+                                                onVideoClick = {},
+                                                onSelectClick = selectHomeVideo,
+                                                cardClickable = false
                                             )
                                         }
                                     }
@@ -1535,11 +1557,9 @@ private fun LinkTubeRoot() {
                                             video = video,
                                             availablePlatforms = availablePlatforms,
                                             onPlatformClick = openPlatform,
-                                            onVideoClick = { selected ->
-                                                watchReturnTab = "Home"
-                                                selectedWatchVideo = selected
-                                                activeTab = "Watch"
-                                            }
+                                            onVideoClick = {},
+                                            onSelectClick = selectHomeVideo,
+                                            cardClickable = false
                                         )
                                         if ((index + 1) % 3 == 0) {
                                             LinkTubeNativeAdCard()
@@ -2316,10 +2336,12 @@ private fun LinkTubeVideoCard(
     video: DemoVideo,
     availablePlatforms: List<LinkTubePlatform>,
     onPlatformClick: (LinkTubePlatform) -> Unit,
-    onVideoClick: (DemoVideo) -> Unit
+    onVideoClick: (DemoVideo) -> Unit,
+    onSelectClick: ((DemoVideo) -> Unit)? = null,
+    cardClickable: Boolean = true
 ) {
     Card(
-        modifier = Modifier.fillMaxWidth().clickable { onVideoClick(video) },
+        modifier = if (cardClickable) Modifier.fillMaxWidth().clickable { onVideoClick(video) } else Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
@@ -2461,6 +2483,22 @@ private fun LinkTubeVideoCard(
                         availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
                     }.forEach { platform ->
                         CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
+                    }
+                }
+            }
+
+            if (onSelectClick != null) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(start = 65.dp, end = 12.dp, bottom = 12.dp),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    Button(
+                        onClick = { onSelectClick(video) },
+                        shape = RoundedCornerShape(10.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = LinkBlue),
+                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 9.dp)
+                    ) {
+                        Text("SELECT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
                     }
                 }
             }
