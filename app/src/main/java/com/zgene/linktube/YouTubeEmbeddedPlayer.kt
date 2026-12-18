@@ -27,6 +27,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -60,8 +61,9 @@ internal fun LinkTubeVideoPlayer(
     val target = remember(url, context.packageName) {
         createLinkTubeVideoTarget(url, context.packageName)
     }
+    val latestTarget = rememberUpdatedState(target)
     val webViewState = remember { mutableStateOf<WebView?>(null) }
-    val loadErrorState = remember(target.key) { mutableStateOf<String?>(null) }
+    val loadErrorState = remember { mutableStateOf<String?>(null) }
     val isFullscreen = remember { mutableStateOf(false) }
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
@@ -148,7 +150,7 @@ internal fun LinkTubeVideoPlayer(
                             (view.parent as? ViewGroup)?.removeView(view)
                             fullscreenView.value = view
                             fullscreenCallback.value = callback
-                            visibility = View.INVISIBLE
+                            this@apply.visibility = View.INVISIBLE
                             decor.addView(
                                 view,
                                 ViewGroup.LayoutParams(
@@ -179,7 +181,7 @@ internal fun LinkTubeVideoPlayer(
                             error: android.webkit.WebResourceError?
                         ) {
                             if (request?.isForMainFrame == true) {
-                                loadErrorState.value = target.platformName +
+                                loadErrorState.value = latestTarget.value.platformName +
                                     " could not load this video. Check your connection or try its original page."
                             }
                         }
