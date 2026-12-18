@@ -73,17 +73,15 @@ private fun LinkTubeDirectMediaPlayer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val player = remember(url) {
+    val exoPlayer = remember(url) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(url.trim()))
             playWhenReady = true
             prepare()
         }
     }
-    DisposableEffect(player) {
-        onDispose {
-            player.release()
-        }
+    DisposableEffect(exoPlayer) {
+        onDispose { exoPlayer.release() }
     }
     AndroidView(
         modifier = modifier.background(Color.Black),
@@ -93,11 +91,11 @@ private fun LinkTubeDirectMediaPlayer(
                 useController = true
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                 keepScreenOn = true
-                player = player
+                this.player = exoPlayer
             }
         },
         update = { view ->
-            if (view.player !== player) view.player = player
+            if (view.player !== exoPlayer) view.player = exoPlayer
         }
     )
 }
