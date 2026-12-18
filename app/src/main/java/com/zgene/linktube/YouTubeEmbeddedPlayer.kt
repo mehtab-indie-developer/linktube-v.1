@@ -4,10 +4,12 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.util.Log
 import android.net.Uri
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
+import android.webkit.ConsoleMessage
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
@@ -195,6 +197,31 @@ private fun LinkTubeEmbeddedWebPlayer(
                     CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                     webChromeClient = object : WebChromeClient() {
+                        override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                            val message = consoleMessage.message()
+                            Log.d("LinkTubePlayer", message)
+                            val errorCode = Regex("LINKTUBE_YT_ERROR:(\\d+)")
+                                .find(message)
+                                ?.groupValues
+                                ?.getOrNull(1)
+                            if (errorCode != null) {
+                                loadErrorState.value = when (errorCode) {
+                                    "101", "150" ->
+                                        "YouTube does not allow this video to be embedded (error $errorCode)."
+                                    "153" ->
+                                        "YouTube rejected the app identity or referrer (error 153)."
+                                    "100" ->
+                                        "This YouTube video is unavailable or private (error 100)."
+                                    "2" ->
+                                        "YouTube rejected the video ID or player settings (error 2)."
+                                    "5" ->
+                                        "YouTube could not play this video in the embedded HTML5 player (error 5)."
+                                    else -> "YouTube player error $errorCode."
+                                }
+                            }
+                            return true
+                        }
+
                         override fun onShowCustomView(
                             view: View?,
                             callback: CustomViewCallback?
@@ -407,23 +434,9 @@ private fun createLinkTubeVideoTarget(
 
     val youtubeId = youtubeVideoId(sourceUrl)
     if (youtubeId != null) {
-        val embedUrl = Uri.Builder()
-            .scheme("https")
-            .authority("www.youtube.com")
-            .appendPath("embed")
-            .appendPath(youtubeId)
-            .appendQueryParameter("autoplay", "0")
-            .appendQueryParameter("playsinline", "1")
-            .appendQueryParameter("enablejsapi", "1")
-            .appendQueryParameter("controls", "1")
-            .appendQueryParameter("rel", "0")
-            .appendQueryParameter("origin", "https://com.zgene.linktube")
-            .build()
-            .toString()
-        // YouTube requires the installed app ID in the HTTP Referer. For HTML
-        // loaded with WebView.loadDataWithBaseURL, this base URL supplies that
-        // identity. Using youtube.com here identifies the wrong application and
-        // can cause YouTube player error 153 (black video / no playback).
+        val appOrigin = "https://${BuildConfig.APPLICATION_ID.lowercase(Locale.ROOT)}"
+        // The app ID must be sent as the WebView Referer. loadDataWithBaseURL
+        // supplies it for the YouTube IFrame API script and its player iframe.
         val html = """
             <!doctype html>
             <html>
@@ -431,18 +444,44 @@ private fun createLinkTubeVideoTarget(
               <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
               <meta name="referrer" content="strict-origin-when-cross-origin">
               <style>
-                html, body { width:100%; height:100%; margin:0; padding:0; overflow:hidden; background:#000; }
-                iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+                html, body, #player {
+                  width: 100%; height: 100%; margin: 0; padding: 0;
+                  overflow: hidden; background: #000;
+                }
+                #player iframe {
+                  position: absolute; inset: 0; width: 100%; height: 100%;
+                  border: 0; background: #000;
+                }
               </style>
             </head>
             <body>
-              <iframe
-                src="$embedUrl"
-                title="YouTube video player"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                referrerpolicy="strict-origin-when-cross-origin"
-                allowfullscreen>
-              </iframe>
+              <div id="player"></div>
+              <script>
+                function onYouTubeIframeAPIReady() {
+                  new YT.Player('player', {
+                    width: '100%',
+                    height: '100%',
+                    videoId: '$youtubeId',
+                    playerVars: {
+                      autoplay: 0,
+                      playsinline: 1,
+                      enablejsapi: 1,
+                      controls: 1,
+                      rel: 0,
+                      origin: '$appOrigin'
+                    },
+                    events: {
+                      onReady: function() {
+                        console.info('LINKTUBE_YT_READY');
+                      },
+                      onError: function(event) {
+                        console.error('LINKTUBE_YT_ERROR:' + event.data);
+                      }
+                    }
+                  });
+                }
+              </script>
+              <script src="https://www.youtube.com/iframe_api"></script>
             </body>
             </html>
         """.trimIndent()
@@ -451,7 +490,7 @@ private fun createLinkTubeVideoTarget(
             platformName = "YouTube",
             sourceUrl = sourceUrl,
             html = html,
-            baseUrl = "https://com.zgene.linktube/"
+            baseUrl = "$appOrigin/"
         )
     }
 
