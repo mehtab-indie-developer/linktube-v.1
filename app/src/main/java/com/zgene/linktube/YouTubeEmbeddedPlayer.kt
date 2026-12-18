@@ -1,14 +1,17 @@
 package com.zgene.linktube
 
-import android.annotation.SuppressLint
+import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.net.Uri
+import android.view.View
+import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.view.View
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,133 +26,208 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.util.Locale
+
+private data class LinkTubeVideoTarget(
+    val key: String,
+    val platformName: String,
+    val sourceUrl: String,
+    val pageUrl: String? = null,
+    val html: String? = null,
+    val baseUrl: String? = null,
+    val headers: Map<String, String> = emptyMap()
+)
 
 /**
- * Loads YouTube's official embedded player directly in the WebView.
- *
- * YouTube requires WebView API clients to send a fully-qualified HTTPS Referer
- * identifying the app. We use loadUrl(..., additionalHttpHeaders), as documented
- * for WebViews that load the embed URL directly without a local HTML wrapper.
+ * One in-app video surface for every platform URL supported by LinkTube.
+ * Official public embeds are used where providers publish them. Other URLs
+ * remain inside LinkTube so the platform's own web player can handle playback.
  */
-@SuppressLint("JavascriptInterface")
+@SuppressLint("SetJavaScriptEnabled")
 @Composable
-internal fun YouTubeEmbeddedPlayer(
+internal fun LinkTubeVideoPlayer(
     url: String,
     modifier: Modifier = Modifier
 ) {
-    val videoId = youtubeVideoId(url) ?: return
     val context = LocalContext.current
-    // Load YouTube as the WebView main document (no nested iframe wrapper).
-    // YouTube requires the installed Android app ID in the HTTP Referer header.
-    val embedUrl = remember(videoId) {
-        Uri.Builder()
-            .scheme("https")
-            .authority("www.youtube.com")
-            .appendPath("embed")
-            .appendPath(videoId)
-            .appendQueryParameter("autoplay", "0")
-            .appendQueryParameter("playsinline", "1")
-            .appendQueryParameter("controls", "1")
-            .appendQueryParameter("rel", "0")
-            .build()
-            .toString()
+    val target = remember(url, context.packageName) {
+        createLinkTubeVideoTarget(url, context.packageName)
     }
-    val appReferer = remember(context) { "https://${context.packageName.lowercase()}" }
-    val requestHeaders = remember(appReferer) { mapOf("Referer" to appReferer) }
-    val loadErrorState = remember(videoId) { mutableStateOf<String?>(null) }
-    val loadError = loadErrorState.value
+    val webViewState = remember { mutableStateOf<WebView?>(null) }
+    val loadErrorState = remember(target.key) { mutableStateOf<String?>(null) }
+    val isFullscreen = remember { mutableStateOf(false) }
+    val fullscreenView = remember { mutableStateOf<View?>(null) }
+    val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
-    val webView = remember(context, videoId) {
-        WebView(context).apply {
-            tag = videoId
-            setBackgroundColor(android.graphics.Color.BLACK)
-            isFocusable = true
-            isFocusableInTouchMode = true
-            overScrollMode = View.OVER_SCROLL_NEVER
-            isVerticalScrollBarEnabled = false
-            isHorizontalScrollBarEnabled = false
-
-            settings.javaScriptEnabled = true
-            settings.javaScriptCanOpenWindowsAutomatically = true
-            settings.loadsImagesAutomatically = true
-            settings.useWideViewPort = true
-            settings.loadWithOverviewMode = true
-            settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = true
-            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            settings.setSupportMultipleWindows(false)
-            settings.allowFileAccess = false
-            settings.allowContentAccess = true
-
-            CookieManager.getInstance().setAcceptCookie(true)
-            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
-            webChromeClient = WebChromeClient()
-            webViewClient = object : WebViewClient() {
-                override fun onPageStarted(
-                    view: WebView?,
-                    pageUrl: String?,
-                    favicon: android.graphics.Bitmap?
-                ) {
-                    loadErrorState.value = null
-                }
-
-                override fun onReceivedError(
-                    view: WebView?,
-                    request: android.webkit.WebResourceRequest?,
-                    error: android.webkit.WebResourceError?
-                ) {
-                    if (request?.isForMainFrame == true) {
-                        loadErrorState.value = "YouTube could not load this player. Check your internet connection and retry."
-                    }
-                }
-
-                override fun onReceivedHttpError(
-                    view: WebView?,
-                    request: android.webkit.WebResourceRequest?,
-                    errorResponse: android.webkit.WebResourceResponse?
-                ) {
-                    if (request?.isForMainFrame == true && (errorResponse?.statusCode ?: 0) >= 400) {
-                        loadErrorState.value = "YouTube returned an HTTP error while loading the player."
-                    }
-                }
-            }
-
-            loadUrl(embedUrl, requestHeaders)
+    val hideFullscreen: () -> Unit = {
+        fullscreenView.value?.let { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
         }
+        fullscreenView.value = null
+        webViewState.value?.visibility = View.VISIBLE
+        val callback = fullscreenCallback.value
+        fullscreenCallback.value = null
+        callback?.onCustomViewHidden()
+        isFullscreen.value = false
     }
 
-    DisposableEffect(webView) {
+    BackHandler(enabled = isFullscreen.value) {
+        hideFullscreen()
+    }
+
+    DisposableEffect(Unit) {
         onDispose {
-            runCatching { webView.stopLoading() }
-            runCatching { webView.loadUrl("about:blank") }
-            runCatching { webView.destroy() }
+            fullscreenView.value?.let { view ->
+                (view.parent as? ViewGroup)?.removeView(view)
+            }
+            fullscreenCallback.value?.onCustomViewHidden()
+            fullscreenView.value = null
+            fullscreenCallback.value = null
+            webViewState.value?.let { webView ->
+                runCatching { webView.stopLoading() }
+                runCatching { webView.loadUrl("about:blank") }
+                runCatching { webView.destroy() }
+            }
+            webViewState.value = null
         }
     }
 
     Box(modifier = modifier.background(Color.Black)) {
-        key(videoId) {
-            AndroidView(
-                factory = { webView },
-                update = { view ->
-                    if (view.tag != videoId) {
-                        view.tag = videoId
-                        loadErrorState.value = null
-                        view.loadUrl(embedUrl, requestHeaders)
-                    }
-                },
-                modifier = Modifier.fillMaxSize()
-            )
-        }
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                WebView(viewContext).apply {
+                    tag = target.key
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    isVerticalScrollBarEnabled = false
+                    isHorizontalScrollBarEnabled = false
+                    overScrollMode = View.OVER_SCROLL_NEVER
+                    isFocusable = true
+                    isFocusableInTouchMode = true
 
-        if (loadError != null) {
+                    settings.javaScriptEnabled = true
+                    settings.javaScriptCanOpenWindowsAutomatically = true
+                    settings.loadsImagesAutomatically = true
+                    settings.useWideViewPort = true
+                    settings.loadWithOverviewMode = true
+                    settings.domStorageEnabled = true
+                    settings.databaseEnabled = true
+                    settings.mediaPlaybackRequiresUserGesture = false
+                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+                    settings.setSupportMultipleWindows(false)
+                    settings.allowFileAccess = false
+                    settings.allowContentAccess = true
+                    settings.cacheMode = WebSettings.LOAD_DEFAULT
+
+                    CookieManager.getInstance().setAcceptCookie(true)
+                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                    webChromeClient = object : WebChromeClient() {
+                        override fun onShowCustomView(
+                            view: View?,
+                            callback: CustomViewCallback?
+                        ) {
+                            if (view == null || callback == null) return
+                            if (fullscreenView.value != null) {
+                                callback.onCustomViewHidden()
+                                return
+                            }
+                            val decor = context.findActivity()?.window?.decorView as? ViewGroup
+                            if (decor == null) {
+                                callback.onCustomViewHidden()
+                                return
+                            }
+                            (view.parent as? ViewGroup)?.removeView(view)
+                            fullscreenView.value = view
+                            fullscreenCallback.value = callback
+                            visibility = View.INVISIBLE
+                            decor.addView(
+                                view,
+                                ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.MATCH_PARENT
+                                )
+                            )
+                            isFullscreen.value = true
+                        }
+
+                        override fun onHideCustomView() {
+                            hideFullscreen()
+                        }
+                    }
+
+                    webViewClient = object : WebViewClient() {
+                        override fun onPageStarted(
+                            view: WebView?,
+                            pageUrl: String?,
+                            favicon: android.graphics.Bitmap?
+                        ) {
+                            loadErrorState.value = null
+                        }
+
+                        override fun onReceivedError(
+                            view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                            error: android.webkit.WebResourceError?
+                        ) {
+                            if (request?.isForMainFrame == true) {
+                                loadErrorState.value = target.platformName +
+                                    " could not load this video. Check your connection or try its original page."
+                            }
+                        }
+
+                        override fun onReceivedHttpError(
+                            view: WebView?,
+                            request: android.webkit.WebResourceRequest?,
+                            errorResponse: android.webkit.WebResourceResponse?
+                        ) {
+                            if (request?.isForMainFrame == true &&
+                                (errorResponse?.statusCode ?: 0) >= 400
+                            ) {
+                                loadErrorState.value = target.platformName +
+                                    " did not allow this video to be embedded."
+                            }
+                        }
+                    }
+
+                    // Start navigation after AndroidView attaches this WebView to
+                    // the real view hierarchy. Starting before attachment can leave
+                    // hardware video surfaces black while audio continues.
+                    webViewState.value = this
+                    post {
+                        if (isAttachedToWindow) {
+                            loadLinkTubeTarget(this, target)
+                        } else {
+                            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                                override fun onViewAttachedToWindow(view: View) {
+                                    view.removeOnAttachStateChangeListener(this)
+                                    loadLinkTubeTarget(this@apply, target)
+                                }
+
+                                override fun onViewDetachedFromWindow(view: View) = Unit
+                            })
+                        }
+                    }
+                }
+            },
+            update = { view ->
+                if (view.tag != target.key) {
+                    view.tag = target.key
+                    loadErrorState.value = null
+                    view.post { loadLinkTubeTarget(view, target) }
+                }
+            }
+        )
+
+        val error = loadErrorState.value
+        if (error != null) {
             Column(
                 modifier = Modifier
                     .align(Alignment.Center)
@@ -157,33 +235,238 @@ internal fun YouTubeEmbeddedPlayer(
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 Text(
-                    text = loadError.orEmpty(),
+                    text = error,
                     color = Color.White,
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(onClick = {
                     loadErrorState.value = null
-                    webView.loadUrl(embedUrl, requestHeaders)
+                    webViewState.value?.let { loadLinkTubeTarget(it, target) }
                 }) {
-                    Text("Retry YouTube player")
+                    Text("Retry video")
+                }
+                if (target.pageUrl != null || target.html != null) {
+                    Button(onClick = {
+                        loadErrorState.value = null
+                        webViewState.value?.loadUrl(target.sourceUrl)
+                    }) {
+                        Text("Try original platform page in LinkTube")
+                    }
                 }
                 Button(onClick = {
                     runCatching {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                        context.startActivity(
+                            Intent(Intent.ACTION_VIEW, Uri.parse(target.sourceUrl))
+                        )
                     }
                 }) {
-                    Text("Open in YouTube")
+                    Text("Open in " + target.platformName)
                 }
             }
         }
     }
 }
 
+private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
+    if (target.html != null) {
+        webView.loadDataWithBaseURL(
+            target.baseUrl,
+            target.html,
+            "text/html",
+            "UTF-8",
+            null
+        )
+    } else {
+        val destination = target.pageUrl ?: target.sourceUrl
+        if (target.headers.isEmpty()) {
+            webView.loadUrl(destination)
+        } else {
+            webView.loadUrl(destination, target.headers)
+        }
+    }
+}
+
+private fun createLinkTubeVideoTarget(
+    rawUrl: String,
+    appId: String
+): LinkTubeVideoTarget {
+    val sourceUrl = rawUrl.trim()
+    val uri = runCatching { Uri.parse(sourceUrl) }.getOrNull()
+    val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
+    val path = uri?.path.orEmpty()
+    val segments = uri?.pathSegments.orEmpty()
+
+    if (uri == null || (uri.scheme != "https" && uri.scheme != "http") || host.isBlank()) {
+        return LinkTubeVideoTarget(
+            key = "invalid:" + sourceUrl,
+            platformName = "Video",
+            sourceUrl = sourceUrl
+        )
+    }
+
+    val youtubeId = youtubeVideoId(sourceUrl)
+    if (youtubeId != null) {
+        val embedUrl = Uri.Builder()
+            .scheme("https")
+            .authority("www.youtube.com")
+            .appendPath("embed")
+            .appendPath(youtubeId)
+            .appendQueryParameter("autoplay", "1")
+            .appendQueryParameter("playsinline", "1")
+            .appendQueryParameter("controls", "1")
+            .appendQueryParameter("rel", "0")
+            .build()
+            .toString()
+        return LinkTubeVideoTarget(
+            key = "youtube:" + youtubeId,
+            platformName = "YouTube",
+            sourceUrl = sourceUrl,
+            pageUrl = embedUrl,
+            headers = mapOf("Referer" to "https://" + appId.lowercase(Locale.ROOT))
+        )
+    }
+
+    if (host == "vimeo.com" || host.endsWith(".vimeo.com")) {
+        val id = segments.lastOrNull()?.takeIf { it.matches(Regex("\\d+")) }
+        if (id != null) {
+            val playerUrl = Uri.Builder()
+                .scheme("https")
+                .authority("player.vimeo.com")
+                .appendPath("video")
+                .appendPath(id)
+                .appendQueryParameter("title", "0")
+                .appendQueryParameter("byline", "0")
+                .appendQueryParameter("portrait", "0")
+                .build()
+                .toString()
+            return LinkTubeVideoTarget("vimeo:" + id, "Vimeo", sourceUrl, pageUrl = playerUrl)
+        }
+    }
+
+    if (host == "tiktok.com" || host.endsWith(".tiktok.com")) {
+        val id = Regex("/video/(\\d+)")
+            .find(path)?.groupValues?.getOrNull(1)
+            ?: segments.getOrNull(2)?.takeIf { it.matches(Regex("\\d+")) }
+        if (id != null) {
+            val playerUrl = "https://www.tiktok.com/player/v1/" + id +
+                "?controls=1&fullscreen_button=1&autoplay=0"
+            val html = """
+                <!doctype html>
+                <html>
+                <head>
+                  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+                  <style>
+                    html, body, iframe {
+                      width: 100%; height: 100%; margin: 0; padding: 0;
+                      border: 0; overflow: hidden; background: #000;
+                    }
+                  </style>
+                </head>
+                <body>
+                  <iframe
+                    src="$playerUrl"
+                    title="TikTok video player"
+                    allow="accelerometer; autoplay; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
+                    allowfullscreen>
+                  </iframe>
+                </body>
+                </html>
+            """.trimIndent()
+            return LinkTubeVideoTarget(
+                "tiktok:" + id,
+                "TikTok",
+                sourceUrl,
+                html = html,
+                baseUrl = "https://www.tiktok.com/"
+            )
+        }
+    }
+
+    if (host == "instagram.com" || host.endsWith(".instagram.com")) {
+        val type = segments.firstOrNull()?.takeIf { it == "p" || it == "reel" || it == "tv" }
+        val shortcode = segments.getOrNull(1)?.takeIf { it.isNotBlank() }
+        if (type != null && shortcode != null) {
+            val embedUrl = "https://www.instagram.com/" + type + "/" + shortcode + "/embed/"
+            return LinkTubeVideoTarget(
+                "instagram:" + type + ":" + shortcode,
+                "Instagram",
+                sourceUrl,
+                pageUrl = embedUrl
+            )
+        }
+    }
+
+    if (host == "facebook.com" || host.endsWith(".facebook.com")) {
+        val isVideoUrl = path.contains("/videos/") ||
+            path.contains("/reel/") ||
+            uri.getQueryParameter("v") != null ||
+            path.contains("/watch")
+        if (isVideoUrl) {
+            val embedUrl = Uri.Builder()
+                .scheme("https")
+                .authority("www.facebook.com")
+                .appendPath("plugins")
+                .appendPath("video.php")
+                .appendQueryParameter("href", sourceUrl)
+                .appendQueryParameter("show_text", "0")
+                .build()
+                .toString()
+            return LinkTubeVideoTarget(
+                "facebook:" + uri.encodedPath + ":" + uri.getQueryParameter("v").orEmpty(),
+                "Facebook",
+                sourceUrl,
+                pageUrl = embedUrl
+            )
+        }
+    }
+
+    if (host == "x.com" || host.endsWith(".x.com") ||
+        host == "twitter.com" || host.endsWith(".twitter.com")
+    ) {
+        val statusId = Regex("/status/(\\d+)")
+            .find(path)?.groupValues?.getOrNull(1)
+        if (statusId != null) {
+            val embedUrl = "https://platform.twitter.com/embed/Tweet.html?id=" +
+                statusId + "&theme=dark"
+            return LinkTubeVideoTarget(
+                "x:" + statusId,
+                "X",
+                sourceUrl,
+                pageUrl = embedUrl
+            )
+        }
+    }
+
+    // Reddit, Twitch, Moj, Josh, and providers without a stable public player
+    // stay on their own web page inside the same LinkTube player surface.
+    val platform = when {
+        host.contains("reddit") -> "Reddit"
+        host.contains("twitch") -> "Twitch"
+        host.contains("moj") -> "Moj"
+        host.contains("josh") -> "Josh"
+        else -> host.removePrefix("www.").ifBlank { "Video" }
+    }
+    return LinkTubeVideoTarget(
+        key = "web:" + sourceUrl,
+        platformName = platform.replaceFirstChar { it.uppercase() },
+        sourceUrl = sourceUrl
+    )
+}
+
+private fun Context.findActivity(): android.app.Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is android.app.Activity) return current
+        current = current.baseContext
+    }
+    return current as? android.app.Activity
+}
+
 internal fun youtubeVideoId(rawUrl: String?): String? {
     val value = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
     val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return null
-    val host = uri.host?.lowercase().orEmpty()
+    val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
     val path = uri.path.orEmpty()
 
     val id = when {
