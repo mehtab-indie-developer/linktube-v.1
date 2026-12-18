@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.util.Log
 import android.net.Uri
+import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -97,7 +98,8 @@ private fun LinkTubeDirectMediaPlayer(
     AndroidView(
         modifier = modifier.background(Color.Black),
         factory = { viewContext ->
-            PlayerView(viewContext).apply {
+            (LayoutInflater.from(viewContext)
+                .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
                 setBackgroundColor(android.graphics.Color.BLACK)
                 useController = true
                 resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
@@ -473,10 +475,22 @@ private fun createLinkTubeVideoTarget(
     val youtubeId = youtubeVideoId(sourceUrl)
     if (youtubeId != null) {
         val appOrigin = "https://${BuildConfig.APPLICATION_ID.lowercase(Locale.ROOT)}"
-        // YouTube requires an app identity in Referer. Android documents that
-        // loadDataWithBaseURL sends baseUrl as Referer for page subresources.
-        // Loading the IFrame Player API here also gives LinkTube onReady/onError
-        // callbacks, which a bare /embed navigation cannot provide to the app.
+        val embedUrl = Uri.Builder()
+            .scheme("https")
+            .authority("www.youtube.com")
+            .appendPath("embed")
+            .appendPath(youtubeId)
+            .appendQueryParameter("enablejsapi", "1")
+            .appendQueryParameter("origin", appOrigin)
+            .appendQueryParameter("autoplay", "0")
+            .appendQueryParameter("controls", "1")
+            .appendQueryParameter("playsinline", "1")
+            .appendQueryParameter("rel", "0")
+            .build()
+            .toString()
+
+        // Keep a real iframe in the HTML so its Referer policy is explicit
+        // before its first request. YouTube's IFrame API then attaches to it.
         val html = """
             <!doctype html>
             <html>
@@ -484,32 +498,29 @@ private fun createLinkTubeVideoTarget(
               <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
               <meta name="referrer" content="strict-origin-when-cross-origin">
               <style>
-                html, body, #player {
-                  width: 100%; height: 100%; margin: 0; padding: 0;
-                  overflow: hidden; background: #000;
+                html, body {
+                  position: relative; width: 100%; height: 100%; margin: 0;
+                  padding: 0; overflow: hidden; background: #000;
                 }
-                #player iframe {
+                #player {
                   position: absolute; inset: 0; width: 100%; height: 100%;
                   border: 0; background: #000;
                 }
               </style>
             </head>
             <body>
-              <div id="player"></div>
+              <iframe
+                id="player"
+                title="YouTube video player"
+                type="text/html"
+                src="$embedUrl"
+                referrerpolicy="strict-origin"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                allowfullscreen>
+              </iframe>
               <script>
                 function onYouTubeIframeAPIReady() {
                   new YT.Player('player', {
-                    width: '100%',
-                    height: '100%',
-                    videoId: '$youtubeId',
-                    playerVars: {
-                      autoplay: 0,
-                      controls: 1,
-                      playsinline: 1,
-                      enablejsapi: 1,
-                      rel: 0,
-                      origin: '$appOrigin'
-                    },
                     events: {
                       onReady: function() {
                         console.info('LINKTUBE_YT_READY');
