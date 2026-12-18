@@ -105,9 +105,8 @@ internal fun UserInfo.metadataString(vararg keys: String): String? =
 
 internal data class LinkTubeProfile(
     val id: String,
-    val username: String,
-    val displayName: String,
     val channelName: String,
+    val profession: String,
     val bio: String,
     val avatarUrl: String?,
     val country: String,
@@ -211,9 +210,8 @@ internal object LinkTubeProfileStore {
         val profile = profileJson?.let {
             LinkTubeProfile(
                 id = it.stringValue("id"),
-                username = it.stringValue("username"),
-                displayName = it.stringValue("display_name"),
                 channelName = it.stringValue("channel_name"),
+                profession = it.stringValue("profession"),
                 bio = it.stringValue("bio"),
                 avatarUrl = it.nullableStringValue("avatar_url"),
                 country = it.stringValue("country"),
@@ -228,9 +226,8 @@ internal object LinkTubeProfileStore {
     suspend fun saveProfile(
         client: SupabaseClient,
         userId: String,
-        username: String,
-        displayName: String,
         channelName: String,
+        profession: String,
         bio: String,
         avatarUrl: String?,
         country: String,
@@ -239,9 +236,8 @@ internal object LinkTubeProfileStore {
         // Keep the profile private until every requested profile field and social link is saved.
         val payload = buildJsonObject {
             put("id", JsonPrimitive(userId))
-            put("username", JsonPrimitive(username.lowercase()))
-            put("display_name", JsonPrimitive(displayName))
             put("channel_name", JsonPrimitive(channelName))
+            put("profession", JsonPrimitive(profession))
             put("bio", JsonPrimitive(bio))
             put("avatar_url", avatarUrl?.let { JsonPrimitive(it) } ?: JsonNull)
             put("country", JsonPrimitive(country))
@@ -323,12 +319,11 @@ internal fun LinkTubeProfileEditorScreen(
     initialLinks: List<LinkTubeSocialLink>, isFirstSetup: Boolean,
     onBack: () -> Unit, onSaved: (LinkTubeProfile) -> Unit
 ) {
-    var displayName by remember(userId, initialProfile?.updatedAtKey()) {
-        mutableStateOf(initialProfile?.displayName?.takeIf { it.isNotBlank() } ?: googleName)
-    }
-    var username by remember(userId, initialProfile?.username) { mutableStateOf(initialProfile?.username.orEmpty()) }
     var channelName by remember(userId, initialProfile?.channelName) {
         mutableStateOf(initialProfile?.channelName?.takeIf { it.isNotBlank() } ?: googleName)
+    }
+    var profession by remember(userId, initialProfile?.profession) {
+        mutableStateOf(initialProfile?.profession.orEmpty())
     }
     var bio by remember(userId, initialProfile?.bio) { mutableStateOf(initialProfile?.bio.orEmpty()) }
     var country by remember(userId, initialProfile?.country) { mutableStateOf(initialProfile?.country.orEmpty()) }
@@ -344,7 +339,7 @@ internal fun LinkTubeProfileEditorScreen(
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
     val hostActivity = remember(context) { context.linkTubeActivity() }
-    val progress = listOf(displayName, username, channelName).count { it.isNotBlank() } / 3f
+    val progress = listOf(channelName, profession).count { it.isNotBlank() } / 2f
     val animatedProgress by animateFloatAsState(progress, tween(420), label = "profile-progress")
 
     Column(Modifier.fillMaxSize().background(UniverseNavy).verticalScroll(rememberScrollState())) {
@@ -378,7 +373,7 @@ internal fun LinkTubeProfileEditorScreen(
                         Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFF0C9F77)) {
                             Text("✓  GOOGLE CONNECTED", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp))
                         }
-                        Text(displayName.ifBlank { "Your creator name" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(channelName.ifBlank { "Your channel name" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(email, color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text("Google photo used automatically · no uploads", color = Color.White.copy(alpha = 0.68f), fontSize = 9.sp)
                     }
@@ -397,11 +392,9 @@ internal fun LinkTubeProfileEditorScreen(
         }
 
         Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(16.dp)) {
-            UniverseFormSection("01", "Your identity", "How people will recognise you") {
-                PremiumProfileField("DISPLAY NAME", displayName, { displayName = it }, "Your name")
-                PremiumProfileField("UNIQUE USERNAME", username, { username = it.trimStart('@').lowercase() }, "Choose @username · 3–30 characters")
-                Text("Letters, numbers, dots and underscores only.", color = Color(0xFF8FA3C6), fontSize = 10.sp)
-                PremiumProfileField("CHANNEL / CREATOR NAME", channelName, { channelName = it }, "Your creator or channel name")
+            UniverseFormSection("01", "Your identity", "Choose how viewers will recognise your channel") {
+                PremiumProfileField("CHANNEL NAME", channelName, { channelName = it }, "Your channel name")
+                PremiumProfileField("PROFESSION", profession, { profession = it.take(80) }, "e.g. Educator, Gamer, Musician")
             }
             UniverseFormSection("02", "Tell your story", "A few details make your universe yours") {
                 PremiumProfileField("ABOUT YOU", bio, { bio = it.take(500) }, "What do you create? (500 characters)", multiline = true)
@@ -459,7 +452,6 @@ internal fun LinkTubeProfileEditorScreen(
 
             Button(
                 onClick = {
-                    val cleanUsername = username.trim().removePrefix("@").lowercase()
                     val invalidSocial = socialValues.value.entries.firstOrNull { (_, raw) ->
                         raw.isNotBlank() && runCatching {
                             val candidate = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://$raw"
@@ -468,9 +460,7 @@ internal fun LinkTubeProfileEditorScreen(
                         }.getOrDefault(true)
                     }
                     when {
-                        displayName.trim().length < 2 -> error = "Add a display name with at least 2 characters."
-                        !cleanUsername.matches(Regex("^[a-z0-9_.]{3,30}$")) -> error = "Username must be 3–30 characters: letters, numbers, dots or underscores."
-                        channelName.trim().length < 2 -> error = "Add your channel or creator name."
+                        channelName.trim().length < 2 -> error = "Add a channel name with at least 2 characters."
                         website.isNotBlank() && !website.startsWith("https://", true) && !website.startsWith("http://", true) -> error = "Website must start with https:// or http://."
                         invalidSocial != null -> error = "Check the ${invalidSocial.key} link. Enter a valid URL."
                         else -> {
@@ -484,16 +474,13 @@ internal fun LinkTubeProfileEditorScreen(
                                     scope.launch {
                                         try {
                                             val avatarToSave = avatar?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                                            LinkTubeProfileStore.saveProfile(client, userId, cleanUsername, displayName.trim(), channelName.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() })
+                                            LinkTubeProfileStore.saveProfile(client, userId, channelName.trim(), profession.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() })
                                             LinkTubeProfileStore.saveSocialLinks(client, userId, socialValues.value)
                                             LinkTubeProfileStore.markProfileComplete(client, userId)
                                             android.widget.Toast.makeText(activity, "Profile submitted successfully!", android.widget.Toast.LENGTH_LONG).show()
-                                            onSaved(LinkTubeProfile(userId, cleanUsername, displayName.trim(), channelName.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() }, true))
+                                            onSaved(LinkTubeProfile(userId, channelName.trim(), profession.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() }, true))
                                         } catch (e: Exception) {
-                                            error = when {
-                                                e.message.orEmpty().contains("profiles_username_lower_unique", true) || e.message.orEmpty().contains("duplicate key", true) -> "That username is already taken. Choose another."
-                                                else -> e.message?.take(240) ?: "Could not save your profile. Please try again."
-                                            }
+                                            error = e.message?.take(240) ?: "Could not save your profile. Please try again."
                                         } finally { saving = false }
                                     }
                                 }, onDismissedWithoutReward = {
@@ -614,10 +601,12 @@ internal fun LinkTubeCreatorUniverseScreen(
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(profile.displayName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(profile.channelName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             Surface(shape = CircleShape, color = Color(0xFF1769E8)) { Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)) }
                         }
-                        Text("@${profile.username}", color = Color(0xFFD3E1F8), fontSize = 12.sp)
+                        if (profile.profession.isNotBlank()) {
+                            Text(profile.profession, color = Color(0xFFD3E1F8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
                         Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFF0C9F77)) {
                             Text("✦  CREATOR", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
                         }
@@ -696,7 +685,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         UniverseSectionCard("CREATOR BIO", profile.bio.ifBlank { "No bio added yet." })
                         UniverseSectionCard("LOCATION", profile.country.ifBlank { "Not added yet." })
                         UniverseSectionCard("WEBSITE", profile.websiteUrl ?: "Not added yet.")
-                        UniverseSectionCard("USERNAME", "@${profile.username}")
+                        UniverseSectionCard("PROFESSION", profile.profession.ifBlank { "Not added yet." })
                     }
                     else -> Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
                         UniverseSectionTitle("EXPLORE MY UNIVERSE", "Everything I create, recommend and share")
@@ -954,5 +943,5 @@ internal fun UniverseAuthRequired(onBack: () -> Unit) {
 }
 
 private fun LinkTubeProfile.updatedAtKey(): String = listOf(
-    displayName, username, channelName, bio, country, websiteUrl.orEmpty(), avatarUrl.orEmpty(), profileComplete.toString()
+    channelName, profession, bio, country, websiteUrl.orEmpty(), avatarUrl.orEmpty(), profileComplete.toString()
 ).joinToString("|")
