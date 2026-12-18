@@ -59,6 +59,17 @@ class YouTubeVideoUrlTest {
     }
 
     @Test
+    fun parsesThePublicShortsUsedInTheHomeFeed() {
+        assertEquals("grz0q-EiuyA", youtubeVideoId("https://www.youtube.com/shorts/grz0q-EiuyA"))
+        assertEquals("Lk_oI04WKpg", youtubeVideoId("https://www.youtube.com/shorts/Lk_oI04WKpg"))
+    }
+
+    @Test
+    fun doesNotTreatVimeoLinksAsYouTube() {
+        assertNull(youtubeVideoId("https://vimeo.com/76979871"))
+    }
+
+    @Test
     fun buildsThumbnailFromValidatedVideoId() {
         assertEquals(
             "https://i.ytimg.com/vi/$videoId/hqdefault.jpg",
