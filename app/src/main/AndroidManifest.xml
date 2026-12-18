@@ -17,9 +17,9 @@
         android:usesCleartextTraffic="false"
         tools:targetApi="31">
         <activity
-            android:name=".YouTubePlaybackTestActivity"
+            android:name=".YouTubePlayerActivity"
             android:exported="false"
-            android:label="YouTube playback test" />
+            android:label="YouTube Player" />
         <activity
             android:name=".MainActivity"
             android:exported="true"
