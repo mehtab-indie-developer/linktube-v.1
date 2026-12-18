@@ -2139,7 +2139,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                 .clip(RoundedCornerShape(13.dp))
                 .background(Color.Black)
         ) {
-            if (short.contentUrl.isNullOrBlank()) {
+            if (youtubeVideoId(short.contentUrl) == null) {
                 Image(
                     painter = painterResource(short.thumbnail),
                     contentDescription = short.title,
@@ -2148,7 +2148,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                 )
             } else {
                 AsyncImage(
-                    model = if (youtubeVideoId(short.contentUrl) != null) youtubeThumbnailUrl(short.contentUrl) else null,
+                    model = youtubeThumbnailUrl(short.contentUrl),
                     contentDescription = short.title,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
@@ -2236,7 +2236,7 @@ private fun LinkTubeVideoCard(
                     .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                     .background(Color.Black)
             ) {
-                if (video.contentUrl.isNullOrBlank()) {
+                if (youtubeVideoId(video.contentUrl) == null) {
                     Image(
                         painter = painterResource(video.thumbnail),
                         contentDescription = "${video.title} thumbnail",
@@ -2245,7 +2245,7 @@ private fun LinkTubeVideoCard(
                     )
                 } else {
                     AsyncImage(
-                        model = if (youtubeVideoId(video.contentUrl) != null) youtubeThumbnailUrl(video.contentUrl) else null,
+                        model = youtubeThumbnailUrl(video.contentUrl),
                         contentDescription = "${video.title} thumbnail",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
