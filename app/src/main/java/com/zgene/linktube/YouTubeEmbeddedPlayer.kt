@@ -13,6 +13,10 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
+import androidx.media3.common.MediaItem
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.AspectRatioFrameLayout
+import androidx.media3.ui.PlayerView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -51,9 +55,62 @@ private data class LinkTubeVideoTarget(
  * Official public embeds are used where providers publish them. Other URLs
  * remain inside LinkTube so the platform's own web player can handle playback.
  */
-@SuppressLint("SetJavaScriptEnabled")
 @Composable
 internal fun LinkTubeVideoPlayer(
+    url: String,
+    modifier: Modifier = Modifier
+) {
+    if (isDirectMediaUrl(url)) {
+        LinkTubeDirectMediaPlayer(url = url, modifier = modifier)
+    } else {
+        LinkTubeEmbeddedWebPlayer(url = url, modifier = modifier)
+    }
+}
+
+@Composable
+private fun LinkTubeDirectMediaPlayer(
+    url: String,
+    modifier: Modifier = Modifier
+) {
+    val context = LocalContext.current
+    val player = remember(url) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(url.trim()))
+            playWhenReady = true
+            prepare()
+        }
+    }
+    DisposableEffect(player) {
+        onDispose {
+            player.release()
+        }
+    }
+    AndroidView(
+        modifier = modifier.background(Color.Black),
+        factory = { viewContext ->
+            PlayerView(viewContext).apply {
+                setBackgroundColor(android.graphics.Color.BLACK)
+                useController = true
+                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                keepScreenOn = true
+                player = player
+            }
+        },
+        update = { view ->
+            if (view.player !== player) view.player = player
+        }
+    )
+}
+
+private fun isDirectMediaUrl(rawUrl: String): Boolean {
+    val path = runCatching { Uri.parse(rawUrl.trim()).path.orEmpty() }.getOrDefault("")
+    return path.substringAfterLast('.', "").lowercase(Locale.ROOT) in
+        setOf("mp4", "m4v", "webm", "mov", "3gp")
+}
+
+@SuppressLint("SetJavaScriptEnabled")
+@Composable
+private fun LinkTubeEmbeddedWebPlayer(
     url: String,
     modifier: Modifier = Modifier
 ) {
