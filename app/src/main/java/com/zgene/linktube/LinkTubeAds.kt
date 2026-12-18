@@ -16,6 +16,17 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -191,12 +202,12 @@ internal object LinkTubeAds {
             }
     }
 
-    fun showRewarded(activity: Activity, onRewardEarned: (Int, String) -> Unit) {
+    fun showRewarded(activity: Activity, onRewardEarned: (Int, String) -> Unit): Boolean {
         val ad = rewardedAd
         if (ad == null) {
             loadRewarded(activity.applicationContext)
             Toast.makeText(activity, "Rewarded ad is still loading. Please try again.", Toast.LENGTH_SHORT).show()
-            return
+            return false
         }
 
         rewardedAd = null
@@ -211,13 +222,15 @@ internal object LinkTubeAds {
             }
         }
 
-        runCatching {
+        val showResult = runCatching {
             ad.show(activity) { rewardItem ->
                 onRewardEarned(rewardItem.amount, rewardItem.type)
             }
-        }.onFailure {
+        }
+        showResult.onFailure {
             loadRewarded(activity.applicationContext)
         }
+        return showResult.isSuccess
     }
 }
 
@@ -391,33 +404,82 @@ fun LinkTubeNativeAdCard(modifier: Modifier = Modifier) {
 }
 
 @Composable
-fun LinkTubeRewardedAdAction(label: String, modifier: Modifier = Modifier) {
+fun LinkTubeRewardedAdAction(
+    @Suppress("UNUSED_PARAMETER") videoId: String,
+    used: Boolean,
+    onUsed: () -> Unit,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val activity = remember(context) { context.linkTubeActivity() }
     val adReady = LinkTubeAds.isRewardedAdReady
+    val pulse = rememberInfiniteTransition(label = "creatorSupportPulse")
+    val scale by pulse.animateFloat(
+        initialValue = 1f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "creatorSupportScale"
+    )
+    val glow by pulse.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "creatorSupportGlow"
+    )
 
     Button(
         onClick = {
             activity?.let { host ->
-                LinkTubeAds.showRewarded(host) { amount, type ->
+                val started = LinkTubeAds.showRewarded(host) { amount, type ->
                     Toast.makeText(
                         host,
                         "Test reward received: " + amount + " " + type,
                         Toast.LENGTH_LONG
                     ).show()
                 }
+                if (started) onUsed()
             }
         },
-        enabled = adReady && activity != null,
-        modifier = modifier,
-        shape = RoundedCornerShape(10.dp),
-        colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF075CE5)),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 9.dp)
+        enabled = !used && adReady && activity != null,
+        modifier = modifier
+            .graphicsLayer {
+                val animatedScale = if (used) 1f else scale
+                scaleX = animatedScale
+                scaleY = animatedScale
+            }
+            .background(
+                Brush.horizontalGradient(
+                    listOf(Color(0xFF075CE5), Color(0xFFE53945))
+                ),
+                RoundedCornerShape(12.dp)
+            )
+            .border(
+                width = 1.5.dp,
+                color = Color.White.copy(alpha = if (used) 0.35f else glow),
+                shape = RoundedCornerShape(12.dp)
+            ),
+        shape = RoundedCornerShape(12.dp),
+        colors = ButtonDefaults.buttonColors(
+            containerColor = Color.Transparent,
+            disabledContainerColor = Color(0xFF9AA4B2)
+        ),
+        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
     ) {
         Text(
-            if (adReady) label else "Rewarded ad loading…",
+            when {
+                used -> "✓  Thanks for supporting this creator"
+                adReady -> "▶  Watch an ad to support this creator"
+                else -> "Preparing support ad…"
+            },
             color = Color.White,
-            fontSize = 10.sp
+            fontSize = 12.sp,
+            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
         )
     }
 }
