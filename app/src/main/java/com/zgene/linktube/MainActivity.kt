@@ -2495,7 +2495,7 @@ private fun LinkTubeVideoWatchScreen(
 
 
             LinkTubeRewardedAdAction(
-                videoId = video.id,
+                videoId = video.id.toString(),
                 used = supportAdUsed,
                 onUsed = { supportAdUsed = true },
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
