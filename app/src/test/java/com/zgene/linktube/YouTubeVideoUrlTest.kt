@@ -52,7 +52,7 @@ class YouTubeVideoUrlTest {
     @Test
     fun rejectsInvalidSchemesAndMalformedIds() {
         assertNull(youtubeVideoId("javascript://youtube.com/watch?v=$videoId"))
-        assertNull(youtubeVideoId("https://www.youtube.com/watch?v=not-a-video"))
+        assertNull(youtubeVideoId("https://www.youtube.com/watch?v=not-a-video!"))
         assertNull(youtubeVideoId("not a url"))
         assertNull(youtubeVideoId(null))
         assertNull(youtubeVideoId(""))
