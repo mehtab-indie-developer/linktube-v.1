@@ -4095,7 +4095,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
 }
 
 
-@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
+@androidx.media3.common.util.UnstableApi
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShortsPage(
