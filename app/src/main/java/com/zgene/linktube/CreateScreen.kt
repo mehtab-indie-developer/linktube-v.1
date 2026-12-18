@@ -167,7 +167,6 @@ internal fun LinkTubeCreateScreen(
     }
     val channelName = remember {
         sessionPrefs.getString("channel_name", null)
-            ?: sessionPrefs.getString("display_name", null)
             ?: profilePrefs.getString("channel_name", null)
             ?: ""
     }
