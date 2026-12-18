@@ -104,26 +104,9 @@ private fun DownloaderToolInfo() {
 }
 @Composable
 private fun ConverterToolInfo() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Choose a video, select an audio format and create an audio file.", color = OpenMuted, fontSize = 13.sp)
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.VideoFile, contentDescription = null)
-            Text("  SELECT VIDEO")
-        }
-        Text("Output format: MP3 / WAV", color = OpenInk, fontWeight = FontWeight.SemiBold)
-        OutputAdNotice("▶ Watch Ad & Convert", "Complete the rewarded ad to convert and download your audio.")
-    }
+    LinkTubeConverterScreen()
 }
-
 @Composable
 private fun RemixToolInfo() {
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Add audio tracks, trim each track, set its position and volume. Tracks play simultaneously.", color = OpenMuted, fontSize = 13.sp)
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-            Icon(Icons.Filled.MusicNote, contentDescription = null)
-            Text("  ADD AUDIO TRACK")
-        }
-        Text("Your track timeline and mix controls will appear here.", color = OpenMuted, fontSize = 12.sp)
-        OutputAdNotice("▶ Watch Ad & Export", "Complete the rewarded ad to export your music mix.")
-    }
+    LinkTubeRemixScreen()
 }
