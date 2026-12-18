@@ -250,26 +250,35 @@ internal object LinkTubeAds {
         rewardedAd = null
         isRewardedAdReady = false
         var rewardEarned = false
+        var failureNotified = false
+        val notifyUnrewardedOnce = {
+            if (!rewardEarned && !failureNotified) {
+                failureNotified = true
+                onDismissedWithoutReward()
+            }
+        }
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
-                if (!rewardEarned) onDismissedWithoutReward()
+                notifyUnrewardedOnce()
                 loadRewarded(activity.applicationContext)
             }
 
             override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
-                onDismissedWithoutReward()
+                notifyUnrewardedOnce()
                 loadRewarded(activity.applicationContext)
             }
         }
 
         val showResult = runCatching {
             ad.show(activity) { rewardItem ->
-                rewardEarned = true
-                onRewardEarned(rewardItem.amount, rewardItem.type)
+                if (!rewardEarned) {
+                    rewardEarned = true
+                    onRewardEarned(rewardItem.amount, rewardItem.type)
+                }
             }
         }
         showResult.onFailure {
-            onDismissedWithoutReward()
+            notifyUnrewardedOnce()
             loadRewarded(activity.applicationContext)
         }
         return showResult.isSuccess
