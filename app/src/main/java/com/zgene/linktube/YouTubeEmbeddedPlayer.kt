@@ -417,13 +417,13 @@ private fun createLinkTubeVideoTarget(
             .appendQueryParameter("enablejsapi", "1")
             .appendQueryParameter("controls", "1")
             .appendQueryParameter("rel", "0")
-            .appendQueryParameter("origin", "https://www.youtube.com")
+            .appendQueryParameter("origin", "https://com.zgene.linktube")
             .build()
             .toString()
-        // YouTube's embedded player expects a real HTTP referrer. Loading the
-        // iframe from a YouTube base URL supplies a valid origin/referrer;
-        // a fabricated Android package-name Referer can trigger error 153
-        // and cause audio-only/black video behavior in WebView.
+        // YouTube requires the installed app ID in the HTTP Referer. For HTML
+        // loaded with WebView.loadDataWithBaseURL, this base URL supplies that
+        // identity. Using youtube.com here identifies the wrong application and
+        // can cause YouTube player error 153 (black video / no playback).
         val html = """
             <!doctype html>
             <html>
@@ -451,7 +451,7 @@ private fun createLinkTubeVideoTarget(
             platformName = "YouTube",
             sourceUrl = sourceUrl,
             html = html,
-            baseUrl = "https://www.youtube.com/"
+            baseUrl = "https://com.zgene.linktube/"
         )
     }
 
