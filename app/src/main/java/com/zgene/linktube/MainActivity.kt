@@ -2148,7 +2148,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                 )
             } else {
                 AsyncImage(
-                    model = youtubeVideoId(short.contentUrl) != null ? youtubeThumbnailUrl(short.contentUrl) : null,
+                    model = if (youtubeVideoId(short.contentUrl) != null) youtubeThumbnailUrl(short.contentUrl) else null,
                     contentDescription = short.title,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
@@ -2245,7 +2245,7 @@ private fun LinkTubeVideoCard(
                     )
                 } else {
                     AsyncImage(
-                        model = youtubeVideoId(video.contentUrl) != null ? youtubeThumbnailUrl(video.contentUrl) : null,
+                        model = if (youtubeVideoId(video.contentUrl) != null) youtubeThumbnailUrl(video.contentUrl) else null,
                         contentDescription = "${video.title} thumbnail",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
