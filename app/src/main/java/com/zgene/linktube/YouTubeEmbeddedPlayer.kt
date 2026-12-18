@@ -435,62 +435,26 @@ private fun createLinkTubeVideoTarget(
     val youtubeId = youtubeVideoId(sourceUrl)
     if (youtubeId != null) {
         val appOrigin = "https://${BuildConfig.APPLICATION_ID.lowercase(Locale.ROOT)}"
-        // The app ID must be sent as the WebView Referer. loadDataWithBaseURL
-        // supplies it for the YouTube IFrame API script and its player iframe.
-        val html = """
-            <!doctype html>
-            <html>
-            <head>
-              <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-              <meta name="referrer" content="strict-origin-when-cross-origin">
-              <style>
-                html, body, #player {
-                  width: 100%; height: 100%; margin: 0; padding: 0;
-                  overflow: hidden; background: #000;
-                }
-                #player iframe {
-                  position: absolute; inset: 0; width: 100%; height: 100%;
-                  border: 0; background: #000;
-                }
-              </style>
-            </head>
-            <body>
-              <div id="player"></div>
-              <script>
-                function onYouTubeIframeAPIReady() {
-                  new YT.Player('player', {
-                    width: '100%',
-                    height: '100%',
-                    videoId: '$youtubeId',
-                    playerVars: {
-                      autoplay: 0,
-                      playsinline: 1,
-                      enablejsapi: 1,
-                      controls: 1,
-                      rel: 0,
-                      origin: '$appOrigin'
-                    },
-                    events: {
-                      onReady: function() {
-                        console.info('LINKTUBE_YT_READY');
-                      },
-                      onError: function(event) {
-                        console.error('LINKTUBE_YT_ERROR:' + event.data);
-                      }
-                    }
-                  });
-                }
-              </script>
-              <script src="https://www.youtube.com/iframe_api"></script>
-            </body>
-            </html>
-        """.trimIndent()
+        // YouTube's direct WebView embed route requires the app identity in the
+        // HTTP Referer header. This avoids a local script-generated player page.
+        val embedUrl = Uri.Builder()
+            .scheme("https")
+            .authority("www.youtube.com")
+            .appendPath("embed")
+            .appendPath(youtubeId)
+            .appendQueryParameter("autoplay", "0")
+            .appendQueryParameter("controls", "1")
+            .appendQueryParameter("playsinline", "1")
+            .appendQueryParameter("rel", "0")
+            .build()
+            .toString()
+
         return LinkTubeVideoTarget(
             key = "youtube:" + youtubeId,
             platformName = "YouTube",
             sourceUrl = sourceUrl,
-            html = html,
-            baseUrl = "$appOrigin/"
+            pageUrl = embedUrl,
+            headers = mapOf("Referer" to "$appOrigin/")
         )
     }
 
