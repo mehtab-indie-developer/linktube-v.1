@@ -1,6 +1,8 @@
 package com.zgene.linktube
 
 import android.content.Context
+import android.content.ContextWrapper
+import android.net.Uri
 import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
@@ -9,6 +11,9 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
+import android.view.ViewGroup
+import android.widget.FrameLayout
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
@@ -18,6 +23,8 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -191,6 +198,18 @@ private val platforms = listOf(
     LinkTubePlatform("Josh", "J", Color(0xFFFF6A00), "https://myjosh.in")
 )
 
+private fun buildPlatformVideoSearchUrl(platform: LinkTubePlatform, title: String): String {
+    val query = Uri.encode(title)
+    return when (platform.name.lowercase()) {
+        "youtube" -> "https://www.youtube.com/results?search_query=$query"
+        "instagram" -> "https://www.instagram.com/explore/search/keyword/?q=$query"
+        "facebook" -> "https://www.facebook.com/search/videos/?q=$query"
+        "tiktok" -> "https://www.tiktok.com/search?q=$query"
+        "twitch" -> "https://www.twitch.tv/search?term=$query"
+        else -> platform.url
+    }
+}
+
 private data class DemoVideo(
     val id: Int,
     val creator: String,
@@ -323,6 +342,12 @@ private fun LinkTubeRoot() {
         browserReturnTab = activeTab
         browserPlatform = platform
         browserStartUrl = platform.url
+    }
+    val openDemoVideo: (String, String) -> Unit = { source, title ->
+        val platform = platforms.firstOrNull { it.name.equals(source, ignoreCase = true) } ?: platforms.first()
+        browserReturnTab = activeTab
+        browserPlatform = platform
+        browserStartUrl = buildPlatformVideoSearchUrl(platform, title)
     }
 
     LaunchedEffect(Unit) {
@@ -476,7 +501,8 @@ private fun LinkTubeRoot() {
                         onQueryChange = { searchQuery = it },
                         videos = demoVideos,
                         onBack = { activeTab = "Home" },
-                        onPlatformClick = openPlatform
+                        onPlatformClick = openPlatform,
+                        onVideoClick = { video -> openDemoVideo(video.source, video.title) }
                     )
                 } else {
                     Column(
@@ -519,15 +545,22 @@ private fun LinkTubeRoot() {
                                         item {
                                             LinkTubeVideoCard(
                                                 video = visible.first(),
-                                                onPlatformClick = openPlatform
+                                                onPlatformClick = openPlatform,
+                                                onVideoClick = { openDemoVideo(visible.first().source, visible.first().title) }
                                             )
                                         }
                                     }
-                                    item { ShortsStrip(onSeeAll = { activeTab = "Shorts" }) }
+                                    item {
+                                        ShortsStrip(
+                                            onSeeAll = { activeTab = "Shorts" },
+                                            onShortClick = { short -> openDemoVideo("YouTube", short.title) }
+                                        )
+                                    }
                                     items(visible.drop(1), key = { it.id }) { video ->
                                         LinkTubeVideoCard(
                                             video = video,
-                                            onPlatformClick = openPlatform
+                                            onPlatformClick = openPlatform,
+                                            onVideoClick = { openDemoVideo(video.source, video.title) }
                                         )
                                     }
                                     if (visible.isEmpty()) {
@@ -544,7 +577,7 @@ private fun LinkTubeRoot() {
                                     }
                                 }
                             }
-                            "Shorts" -> ShortsPage()
+                            "Shorts" -> ShortsPage(onShortClick = { short -> openDemoVideo("YouTube", short.title) })
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
@@ -948,7 +981,7 @@ private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
 }
 
 @Composable
-private fun ShortsStrip(onSeeAll: () -> Unit) {
+private fun ShortsStrip(onSeeAll: () -> Unit, onShortClick: (DemoShort) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = LinkRed, modifier = Modifier.size(21.dp))
@@ -965,7 +998,7 @@ private fun ShortsStrip(onSeeAll: () -> Unit) {
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
             items(demoShorts, key = { it.id }) { short ->
-                ShortsCard(short = short, modifier = Modifier.width(118.dp))
+                ShortsCard(short = short, modifier = Modifier.width(118.dp), onClick = { onShortClick(short) })
             }
         }
     }
@@ -974,9 +1007,10 @@ private fun ShortsStrip(onSeeAll: () -> Unit) {
 @Composable
 private fun ShortsCard(
     short: DemoShort,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
 ) {
-    Column(modifier = modifier) {
+    Column(modifier = modifier.clickable(onClick = onClick)) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1068,7 +1102,8 @@ private fun RatingStars(rating: Int?, fontSize: Int = 13) {
 @Composable
 private fun LinkTubeVideoCard(
     video: DemoVideo,
-    onPlatformClick: (LinkTubePlatform) -> Unit
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    onVideoClick: (DemoVideo) -> Unit
 ) {
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -1084,6 +1119,7 @@ private fun LinkTubeVideoCard(
                     .aspectRatio(16f / 9f)
                     .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                     .background(Color.Black)
+                    .clickable { onVideoClick(video) }
             ) {
                 Image(
                     painter = painterResource(video.thumbnail),
@@ -1279,7 +1315,8 @@ private fun LinkTubeSearchScreen(
     onQueryChange: (String) -> Unit,
     videos: List<DemoVideo>,
     onBack: () -> Unit,
-    onPlatformClick: (LinkTubePlatform) -> Unit
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    onVideoClick: (DemoVideo) -> Unit
 ) {
     val normalizedQuery = query.trim()
     val queryTerms = normalizedQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -1393,7 +1430,8 @@ private fun LinkTubeSearchScreen(
                 items(results, key = { it.id }) { video ->
                     LinkTubeVideoCard(
                         video = video,
-                        onPlatformClick = onPlatformClick
+                        onPlatformClick = onPlatformClick,
+                        onVideoClick = onVideoClick
                     )
                 }
             }
@@ -1512,7 +1550,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
 
 
 @Composable
-private fun ShortsPage() {
+private fun ShortsPage(onShortClick: (DemoShort) -> Unit) {
     Column(
         modifier = Modifier.fillMaxSize().background(PageBackground)
     ) {
@@ -1531,7 +1569,11 @@ private fun ShortsPage() {
                     horizontalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
                     rowShorts.forEach { short ->
-                        ShortsCard(short = short, modifier = Modifier.weight(1f))
+                        ShortsCard(
+                            short = short,
+                            modifier = Modifier.weight(1f),
+                            onClick = { onShortClick(short) }
+                        )
                     }
                     if (rowShorts.size == 1) {
                         Spacer(modifier = Modifier.weight(1f))
@@ -1581,6 +1623,57 @@ private fun OfflineNotice(onRetry: (() -> Unit)? = null) {
     }
 }
 
+private tailrec fun Context.findBrowserActivity(): ComponentActivity? = when (this) {
+    is ComponentActivity -> this
+    is ContextWrapper -> baseContext.findBrowserActivity()
+    else -> null
+}
+
+private class LinkTubeBrowserChromeClient(
+    private val activity: ComponentActivity,
+    private val onFullscreenChanged: (Boolean) -> Unit
+) : WebChromeClient() {
+    private var fullscreenView: View? = null
+    private var fullscreenCallback: WebChromeClient.CustomViewCallback? = null
+
+    val isFullscreen: Boolean get() = fullscreenView != null
+
+    override fun onShowCustomView(view: View, callback: WebChromeClient.CustomViewCallback) {
+        if (fullscreenView != null) {
+            callback.onCustomViewHidden()
+            return
+        }
+        val root = activity.findViewById<FrameLayout>(android.R.id.content)
+        fullscreenView = view
+        fullscreenCallback = callback
+        view.setBackgroundColor(android.graphics.Color.BLACK)
+        root.addView(view, FrameLayout.LayoutParams(
+            ViewGroup.LayoutParams.MATCH_PARENT,
+            ViewGroup.LayoutParams.MATCH_PARENT
+        ))
+        WindowInsetsControllerCompat(activity.window, activity.window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+        onFullscreenChanged(true)
+    }
+
+    override fun onHideCustomView() = exitFullscreen()
+
+    fun exitFullscreen() {
+        val view = fullscreenView ?: return
+        runCatching { activity.findViewById<FrameLayout>(android.R.id.content).removeView(view) }
+        fullscreenView = null
+        runCatching { fullscreenCallback?.onCustomViewHidden() }
+        fullscreenCallback = null
+        runCatching {
+            WindowInsetsControllerCompat(activity.window, activity.window.decorView)
+                .show(WindowInsetsCompat.Type.systemBars())
+        }
+        onFullscreenChanged(false)
+    }
+}
+
 @Composable
 private fun LinkTubeBrowser(
     platform: LinkTubePlatform?,
@@ -1588,20 +1681,33 @@ private fun LinkTubeBrowser(
     online: Boolean,
     onBack: () -> Unit
 ) {
+    val context = LocalContext.current
+    val hostActivity = remember(context) { context.findBrowserActivity() }
     var address by remember(startUrl) { mutableStateOf(startUrl) }
     var webView by remember { mutableStateOf<WebView?>(null) }
     var loading by remember { mutableStateOf(true) }
     var pageError by remember { mutableStateOf(false) }
-
-    BackHandler(enabled = true) {
-        if (webView?.canGoBack() == true) webView?.goBack() else onBack()
+    var isFullscreen by remember { mutableStateOf(false) }
+    val chromeClient = remember(hostActivity) {
+        hostActivity?.let { activity -> LinkTubeBrowserChromeClient(activity) { isFullscreen = it } }
     }
 
-    DisposableEffect(Unit) {
+    BackHandler(enabled = true) {
+        when {
+            chromeClient?.isFullscreen == true -> chromeClient.exitFullscreen()
+            webView?.canGoBack() == true -> webView?.goBack()
+            else -> onBack()
+        }
+    }
+
+    DisposableEffect(webView, chromeClient) {
         onDispose {
+            chromeClient?.exitFullscreen()
             CookieManager.getInstance().flush()
             webView?.let { view ->
                 runCatching { view.stopLoading() }
+                runCatching { view.loadUrl("about:blank") }
+                runCatching { view.removeAllViews() }
                 runCatching { view.destroy() }
             }
         }
@@ -1675,9 +1781,13 @@ private fun LinkTubeBrowser(
                 modifier = Modifier.fillMaxSize(),
                 factory = { viewContext ->
                     WebView(viewContext).apply {
+                        setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                        isFocusable = true
+                        isFocusableInTouchMode = true
                         settings.javaScriptEnabled = true
                         settings.domStorageEnabled = true
                         settings.loadsImagesAutomatically = true
+                        settings.mediaPlaybackRequiresUserGesture = false
                         settings.allowFileAccess = false
                         settings.allowContentAccess = false
                         settings.javaScriptCanOpenWindowsAutomatically = false
@@ -1686,7 +1796,7 @@ private fun LinkTubeBrowser(
                         }
                         CookieManager.getInstance().setAcceptCookie(true)
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                        webChromeClient = WebChromeClient()
+                        webChromeClient = chromeClient ?: WebChromeClient()
                         webViewClient = object : WebViewClient() {
                             override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
                                 loading = true
@@ -1717,6 +1827,15 @@ private fun LinkTubeBrowser(
                                     loading = false
                                     pageError = true
                                 }
+                            }
+
+                            override fun onRenderProcessGone(
+                                view: WebView?,
+                                detail: android.webkit.RenderProcessGoneDetail?
+                            ): Boolean {
+                                loading = false
+                                pageError = true
+                                return true
                             }
                         }
                         webView = this
