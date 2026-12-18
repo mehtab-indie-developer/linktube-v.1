@@ -8,6 +8,7 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.view.View
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -52,7 +53,7 @@ internal fun YouTubeEmbeddedPlayer(
             .authority("www.youtube.com")
             .appendPath("embed")
             .appendPath(videoId)
-            .appendQueryParameter("autoplay", "1")
+            .appendQueryParameter("autoplay", "0")
             .appendQueryParameter("playsinline", "1")
             .appendQueryParameter("controls", "1")
             .appendQueryParameter("rel", "0")
@@ -68,6 +69,10 @@ internal fun YouTubeEmbeddedPlayer(
         WebView(context).apply {
             tag = videoId
             setBackgroundColor(android.graphics.Color.BLACK)
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            isFocusable = true
+            isFocusableInTouchMode = true
+            overScrollMode = View.OVER_SCROLL_NEVER
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
 
@@ -77,7 +82,7 @@ internal fun YouTubeEmbeddedPlayer(
             settings.useWideViewPort = true
             settings.loadWithOverviewMode = true
             settings.domStorageEnabled = true
-            settings.mediaPlaybackRequiresUserGesture = false
+            settings.mediaPlaybackRequiresUserGesture = true
             settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             settings.setSupportMultipleWindows(false)
             settings.allowFileAccess = false
