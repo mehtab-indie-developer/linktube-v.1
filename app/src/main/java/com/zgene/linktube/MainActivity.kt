@@ -271,16 +271,24 @@ private data class DemoVideo(
 }
 
 private val demoVideos = listOf(
-    DemoVideo(101, "Blender", "Big Buck Bunny 4K", "YouTube video", "External source", "All", "YouTube", "YouTube", false, Color(0xFF173B5C), Color(0xFF368BD6), R.drawable.home_featured, R.drawable.home_featured, listOf(0, 0, 0, 0, 0), listOf("YouTube"), contentUrl = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"),
-    DemoVideo(102, "Blender", "Sintel — Blender Open Movie", "YouTube video", "External source", "All", "YouTube", "YouTube", false, Color(0xFF442047), Color(0xFFB64C77), R.drawable.short_creator, R.drawable.home_featured, listOf(0, 0, 0, 0, 0), listOf("YouTube"), contentUrl = "https://www.youtube.com/watch?v=eRsGyueVLvQ"),
-    DemoVideo(103, "Blender", "Tears of Steel", "YouTube video", "External source", "All", "YouTube", "YouTube", false, Color(0xFF1C3447), Color(0xFF497B9D), R.drawable.thumbnail_tech, R.drawable.home_featured, listOf(0, 0, 0, 0, 0), listOf("YouTube"), contentUrl = "https://www.youtube.com/watch?v=R6MlUcmOul8"),
-    DemoVideo(104, "Blender", "Elephants Dream", "YouTube video", "External source", "All", "YouTube", "YouTube", false, Color(0xFF3F3E2A), Color(0xFF9A884F), R.drawable.short_gaming, R.drawable.home_featured, listOf(0, 0, 0, 0, 0), listOf("YouTube"), contentUrl = "https://www.youtube.com/watch?v=TLkA0RELQ1g"),
-    DemoVideo(105, "Blender", "Spring — Blender Open Movie", "YouTube video", "External source", "All", "YouTube", "YouTube", false, Color(0xFF16483F), Color(0xFF459A7E), R.drawable.short_kitten, R.drawable.home_featured, listOf(0, 0, 0, 0, 0), listOf("YouTube"), contentUrl = "https://www.youtube.com/watch?v=WhWc3b3KhnY"),
-    DemoVideo(1, "LinkTube Creators", "Welcome to LinkTube — discover more in one place", "24K views", "1 hour ago", "All", "YouTube", "12:45", false, Color(0xFF172C56), Color(0xFF287CEB), R.drawable.home_featured, R.drawable.linktube_mark, listOf(1, 2, 5, 18, 86), listOf("YouTube", "Instagram", "TikTok")),
-    DemoVideo(2, "GameVerse", "The biggest gaming moments you should not miss", "18K views", "3 hours ago", "Gaming", "Instagram", "18:20", false, Color(0xFF421B67), Color(0xFFD13A62), R.drawable.short_gaming, R.drawable.short_gaming, listOf(6, 12, 68, 24, 8), listOf("YouTube", "Instagram", "Facebook", "TikTok")),
-    DemoVideo(3, "Music Studio", "Live music and performances from around the world", "8.6K watching", "Live now", "Live", "Twitch", "LIVE", true, Color(0xFF6C235A), Color(0xFFEA625D), R.drawable.short_creator, R.drawable.short_creator, listOf(1, 3, 14, 42, 18), listOf("YouTube", "Twitch", "Instagram")),
-    DemoVideo(4, "Pet World", "Cute pets and funny animal moments", "5.2K views", "Yesterday", "Animals", "Facebook", "09:16", false, Color(0xFF11625A), Color(0xFF54AA99), R.drawable.short_kitten, R.drawable.short_kitten, listOf(0, 5, 18, 61, 16), listOf("YouTube", "Facebook", "Instagram")),
-    DemoVideo(5, "Tech Daily", "The technology stories everyone is talking about", "32K views", "2 days ago", "Technology", "YouTube", "14:08", false, Color(0xFF123C70), Color(0xFF17A7C8), R.drawable.thumbnail_tech, R.drawable.home_featured, listOf(1, 6, 20, 36, 30), listOf("YouTube", "X", "LinkedIn"))
+    DemoVideo(
+        101,
+        "Blender Foundation",
+        "Big Buck Bunny — YouTube playback test",
+        "YouTube test video",
+        "Test source",
+        "All",
+        "YouTube",
+        "10:34",
+        false,
+        Color(0xFF173B5C),
+        Color(0xFF368BD6),
+        R.drawable.home_featured,
+        R.drawable.home_featured,
+        listOf(0, 0, 0, 0, 0),
+        listOf("YouTube"),
+        contentUrl = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+    )
 )
  
 private data class DemoPlaylist(
@@ -385,16 +393,18 @@ private data class DemoShort(
 }
 
 private val demoShorts = listOf(
-    DemoShort(101, "YouTube creator", "Full Body Home Workout NO Equipment", "YouTube Short", "External source", R.drawable.short_creator, R.drawable.short_creator, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/aCEoU4WyK8o"),
-    DemoShort(102, "YouTube creator", "My go to Full Body Workout. No equipment. Anywhere", "YouTube Short", "External source", R.drawable.short_gaming, R.drawable.short_gaming, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/_P63NrBN49U"),
-    DemoShort(103, "YouTube creator", "HOME WORKOUT TO LOSE BELLY AND ARMS FAT FAST BY KIAT JUD DAI DANCE WORKOUT", "YouTube Short", "External source", R.drawable.short_creator, R.drawable.short_creator, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/kpUH4moLcHg"),
-    DemoShort(104, "Steve Backshall", "Steve Backshall", "YouTube Short", "External source", R.drawable.short_kitten, R.drawable.short_kitten, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/G5VGSkVKjfE"),
-    DemoShort(105, "Helen Glover", "Helen Glover", "YouTube Short", "External source", R.drawable.short_creator, R.drawable.short_creator, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/dVcAbfAlqT8"),
-    DemoShort(106, "YouTube creator", "Olympic Spirit", "YouTube Short", "External source", R.drawable.short_gaming, R.drawable.short_gaming, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/_ne7Fj31a60"),
-    DemoShort(107, "Figure Skating", "Keep Going — Figure Skating", "YouTube Short", "External source", R.drawable.short_creator, R.drawable.short_creator, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/Tg2s3oTLEOU"),
-    DemoShort(108, "BBC Earth", "BBC Earth — Whales", "YouTube Short", "External source", R.drawable.short_kitten, R.drawable.short_kitten, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/hjRxVjVK6kI"),
-    DemoShort(109, "BBC Earth", "BBC Earth — Wildlife", "YouTube Short", "External source", R.drawable.short_kitten, R.drawable.short_kitten, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/Lk_oI04WKpg"),
-    DemoShort(110, "YouTube creator", "3D Dog and Cat Animation", "YouTube Short", "External source", R.drawable.short_kitten, R.drawable.short_kitten, listOf("YouTube"), listOf(0, 0, 0, 0, 0), contentUrl = "https://www.youtube.com/shorts/XJ7yQIK_x3U")
+    DemoShort(
+        101,
+        "Blender Foundation",
+        "Big Buck Bunny — Shorts player test",
+        "YouTube test video",
+        "Test source",
+        R.drawable.short_creator,
+        R.drawable.short_creator,
+        listOf("YouTube"),
+        listOf(0, 0, 0, 0, 0),
+        contentUrl = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+    )
 )
 
 private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
