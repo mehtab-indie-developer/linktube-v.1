@@ -60,7 +60,8 @@ internal fun YouTubeEmbeddedPlayer(
             .toString()
     }
     val appReferer = remember(context) { "https://${context.packageName.lowercase()}" }
-    val requestHeaders = remember(appReferer) { mapOf("Referer" to appReferer) }    val loadErrorState = remember(videoId) { mutableStateOf<String?>(null) }
+    val requestHeaders = remember(appReferer) { mapOf("Referer" to appReferer) }
+    val loadErrorState = remember(videoId) { mutableStateOf<String?>(null) }
     val loadError = loadErrorState.value
 
     val webView = remember(context, videoId) {
