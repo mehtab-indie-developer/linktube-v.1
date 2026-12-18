@@ -8,7 +8,6 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
-import android.widget.Toast
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -18,14 +17,18 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.RadioButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
@@ -34,20 +37,49 @@ import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URL
 import java.util.Locale
 
+private data class LinkTubeMediaCandidate(
+    val url: String,
+    val width: Int = 0,
+    val height: Int = 0,
+    val mimeType: String = ""
+) {
+    val qualityLabel: String
+        get() = if (width > 0 && height > 0) "${height}p (${width}×${height})" else "Original source"
+}
+
 /**
- * LinkTube's first working downloader path.
- * It downloads direct media URLs and HTML5 video sources exposed by a page.
- * It deliberately does not scrape private/protected streams or bypass DRM.
+ * Downloads direct media URLs and HTML5 video sources exposed by a page.
+ * Quality choices are shown only when the page exposes distinct source URLs.
+ * This does not scrape private/protected streams or bypass DRM.
  */
 @Composable
 internal fun LinkTubeDownloaderScreen() {
     val context = LocalContext.current
     val activity = remember(context) { context.linkTubeActivity() }
     var address by remember { mutableStateOf("") }
-    var detectedMedia by remember { mutableStateOf("") }
     var pageStatus by remember { mutableStateOf("Paste a direct media link or open a page containing a downloadable HTML5 video.") }
     var history by remember { mutableStateOf(emptyList<String>()) }
-    var webView by remember { mutableStateOf<WebView?>(null) }
+    val candidates = remember { mutableStateListOf<LinkTubeMediaCandidate>() }
+    var selectedUrl by remember { mutableStateOf<String?>(null) }
+
+    fun addCandidate(candidate: LinkTubeMediaCandidate) {
+        if (!isDirectMediaUrl(candidate.url)) return
+        val existingIndex = candidates.indexOfFirst { it.url == candidate.url }
+        if (existingIndex >= 0) {
+            val old = candidates[existingIndex]
+            if (candidate.width > old.width || candidate.height > old.height || old.mimeType.isBlank()) {
+                candidates[existingIndex] = candidate
+            }
+        } else {
+            candidates.add(candidate)
+        }
+        if (selectedUrl == null) selectedUrl = candidate.url
+        pageStatus = if (candidates.size > 1) {
+            "${candidates.size} accessible media sources found. Choose the source quality below."
+        } else {
+            "Video detected. Only the source actually exposed by this page is listed."
+        }
+    }
 
     val browser = remember(context) {
         WebView(context).apply {
@@ -59,35 +91,67 @@ internal fun LinkTubeDownloaderScreen() {
             webChromeClient = WebChromeClient()
             addJavascriptInterface(object {
                 @JavascriptInterface
-                fun onMediaFound(mediaUrl: String) {
+                fun onMediaFound(mediaUrl: String, width: Int, height: Int, mimeType: String) {
                     post {
-                        if (isDirectMediaUrl(mediaUrl)) {
-                            detectedMedia = mediaUrl
-                            pageStatus = "Video detected. Available source: Original quality."
-                        }
+                        addCandidate(
+                            LinkTubeMediaCandidate(
+                                url = mediaUrl,
+                                width = width.coerceAtLeast(0),
+                                height = height.coerceAtLeast(0),
+                                mimeType = mimeType
+                            )
+                        )
                     }
                 }
             }, "LinkTubeMedia")
             webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    pageStatus = "Page loaded. Looking for downloadable HTML5 video…"
-                    view.evaluateJavascript(
-                        "(function(){var a=[];document.querySelectorAll('video').forEach(function(v){if(v.currentSrc)a.push(v.currentSrc);if(v.src)a.push(v.src);v.querySelectorAll('source').forEach(function(s){if(s.src)a.push(s.src);});});a.forEach(function(u){LinkTubeMedia.onMediaFound(u);});return a.length;})();",
-                        null
-                    )
+                    pageStatus = "Page loaded. Checking for accessible HTML5 video sources…"
+                    val scanScript = """
+                        (function() {
+                          var found = [];
+                          function report(u, w, h, t) {
+                            if (!u || !/^https?:/i.test(u)) return;
+                            var key = u;
+                            if (found.indexOf(key) !== -1) return;
+                            found.push(key);
+                            LinkTubeMedia.onMediaFound(u, w || 0, h || 0, t || '');
+                          }
+                          document.querySelectorAll('video').forEach(function(v) {
+                            var w = v.videoWidth || v.width || 0;
+                            var h = v.videoHeight || v.height || 0;
+                            if (v.currentSrc) report(v.currentSrc, w, h, v.getAttribute('type') || '');
+                            if (v.src) report(v.src, w, h, v.getAttribute('type') || '');
+                            v.querySelectorAll('source').forEach(function(s) {
+                              report(s.src, w, h, s.type || '');
+                            });
+                          });
+                          return found.length;
+                        })();
+                    """.trimIndent()
+                    view.evaluateJavascript(scanScript, null)
                 }
             }
         }
     }
-    webView = browser
-    DisposableEffect(browser) { onDispose { browser.stopLoading(); browser.destroy(); webView = null } }
+    DisposableEffect(browser) {
+        onDispose {
+            browser.stopLoading()
+            browser.destroy()
+        }
+    }
+
+    val selectedCandidate = candidates.firstOrNull { it.url == selectedUrl }
 
     Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Paste a video URL or use the built-in browser. LinkTube will show only media sources it can actually access.", fontSize = 13.sp)
+        Text(
+            "Paste a direct video URL or open a webpage. LinkTube lists only direct media files the page exposes to its HTML5 player.",
+            fontSize = 13.sp
+        )
         OutlinedTextField(
             value = address,
             onValueChange = { address = it },
@@ -97,43 +161,88 @@ internal fun LinkTubeDownloaderScreen() {
             singleLine = true
         )
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(onClick = {
-                val normalized = normalizeWebUrl(address)
-                if (normalized == null) {
-                    pageStatus = "Enter a valid http or https URL."
-                } else if (isDirectMediaUrl(normalized)) {
-                    detectedMedia = normalized
-                    pageStatus = "Direct media link detected. Available source: Original quality."
-                } else {
-                    detectedMedia = ""
-                    pageStatus = "Opening page and checking for accessible HTML5 video…"
-                    browser.loadUrl(normalized)
-                }
-            }, modifier = Modifier.weight(1f)) { Text("CHECK LINK") }
-            Button(onClick = {
-                val normalized = normalizeWebUrl(address)
-                if (normalized == null) pageStatus = "Enter a valid http or https URL."
-                else browser.loadUrl(normalized)
-            }, modifier = Modifier.weight(1f)) { Text("OPEN PAGE") }
+            Button(
+                onClick = {
+                    val normalized = normalizeWebUrl(address)
+                    if (normalized == null) {
+                        pageStatus = "Enter a valid http or https URL."
+                    } else {
+                        candidates.clear()
+                        selectedUrl = null
+                        if (isDirectMediaUrl(normalized)) {
+                            addCandidate(LinkTubeMediaCandidate(normalized))
+                        } else {
+                            pageStatus = "Opening page and checking for accessible HTML5 video…"
+                            browser.loadUrl(normalized)
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("CHECK LINK") }
+            OutlinedButton(
+                onClick = {
+                    val normalized = normalizeWebUrl(address)
+                    if (normalized == null) {
+                        pageStatus = "Enter a valid http or https URL."
+                    } else {
+                        candidates.clear()
+                        selectedUrl = null
+                        pageStatus = "Opening page in LinkTube browser…"
+                        browser.loadUrl(normalized)
+                    }
+                },
+                modifier = Modifier.weight(1f)
+            ) { Text("OPEN PAGE") }
         }
 
         Text(pageStatus, fontSize = 12.sp)
-        if (detectedMedia.isNotBlank()) {
-            Text("Available quality: Original source", fontSize = 14.sp)
-            Text("LinkTube will not invent 720p/1080p options when the source does not provide them.", fontSize = 11.sp)
+        if (candidates.isNotEmpty()) {
+            Text("Available media sources", fontSize = 15.sp)
+            candidates.forEachIndexed { index, candidate ->
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RadioButton(
+                        selected = selectedUrl == candidate.url,
+                        onClick = { selectedUrl = candidate.url }
+                    )
+                    Column(Modifier.weight(1f)) {
+                        Text(
+                            if (candidates.size == 1) candidate.qualityLabel
+                            else "Source ${index + 1} · ${candidate.qualityLabel}",
+                            fontSize = 13.sp
+                        )
+                        Text(
+                            candidate.mimeType.ifBlank { Uri.parse(candidate.url).lastPathSegment ?: "Direct media file" },
+                            fontSize = 10.sp
+                        )
+                    }
+                }
+            }
+            Text(
+                "Only resolutions reported by the webpage are shown. Some pages expose just one source, and some platforms do not expose downloadable media.",
+                fontSize = 11.sp
+            )
             Button(
+                enabled = selectedCandidate != null,
                 onClick = {
+                    val mediaUrl = selectedCandidate?.url ?: return@Button
                     val host = activity
                     if (host == null) {
                         pageStatus = "Unable to start download from this screen."
                     } else {
-                        val started = LinkTubeAds.showRewarded(host, onRewardEarned = { _, _ ->
-                            enqueueLinkTubeDownload(context, detectedMedia) { message ->
-                                pageStatus = message
+                        val started = LinkTubeAds.showRewarded(
+                            host,
+                            onRewardEarned = { _, _ ->
+                                enqueueLinkTubeDownload(context, mediaUrl) { message ->
+                                    pageStatus = message
+                                }
+                            },
+                            onDismissedWithoutReward = {
+                                pageStatus = "Reward not completed. Download was not started."
                             }
-                        }, onDismissedWithoutReward = {
-                            pageStatus = "Reward not completed. Download was not started."
-                        })
+                        )
                         if (!started) pageStatus = "Rewarded ad is loading. Tap download again when it is ready."
                     }
                 },
@@ -147,27 +256,33 @@ internal fun LinkTubeDownloaderScreen() {
             factory = { browser },
             modifier = Modifier.fillMaxWidth().height(360.dp)
         )
-        Text("Downloads are saved in the device's Downloads/LinkTube folder. Protected, DRM, private or platform-restricted streams are not bypassed.", fontSize = 11.sp)
-        Button(onClick = {
-            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-            val rows = mutableListOf<String>()
-            manager.query(DownloadManager.Query()).use { cursor ->
-                val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
-                val statusColumn = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                while (cursor.moveToNext()) {
-                    val title = cursor.getString(titleColumn) ?: "LinkTube download"
-                    val state = when (cursor.getInt(statusColumn)) {
-                        DownloadManager.STATUS_PENDING -> "Waiting"
-                        DownloadManager.STATUS_RUNNING -> "Downloading"
-                        DownloadManager.STATUS_PAUSED -> "Paused"
-                        DownloadManager.STATUS_SUCCESSFUL -> "Completed"
-                        else -> "Failed"
+        Text(
+            "Downloads are saved in Downloads/LinkTube. Protected, DRM, private or platform-restricted streams are not bypassed.",
+            fontSize = 11.sp
+        )
+        Button(
+            onClick = {
+                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                val rows = mutableListOf<String>()
+                manager.query(DownloadManager.Query()).use { cursor ->
+                    val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                    val statusColumn = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                    while (cursor.moveToNext()) {
+                        val title = cursor.getString(titleColumn) ?: "LinkTube download"
+                        val state = when (cursor.getInt(statusColumn)) {
+                            DownloadManager.STATUS_PENDING -> "Waiting"
+                            DownloadManager.STATUS_RUNNING -> "Downloading"
+                            DownloadManager.STATUS_PAUSED -> "Paused"
+                            DownloadManager.STATUS_SUCCESSFUL -> "Completed"
+                            else -> "Failed"
+                        }
+                        rows.add("$title · $state")
                     }
-                    rows.add("$title · $state")
                 }
-            }
-            history = rows
-        }, modifier = Modifier.fillMaxWidth()) { Text("REFRESH DOWNLOAD HISTORY") }
+                history = rows
+            },
+            modifier = Modifier.fillMaxWidth()
+        ) { Text("REFRESH DOWNLOAD HISTORY") }
         history.forEach { Text(it, fontSize = 12.sp) }
     }
 }
