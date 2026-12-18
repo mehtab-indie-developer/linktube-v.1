@@ -158,6 +158,39 @@ internal object LinkTubeAds {
      * with a conservative cap of one ad per three transitions.
      * If no ad is ready, playback/navigation continues without blocking.
      */
+    /** Shows a test interstitial before opening the signed-in user's profile. */
+    fun showInterstitialForProfile(activity: Activity, onContinue: () -> Unit) {
+        val ad = interstitialAd
+        if (ad == null) {
+            loadInterstitial(activity.applicationContext)
+            onContinue()
+            return
+        }
+
+        interstitialAd = null
+        var continued = false
+        val continueOnce = {
+            if (!continued) {
+                continued = true
+                onContinue()
+            }
+        }
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                continueOnce()
+                loadInterstitial(activity.applicationContext)
+            }
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                continueOnce()
+                loadInterstitial(activity.applicationContext)
+            }
+        }
+        runCatching { ad.show(activity) }.onFailure {
+            continueOnce()
+            loadInterstitial(activity.applicationContext)
+        }
+    }
+
     fun showInterstitialBetweenVideos(activity: Activity, onContinue: () -> Unit) {
         videoTransitionCount += 1
         val shouldShow = videoTransitionCount >= 3
