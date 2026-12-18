@@ -107,8 +107,9 @@ internal fun LinkTubeVideoPlayer(
             factory = { viewContext ->
                 WebView(viewContext).apply {
                     tag = target.key
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    // Keep WebView on its default compositor layer. Forcing a separate
+                    // hardware layer can leave embedded video surfaces black while audio plays.
+                    setBackgroundColor(android.graphics.Color.BLACK)
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
