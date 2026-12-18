@@ -235,7 +235,11 @@ internal object LinkTubeAds {
             }
     }
 
-    fun showRewarded(activity: Activity, onRewardEarned: (Int, String) -> Unit): Boolean {
+    fun showRewarded(
+        activity: Activity,
+        onRewardEarned: (Int, String) -> Unit,
+        onDismissedWithoutReward: () -> Unit = {}
+    ): Boolean {
         val ad = rewardedAd
         if (ad == null) {
             loadRewarded(activity.applicationContext)
@@ -245,22 +249,27 @@ internal object LinkTubeAds {
 
         rewardedAd = null
         isRewardedAdReady = false
+        var rewardEarned = false
         ad.fullScreenContentCallback = object : FullScreenContentCallback() {
             override fun onAdDismissedFullScreenContent() {
+                if (!rewardEarned) onDismissedWithoutReward()
                 loadRewarded(activity.applicationContext)
             }
 
             override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                onDismissedWithoutReward()
                 loadRewarded(activity.applicationContext)
             }
         }
 
         val showResult = runCatching {
             ad.show(activity) { rewardItem ->
+                rewardEarned = true
                 onRewardEarned(rewardItem.amount, rewardItem.type)
             }
         }
         showResult.onFailure {
+            onDismissedWithoutReward()
             loadRewarded(activity.applicationContext)
         }
         return showResult.isSuccess
