@@ -68,7 +68,7 @@ internal fun LinkTubeVideoPlayer(
     }
 }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 @Composable
 private fun LinkTubeDirectMediaPlayer(
     url: String,
