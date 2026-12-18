@@ -77,4 +77,9 @@ class YouTubeVideoUrlTest {
         )
         assertNull(youtubeThumbnailUrl("https://example.com/shorts/$videoId"))
     }
+    @Test
+    fun parsesTheExactBigBuckBunnyShareLinkUsedInTheWatchPage() {
+        assertEquals("YE7VzlLtp-4", youtubeVideoId("https://youtu.be/YE7VzlLtp-4"))
+    }
+
 }
