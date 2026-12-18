@@ -491,6 +491,7 @@ private fun rememberInternetAvailable(): Boolean {
     return online
 }
 
+@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 @Composable
 private fun LinkTubeRoot() {
     val online = rememberInternetAvailable()
