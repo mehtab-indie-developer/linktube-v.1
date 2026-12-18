@@ -2419,6 +2419,7 @@ private fun LinkTubeVideoWatchScreen(
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var selectedRating by remember(video.id) { mutableStateOf(0) }
+    var supportAdUsed by remember(video.id) { mutableStateOf(false) }
     val watchScrollState = rememberScrollState()
 
     LaunchedEffect(video.id) {
@@ -2446,12 +2447,6 @@ private fun LinkTubeVideoWatchScreen(
         }
 
         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
-            if (video.contentUrl.isNullOrBlank()) {
-                LinkTubeRewardedAdAction(
-                    label = "Test rewarded ad · Before video",
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
             if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
@@ -2499,12 +2494,12 @@ private fun LinkTubeVideoWatchScreen(
 
 
 
-            if (video.contentUrl.isNullOrBlank()) {
-                LinkTubeRewardedAdAction(
-                    label = "Test rewarded ad · After video",
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
-                )
-            }
+            LinkTubeRewardedAdAction(
+                videoId = video.id,
+                used = supportAdUsed,
+                onUsed = { supportAdUsed = true },
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
+            )
 
             if (playlistPosition != null && playlistSize > 0) {
                 Column(
