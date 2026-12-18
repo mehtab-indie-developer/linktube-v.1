@@ -46,6 +46,7 @@ internal fun LinkTubeDownloaderScreen() {
     var address by remember { mutableStateOf("") }
     var detectedMedia by remember { mutableStateOf("") }
     var pageStatus by remember { mutableStateOf("Paste a direct media link or open a page containing a downloadable HTML5 video.") }
+    var history by remember { mutableStateOf(emptyList<String>()) }
     var webView by remember { mutableStateOf<WebView?>(null) }
 
     val browser = remember(context) {
@@ -147,6 +148,27 @@ internal fun LinkTubeDownloaderScreen() {
             modifier = Modifier.fillMaxWidth().height(360.dp)
         )
         Text("Downloads are saved in the device's Downloads/LinkTube folder. Protected, DRM, private or platform-restricted streams are not bypassed.", fontSize = 11.sp)
+        Button(onClick = {
+            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+            val rows = mutableListOf<String>()
+            manager.query(DownloadManager.Query()).use { cursor ->
+                val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                val statusColumn = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                while (cursor.moveToNext()) {
+                    val title = cursor.getString(titleColumn) ?: "LinkTube download"
+                    val state = when (cursor.getInt(statusColumn)) {
+                        DownloadManager.STATUS_PENDING -> "Waiting"
+                        DownloadManager.STATUS_RUNNING -> "Downloading"
+                        DownloadManager.STATUS_PAUSED -> "Paused"
+                        DownloadManager.STATUS_SUCCESSFUL -> "Completed"
+                        else -> "Failed"
+                    }
+                    rows.add("$title · $state")
+                }
+            }
+            history = rows
+        }, modifier = Modifier.fillMaxWidth()) { Text("REFRESH DOWNLOAD HISTORY") }
+        history.forEach { Text(it, fontSize = 12.sp) }
     }
 }
 
