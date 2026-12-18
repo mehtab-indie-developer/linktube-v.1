@@ -67,9 +67,11 @@ internal fun LinkTubeDownloaderScreen() {
         val existingIndex = candidates.indexOfFirst { it.url == candidate.url }
         if (existingIndex >= 0) {
             val old = candidates[existingIndex]
-            if (candidate.width > old.width || candidate.height > old.height || old.mimeType.isBlank()) {
-                candidates[existingIndex] = candidate
-            }
+            candidates[existingIndex] = candidate.copy(
+                width = maxOf(old.width, candidate.width),
+                height = maxOf(old.height, candidate.height),
+                mimeType = candidate.mimeType.ifBlank { old.mimeType }
+            )
         } else {
             candidates.add(candidate)
         }
