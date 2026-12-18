@@ -2388,6 +2388,7 @@ private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit)
     }
 }
 
+@androidx.media3.common.util.UnstableApi
 @Composable
 private fun LinkTubeVideoWatchScreen(
     video: DemoVideo,
@@ -4363,6 +4364,7 @@ private fun ShortsPage(
 }
 
 
+@androidx.media3.common.util.UnstableApi
 @Composable
 private fun YouTubeShortFeedPage(
     short: DemoShort,
