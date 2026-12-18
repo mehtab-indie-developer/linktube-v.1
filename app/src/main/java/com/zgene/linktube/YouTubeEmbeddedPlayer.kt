@@ -101,7 +101,9 @@ private fun LinkTubeDirectMediaPlayer(
     val exoPlayer = remember(url) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(url.trim()))
-            playWhenReady = true
+            // The rewarded-ad flow opens the watch page first; playback starts only
+            // when the viewer presses Play in LinkTube's native player controls.
+            playWhenReady = false
             prepare()
         }
     }
