@@ -273,10 +273,10 @@ private data class DemoVideo(
 private val demoVideos = listOf(
     DemoVideo(
         101,
-        "Blender Foundation",
-        "Big Buck Bunny — LinkTube native video test",
-        "LinkTube sample video",
-        "Test source",
+        "LinkTube Test",
+        "Big Buck Bunny — Direct MP4 Playback Test",
+        "Direct MP4 test",
+        "Playback test",
         "All",
         "LinkTube",
         "00:10",
@@ -286,8 +286,80 @@ private val demoVideos = listOf(
         R.drawable.home_featured,
         R.drawable.home_featured,
         listOf(0, 0, 0, 0, 0),
-        listOf("YouTube"),
+        listOf("LinkTube"),
         contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
+    ),
+    DemoVideo(
+        102,
+        "Blender",
+        "Big Buck Bunny — YouTube Watch URL Test",
+        "Public YouTube sample",
+        "Playback test",
+        "All",
+        "YouTube",
+        "10:34",
+        false,
+        Color(0xFF173B5C),
+        Color(0xFF368BD6),
+        R.drawable.home_featured,
+        R.drawable.home_featured,
+        listOf(0, 0, 0, 0, 0),
+        listOf("YouTube"),
+        contentUrl = "https://www.youtube.com/watch?v=aqz-KE-bpKQ"
+    ),
+    DemoVideo(
+        103,
+        "Blender",
+        "Big Buck Bunny — YouTube Share Link Test",
+        "Public YouTube sample",
+        "Playback test",
+        "All",
+        "YouTube",
+        "09:56",
+        false,
+        Color(0xFF1B4B42),
+        Color(0xFF4B9E77),
+        R.drawable.home_featured,
+        R.drawable.home_featured,
+        listOf(0, 0, 0, 0, 0),
+        listOf("YouTube"),
+        contentUrl = "https://youtu.be/YE7VzlLtp-4"
+    ),
+    DemoVideo(
+        104,
+        "NASA",
+        "Crew Dragon Arrives at the International Space Station",
+        "Public YouTube sample",
+        "Playback test",
+        "All",
+        "YouTube",
+        "NASA video",
+        false,
+        Color(0xFF16315C),
+        Color(0xFF4D83C9),
+        R.drawable.home_featured,
+        R.drawable.home_featured,
+        listOf(0, 0, 0, 0, 0),
+        listOf("YouTube"),
+        contentUrl = "https://www.youtube.com/watch?v=DbB2-CCrzO0"
+    ),
+    DemoVideo(
+        105,
+        "Vimeo Test",
+        "Vimeo Public Embed Playback Test",
+        "Public Vimeo sample",
+        "Playback test",
+        "All",
+        "Vimeo",
+        "Vimeo sample",
+        false,
+        Color(0xFF174A69),
+        Color(0xFF3F91B8),
+        R.drawable.home_featured,
+        R.drawable.home_featured,
+        listOf(0, 0, 0, 0, 0),
+        listOf("Vimeo"),
+        contentUrl = "https://vimeo.com/76979871"
     )
 )
  
@@ -395,15 +467,39 @@ private data class DemoShort(
 private val demoShorts = listOf(
     DemoShort(
         101,
-        "Blender Foundation",
-        "Big Buck Bunny — Shorts player test",
-        "LinkTube sample video",
-        "Test source",
+        "LinkTube Test",
+        "Big Buck Bunny — Direct MP4 Shorts Player Test",
+        "Direct MP4 test",
+        "Playback test",
+        R.drawable.short_creator,
+        R.drawable.short_creator,
+        listOf("LinkTube"),
+        listOf(0, 0, 0, 0, 0),
+        contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
+    ),
+    DemoShort(
+        102,
+        "Josué Zabeau",
+        "HERITAGE — YouTube Shorts URL Player Test",
+        "Public YouTube sample",
+        "Playback test",
         R.drawable.short_creator,
         R.drawable.short_creator,
         listOf("YouTube"),
         listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
+        contentUrl = "https://www.youtube.com/shorts/PwmkfEsrAMA"
+    ),
+    DemoShort(
+        103,
+        "NASA",
+        "Crew Dragon — YouTube Shorts URL Routing Test",
+        "Public YouTube sample",
+        "Playback test",
+        R.drawable.short_creator,
+        R.drawable.short_creator,
+        listOf("YouTube"),
+        listOf(0, 0, 0, 0, 0),
+        contentUrl = "https://www.youtube.com/shorts/DbB2-CCrzO0"
     )
 )
 
