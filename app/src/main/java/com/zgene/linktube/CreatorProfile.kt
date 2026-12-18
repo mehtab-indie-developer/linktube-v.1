@@ -65,6 +65,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -341,6 +342,8 @@ internal fun LinkTubeProfileEditorScreen(
     var error by remember { mutableStateOf<String?>(null) }
     var showSocials by remember { mutableStateOf(initialLinks.isNotEmpty()) }
     val scope = rememberCoroutineScope()
+    val context = LocalContext.current
+    val hostActivity = remember(context) { context.linkTubeActivity() }
     val progress = listOf(displayName, username, channelName).count { it.isNotBlank() } / 3f
     val animatedProgress by animateFloatAsState(progress, tween(420), label = "profile-progress")
 
@@ -472,20 +475,31 @@ internal fun LinkTubeProfileEditorScreen(
                         invalidSocial != null -> error = "Check the ${invalidSocial.key} link. Enter a valid URL."
                         else -> {
                             error = null
-                            saving = true
-                            scope.launch {
-                                try {
-                                    val avatarToSave = avatar?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-                                    LinkTubeProfileStore.saveProfile(client, userId, cleanUsername, displayName.trim(), channelName.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() })
-                                    LinkTubeProfileStore.saveSocialLinks(client, userId, socialValues.value)
-                                    LinkTubeProfileStore.markProfileComplete(client, userId)
-                                    onSaved(LinkTubeProfile(userId, cleanUsername, displayName.trim(), channelName.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() }, true))
-                                } catch (e: Exception) {
-                                    error = when {
-                                        e.message.orEmpty().contains("profiles_username_lower_unique", true) || e.message.orEmpty().contains("duplicate key", true) -> "That username is already taken. Choose another."
-                                        else -> e.message?.take(240) ?: "Could not save your profile. Please try again."
+                            val activity = hostActivity
+                            if (activity == null) {
+                                error = "Unable to open the rewarded ad. Please try again."
+                            } else {
+                                saving = true
+                                val adStarted = LinkTubeAds.showRewarded(activity, onRewardEarned = { _, _ ->
+                                    scope.launch {
+                                        try {
+                                            val avatarToSave = avatar?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                                            LinkTubeProfileStore.saveProfile(client, userId, cleanUsername, displayName.trim(), channelName.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() })
+                                            LinkTubeProfileStore.saveSocialLinks(client, userId, socialValues.value)
+                                            LinkTubeProfileStore.markProfileComplete(client, userId)
+                                            android.widget.Toast.makeText(activity, "Profile submitted successfully!", android.widget.Toast.LENGTH_LONG).show()
+                                            onSaved(LinkTubeProfile(userId, cleanUsername, displayName.trim(), channelName.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() }, true))
+                                        } catch (e: Exception) {
+                                            error = when {
+                                                e.message.orEmpty().contains("profiles_username_lower_unique", true) || e.message.orEmpty().contains("duplicate key", true) -> "That username is already taken. Choose another."
+                                                else -> e.message?.take(240) ?: "Could not save your profile. Please try again."
+                                            }
+                                        } finally { saving = false }
                                     }
-                                } finally { saving = false }
+                                }, onDismissedWithoutReward = {
+                                    saving = false
+                                })
+                                if (!adStarted) saving = false
                             }
                         }
                     }
@@ -502,7 +516,7 @@ internal fun LinkTubeProfileEditorScreen(
                 } else {
                     Icon(Icons.Filled.AutoAwesome, null)
                     Spacer(Modifier.width(9.dp))
-                    Text(if (isFirstSetup) "Create My Universe" else "Save Changes", fontWeight = FontWeight.ExtraBold)
+                    Text(if (isFirstSetup) "▶  Watch ad & Create My Universe" else "▶  Watch ad & Save Changes", fontWeight = FontWeight.ExtraBold)
                 }
             }
             Text("Your profile is saved securely to your LinkTube account. You can update it any time.", color = Color(0xFF8294B4), fontSize = 10.sp)
