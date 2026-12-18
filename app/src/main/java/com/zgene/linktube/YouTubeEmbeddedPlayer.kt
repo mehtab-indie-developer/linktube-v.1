@@ -330,6 +330,42 @@ private fun LinkTubeEmbeddedWebPlayer(
     }
 }
 
+/**
+ * Gives each provider's official embed a predictable, full-size video surface.
+ * The provider still owns playback, privacy checks, and embed permissions.
+ */
+private fun platformPlayerHtml(playerUrl: String, title: String): String {
+    return """
+        <!doctype html>
+        <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+          <meta name="referrer" content="strict-origin-when-cross-origin">
+          <style>
+            html, body {
+              width: 100%; height: 100%; margin: 0; padding: 0;
+              overflow: hidden; background: #000;
+            }
+            iframe {
+              position: absolute; inset: 0; width: 100%; height: 100%;
+              border: 0; background: #000;
+            }
+          </style>
+        </head>
+        <body>
+          <iframe
+            src="$playerUrl"
+            title="$title"
+            loading="eager"
+            allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen>
+          </iframe>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
 private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
     if (target.html != null) {
         webView.loadDataWithBaseURL(
@@ -373,8 +409,9 @@ private fun createLinkTubeVideoTarget(
             .authority("www.youtube.com")
             .appendPath("embed")
             .appendPath(youtubeId)
-            .appendQueryParameter("autoplay", "1")
+            .appendQueryParameter("autoplay", "0")
             .appendQueryParameter("playsinline", "1")
+            .appendQueryParameter("enablejsapi", "1")
             .appendQueryParameter("controls", "1")
             .appendQueryParameter("rel", "0")
             .appendQueryParameter("origin", "https://www.youtube.com")
@@ -428,7 +465,13 @@ private fun createLinkTubeVideoTarget(
                 .appendQueryParameter("portrait", "0")
                 .build()
                 .toString()
-            return LinkTubeVideoTarget("vimeo:" + id, "Vimeo", sourceUrl, pageUrl = playerUrl)
+            return LinkTubeVideoTarget(
+                "vimeo:" + id,
+                "Vimeo",
+                sourceUrl,
+                html = platformPlayerHtml(playerUrl, "Vimeo video player"),
+                baseUrl = "https://player.vimeo.com/"
+            )
         }
     }
 
@@ -480,7 +523,8 @@ private fun createLinkTubeVideoTarget(
                 "instagram:" + type + ":" + shortcode,
                 "Instagram",
                 sourceUrl,
-                pageUrl = embedUrl
+                html = platformPlayerHtml(embedUrl, "Instagram video player"),
+                baseUrl = "https://www.instagram.com/"
             )
         }
     }
@@ -504,7 +548,8 @@ private fun createLinkTubeVideoTarget(
                 "facebook:" + uri.encodedPath + ":" + uri.getQueryParameter("v").orEmpty(),
                 "Facebook",
                 sourceUrl,
-                pageUrl = embedUrl
+                html = platformPlayerHtml(embedUrl, "Facebook video player"),
+                baseUrl = "https://www.facebook.com/"
             )
         }
     }
@@ -521,7 +566,8 @@ private fun createLinkTubeVideoTarget(
                 "x:" + statusId,
                 "X",
                 sourceUrl,
-                pageUrl = embedUrl
+                html = platformPlayerHtml(embedUrl, "X post video player"),
+                baseUrl = "https://platform.twitter.com/"
             )
         }
     }
