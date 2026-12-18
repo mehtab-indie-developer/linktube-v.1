@@ -133,12 +133,27 @@ private fun LinkTubeEmbeddedWebPlayer(
     val webViewState = remember { mutableStateOf<WebView?>(null) }
     val loadErrorState = remember { mutableStateOf<String?>(null) }
     val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
-    LaunchedEffect(target.key) {
+    val youtubePlayerState = remember(target.key) { mutableStateOf<Int?>(null) }
+
+    // Detect the exact failure the user sees: the API becomes ready, then the
+    // embedded player never reports any video state and the view stays black.
+    LaunchedEffect(target.key, youtubePlayerReadyState.value, youtubePlayerState.value) {
         if (target.platformName == "YouTube") {
-            delay(18_000)
-            if (!youtubePlayerReadyState.value && loadErrorState.value == null) {
-                loadErrorState.value =
-                    "YouTube did not initialize within 18 seconds. Check internet access, Android System WebView, and the app Referer configuration."
+            if (!youtubePlayerReadyState.value) {
+                delay(18_000)
+                if (!youtubePlayerReadyState.value && loadErrorState.value == null) {
+                    loadErrorState.value =
+                        "YouTube player did not initialize. The iframe API did not become ready."
+                }
+            } else if (youtubePlayerState.value == null) {
+                delay(10_000)
+                if (youtubePlayerReadyState.value &&
+                    youtubePlayerState.value == null &&
+                    loadErrorState.value == null
+                ) {
+                    loadErrorState.value =
+                        "YouTube connected, but its video frame never started. The player became ready without reporting a playback state."
+                }
             }
         }
     }
@@ -219,6 +234,25 @@ private fun LinkTubeEmbeddedWebPlayer(
                             if (message.contains("LINKTUBE_YT_READY")) {
                                 youtubePlayerReadyState.value = true
                                 loadErrorState.value = null
+                            }
+
+                            val stateCode = Regex("LINKTUBE_YT_STATE:(-?\\d+)")
+                                .find(message)
+                                ?.groupValues
+                                ?.getOrNull(1)
+                            if (stateCode != null) {
+                                youtubePlayerState.value = stateCode.toIntOrNull()
+                                // Once YouTube reports any valid state, the video
+                                // surface has answered; do not show the black-screen timeout.
+                                loadErrorState.value = null
+                            }
+
+                            val scriptError = Regex("LINKTUBE_YT_SCRIPT_ERROR:(.*)")
+                                .find(message)
+                                ?.groupValues
+                                ?.getOrNull(1)
+                            if (!scriptError.isNullOrBlank()) {
+                                loadErrorState.value = "YouTube player script failed: $scriptError"
                             }
 
                             val errorCode = Regex("LINKTUBE_YT_ERROR:(\\d+)")
@@ -374,6 +408,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                 Button(onClick = {
                     loadErrorState.value = null
                     youtubePlayerReadyState.value = false
+                    youtubePlayerState.value = null
                     webViewState.value?.let { loadLinkTubeTarget(it, target) }
                 }) {
                     Text("Retry video")
@@ -475,22 +510,9 @@ private fun createLinkTubeVideoTarget(
     val youtubeId = youtubeVideoId(sourceUrl)
     if (youtubeId != null) {
         val appOrigin = "https://${BuildConfig.APPLICATION_ID.lowercase(Locale.ROOT)}"
-        val embedUrl = Uri.Builder()
-            .scheme("https")
-            .authority("www.youtube.com")
-            .appendPath("embed")
-            .appendPath(youtubeId)
-            .appendQueryParameter("enablejsapi", "1")
-            .appendQueryParameter("origin", appOrigin)
-            .appendQueryParameter("autoplay", "0")
-            .appendQueryParameter("controls", "1")
-            .appendQueryParameter("playsinline", "1")
-            .appendQueryParameter("rel", "0")
-            .build()
-            .toString()
-
-        // Keep a real iframe in the HTML so its Referer policy is explicit
-        // before its first request. YouTube's IFrame API then attaches to it.
+        // loadDataWithBaseURL sends this app-ID URL as Referer for subresources.
+        // Use the documented IFrame API pattern: it creates the iframe inside
+        // this div, instead of attaching the API to a separately-created iframe.
         val html = """
             <!doctype html>
             <html>
@@ -506,24 +528,34 @@ private fun createLinkTubeVideoTarget(
                   position: absolute; inset: 0; width: 100%; height: 100%;
                   border: 0; background: #000;
                 }
+                #player iframe {
+                  position: absolute; inset: 0; width: 100%; height: 100%;
+                  border: 0; background: #000;
+                }
               </style>
             </head>
             <body>
-              <iframe
-                id="player"
-                title="YouTube video player"
-                type="text/html"
-                src="$embedUrl"
-                referrerpolicy="strict-origin"
-                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
-                allowfullscreen>
-              </iframe>
+              <div id="player"></div>
               <script>
                 function onYouTubeIframeAPIReady() {
                   new YT.Player('player', {
+                    width: '100%',
+                    height: '100%',
+                    videoId: '$youtubeId',
+                    playerVars: {
+                      autoplay: 0,
+                      controls: 1,
+                      playsinline: 1,
+                      enablejsapi: 1,
+                      rel: 0,
+                      origin: '$appOrigin'
+                    },
                     events: {
                       onReady: function() {
                         console.info('LINKTUBE_YT_READY');
+                      },
+                      onStateChange: function(event) {
+                        console.info('LINKTUBE_YT_STATE:' + event.data);
                       },
                       onError: function(event) {
                         console.error('LINKTUBE_YT_ERROR:' + event.data);
