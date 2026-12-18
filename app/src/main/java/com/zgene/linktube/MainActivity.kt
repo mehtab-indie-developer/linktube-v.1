@@ -2450,7 +2450,7 @@ private fun LinkTubeVideoWatchScreen(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp)
                 )
             }
-            if (!video.contentUrl.isNullOrBlank() && youtubeVideoId(video.contentUrl) != null) {
+            if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
                     modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
