@@ -145,14 +145,14 @@ private fun LinkTubeEmbeddedWebPlayer(
                     loadErrorState.value =
                         "YouTube player did not initialize. The iframe API did not become ready."
                 }
-            } else if (youtubePlayerState.value == null) {
+            } else if (youtubePlayerState.value == null || youtubePlayerState.value == -1) {
                 delay(10_000)
                 if (youtubePlayerReadyState.value &&
-                    youtubePlayerState.value == null &&
+                    (youtubePlayerState.value == null || youtubePlayerState.value == -1) &&
                     loadErrorState.value == null
                 ) {
                     loadErrorState.value =
-                        "YouTube connected, but its video frame never started. The player became ready without reporting a playback state."
+                        "YouTube player is initialized, but playback is still UNSTARTED (state -1). The embedded video surface has not started. Dismiss this message and press Play to test it."
                 }
             }
         }
@@ -405,6 +405,11 @@ private fun LinkTubeEmbeddedWebPlayer(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(10.dp))
+                if (error.contains("UNSTARTED (state -1)")) {
+                    Button(onClick = { loadErrorState.value = null }) {
+                        Text("Dismiss and press Play")
+                    }
+                }
                 Button(onClick = {
                     loadErrorState.value = null
                     youtubePlayerReadyState.value = false
