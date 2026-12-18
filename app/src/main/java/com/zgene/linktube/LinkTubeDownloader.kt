@@ -105,29 +105,39 @@ internal fun LinkTubeDownloaderScreen() {
                 }
             }, "LinkTubeMedia")
             webViewClient = object : WebViewClient() {
+                override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                    super.onPageStarted(view, url, favicon)
+                    candidates.clear()
+                    selectedUrl = null
+                }
+
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
                     pageStatus = "Page loaded. Checking for accessible HTML5 video sources…"
                     val scanScript = """
                         (function() {
-                          var found = [];
-                          function report(u, w, h, t) {
-                            if (!u || !/^https?:/i.test(u)) return;
-                            var key = u;
-                            if (found.indexOf(key) !== -1) return;
-                            found.push(key);
-                            LinkTubeMedia.onMediaFound(u, w || 0, h || 0, t || '');
+                          function scan() {
+                            document.querySelectorAll('video').forEach(function(v) {
+                              var w = v.videoWidth || 0;
+                              var h = v.videoHeight || 0;
+                              if (v.currentSrc) LinkTubeMedia.onMediaFound(v.currentSrc, w, h, v.getAttribute('type') || '');
+                              if (v.src && v.src !== v.currentSrc) LinkTubeMedia.onMediaFound(v.src, 0, 0, v.getAttribute('type') || '');
+                              v.querySelectorAll('source').forEach(function(s) {
+                                var sw = parseInt(s.getAttribute('width') || s.getAttribute('data-width') || '0', 10);
+                                var sh = parseInt(s.getAttribute('height') || s.getAttribute('data-height') || '0', 10);
+                                LinkTubeMedia.onMediaFound(s.src, sw, sh, s.type || '');
+                              });
+                            });
                           }
                           document.querySelectorAll('video').forEach(function(v) {
-                            var w = v.videoWidth || v.width || 0;
-                            var h = v.videoHeight || v.height || 0;
-                            if (v.currentSrc) report(v.currentSrc, w, h, v.getAttribute('type') || '');
-                            if (v.src) report(v.src, w, h, v.getAttribute('type') || '');
-                            v.querySelectorAll('source').forEach(function(s) {
-                              report(s.src, w, h, s.type || '');
+                            ['loadedmetadata', 'loadeddata', 'canplay'].forEach(function(eventName) {
+                              v.addEventListener(eventName, scan);
                             });
                           });
-                          return found.length;
+                          scan();
+                          setTimeout(scan, 1000);
+                          setTimeout(scan, 3000);
+                          return true;
                         })();
                     """.trimIndent()
                     view.evaluateJavascript(scanScript, null)
