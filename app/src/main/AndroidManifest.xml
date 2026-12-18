@@ -17,6 +17,10 @@
         android:usesCleartextTraffic="false"
         tools:targetApi="31">
         <activity
+            android:name=".VideoPlayerActivity"
+            android:exported="false"
+            android:label="Video Player" />
+        <activity
             android:name=".YouTubePlayerActivity"
             android:exported="false"
             android:label="YouTube Player" />
