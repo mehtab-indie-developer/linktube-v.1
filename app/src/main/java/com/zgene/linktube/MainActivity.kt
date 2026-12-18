@@ -1504,6 +1504,7 @@ private fun LinkTubeRoot() {
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
+                            "Open" -> LinkTubeOpenToolsScreen()
                             "Profile" -> SectionPage("Your profile", "Your creator profile, videos and account settings.")
                             "Notifications" -> SectionPage("Notifications", "Your LinkTube notifications will appear here.")
                             else -> SectionPage(activeTab, "This LinkTube section will be built in the next UI stages.")
@@ -4068,7 +4069,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
         if (selected == "Profile") {
             Triple("Profile", Icons.Filled.AccountCircle, "Profile")
         } else {
-            Triple("Library", Icons.Filled.VideoLibrary, "Library")
+            Triple("Open", Icons.Filled.Apps, "Open")
         }
     )
     NavigationBar(containerColor = Color.White, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
