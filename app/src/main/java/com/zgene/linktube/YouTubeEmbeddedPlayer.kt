@@ -39,6 +39,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import java.net.URI
+import java.net.URLDecoder
 import java.util.Locale
 
 private data class LinkTubeVideoTarget(
@@ -273,7 +275,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                             if (request?.isForMainFrame == true &&
                                 (errorResponse?.statusCode ?: 0) >= 400
                             ) {
-                                loadErrorState.value = target.platformName +
+                                loadErrorState.value = latestTarget.value.platformName +
                                     " did not allow this video to be embedded."
                             }
                         }
@@ -619,23 +621,43 @@ private fun Context.findActivity(): android.app.Activity? {
 
 internal fun youtubeVideoId(rawUrl: String?): String? {
     val value = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val uri = runCatching { Uri.parse(value) }.getOrNull() ?: return null
-    val host = uri.host?.lowercase(Locale.ROOT).orEmpty()
-    val path = uri.path.orEmpty()
+    val uri = runCatching { URI(value) }.getOrNull() ?: return null
+    val scheme = uri.scheme?.lowercase(Locale.ROOT)
+    if (scheme != "https" && scheme != "http") return null
 
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+    val path = uri.path.orEmpty()
+    val isShortDomain = host == "youtu.be"
+    val isYouTubeDomain = host == "youtube.com" ||
+        host.endsWith(".youtube.com") ||
+        host == "youtube-nocookie.com" ||
+        host.endsWith(".youtube-nocookie.com")
+
+    // Only parse YouTube-specific paths after validating the hostname. This
+    // prevents unrelated sites with /shorts/, /embed/, or /live/ paths from
+    // being incorrectly treated as YouTube videos.
     val id = when {
-        host == "youtu.be" -> path.trim('/').substringBefore('/')
-        path.startsWith("/shorts/") -> path.removePrefix("/shorts/").substringBefore('/')
-        path.startsWith("/embed/") -> path.removePrefix("/embed/").substringBefore('/')
-        path.startsWith("/live/") -> path.removePrefix("/live/").substringBefore('/')
-        host == "youtube.com" || host.endsWith(".youtube.com") ||
-            host == "youtube-nocookie.com" || host.endsWith(".youtube-nocookie.com") ->
-            uri.getQueryParameter("v")
+        isShortDomain -> path.trim('/').substringBefore('/')
+        isYouTubeDomain -> when {
+            path.startsWith("/shorts/") -> path.removePrefix("/shorts/").substringBefore('/')
+            path.startsWith("/embed/") -> path.removePrefix("/embed/").substringBefore('/')
+            path.startsWith("/live/") -> path.removePrefix("/live/").substringBefore('/')
+            path == "/watch" -> uri.rawQuery.orEmpty()
+                .split('&')
+                .firstNotNullOfOrNull { parameter ->
+                    val key = decodeYouTubeQueryPart(parameter.substringBefore('='))
+                    if (key == "v") decodeYouTubeQueryPart(parameter.substringAfter('=', "")) else null
+                }
+            else -> null
+        }
         else -> null
     }?.trim()?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
 
     return id
 }
+
+private fun decodeYouTubeQueryPart(value: String): String =
+    runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
 
 internal fun youtubeThumbnailUrl(rawUrl: String?): String? =
     youtubeVideoId(rawUrl)?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
