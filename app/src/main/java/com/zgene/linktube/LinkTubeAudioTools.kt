@@ -170,7 +170,9 @@ internal fun LinkTubeRemixScreen() {
                 Text("Start position: ${track.offsetSeconds.toInt()} sec", fontSize = 11.sp)
                 Slider(value = track.offsetSeconds, onValueChange = { tracks[index] = track.copy(offsetSeconds = it) }, valueRange = 0f..180f)
                 Text("Trim start: ${track.trimStartSeconds.toInt()} sec", fontSize = 11.sp)
-                Slider(value = track.trimStartSeconds, onValueChange = { tracks[index] = track.copy(trimStartSeconds = it) }, valueRange = 0f..120f)
+                Slider(value = track.trimStartSeconds, onValueChange = { tracks[index] = track.copy(trimStartSeconds = it.coerceAtMost(track.trimEndSeconds.takeIf { end -> end > 0f } ?: 180f)) }, valueRange = 0f..180f)
+                Text("Trim end: ${if (track.trimEndSeconds <= 0f) "Full track" else "${track.trimEndSeconds.toInt()} sec"}", fontSize = 11.sp)
+                Slider(value = track.trimEndSeconds, onValueChange = { tracks[index] = track.copy(trimEndSeconds = it.coerceAtLeast(track.trimStartSeconds)) }, valueRange = 0f..180f)
                 Text("Volume: ${(track.volume * 100).toInt()}%", fontSize = 11.sp)
                 Slider(value = track.volume, onValueChange = { tracks[index] = track.copy(volume = it) }, valueRange = 0f..1f)
             }
@@ -213,16 +215,20 @@ private fun mixWavTracks(context: Context, tracks: List<RemixTrack>): Result<Str
     require(channels in 1..2) { "Only mono and stereo WAV files are supported" }
     val frames = decoded.indices.maxOf { i ->
         val trimStart = (tracks[i].trimStartSeconds.coerceAtLeast(0f) * rate).toInt()
-        val available = max(0, decoded[i].samples.size / channels - trimStart)
+        val totalFrames = decoded[i].samples.size / channels
+        val trimEnd = if (tracks[i].trimEndSeconds > 0f) (tracks[i].trimEndSeconds * rate).toInt().coerceAtMost(totalFrames) else totalFrames
+        val available = max(0, trimEnd - trimStart)
         (tracks[i].offsetSeconds.coerceAtLeast(0f) * rate).toInt() + available
     }
     require(frames > 0 && frames.toLong() * channels <= 80_000_000L) { "Mix is empty or too long" }
     val mixed = FloatArray(frames * channels)
     decoded.forEachIndexed { i, wav ->
         val t = tracks[i]
-        val start = (t.trimStartSeconds.coerceAtLeast(0f) * rate).toInt().coerceAtMost(wav.samples.size / channels)
+        val totalFrames = wav.samples.size / channels
+        val start = (t.trimStartSeconds.coerceAtLeast(0f) * rate).toInt().coerceAtMost(totalFrames)
+        val end = if (t.trimEndSeconds > 0f) (t.trimEndSeconds * rate).toInt().coerceAtMost(totalFrames) else totalFrames
         val destStart = (t.offsetSeconds.coerceAtLeast(0f) * rate).toInt()
-        val count = min(wav.samples.size / channels - start, frames - destStart)
+        val count = min(max(0, end - start), frames - destStart)
         for (frame in 0 until count) for (ch in 0 until channels) {
             val src = wav.samples[(start + frame) * channels + ch].toInt() / 32768f
             mixed[(destStart + frame) * channels + ch] += src * t.volume.coerceIn(0f, 1f)
