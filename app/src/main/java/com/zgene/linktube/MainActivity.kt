@@ -692,8 +692,16 @@ private fun LinkTubeRoot() {
             if (profileDataLoading) {
                 profileOpenRequested = true
             } else {
-                activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
-                platformPanelOpen = false
+                val destination = {
+                    activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
+                    platformPanelOpen = false
+                }
+                val hostActivity = context.linkTubeActivity()
+                if (hostActivity != null) {
+                    LinkTubeAds.showInterstitialForProfile(hostActivity, destination)
+                } else {
+                    destination()
+                }
             }
         } else {
             accountAuthError = null
