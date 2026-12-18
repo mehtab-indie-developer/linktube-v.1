@@ -100,16 +100,8 @@ private fun OutputAdNotice(buttonText: String, detail: String) {
 
 @Composable
 private fun DownloaderToolInfo() {
-    var url by remember { mutableStateOf("") }
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Paste a video link and check which downloadable qualities are actually available.", color = OpenMuted, fontSize = 13.sp)
-        OutlinedTextField(value = url, onValueChange = { url = it }, modifier = Modifier.fillMaxWidth(), label = { Text("Video URL") }, placeholder = { Text("https://…") }, singleLine = true)
-        OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) { Text("CHECK VIDEO") }
-        Text("Available quality options will appear here after the link is checked.", color = OpenMuted, fontSize = 12.sp)
-        OutputAdNotice("▶ Watch Ad & Download", "Watch a full rewarded ad to start your download.")
-    }
+    LinkTubeDownloaderScreen()
 }
-
 @Composable
 private fun ConverterToolInfo() {
     Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
