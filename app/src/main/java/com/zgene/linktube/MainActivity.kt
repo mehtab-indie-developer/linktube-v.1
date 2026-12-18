@@ -369,7 +369,7 @@ private fun LinkTubeRoot() {
                             contentScale = ContentScale.Fit
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "YouTube Test", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Liked Videos", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Features", "Platforms", "YouTube Player", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -377,9 +377,9 @@ private fun LinkTubeRoot() {
                                     if (destination == "Platforms") {
                                         browserStartUrl = "https://www.google.com"
                                         activeTab = "Open Web"
-                                    } else if (destination == "YouTube Test") {
+                                    } else if (destination == "YouTube Player") {
                                         context.startActivity(
-                                            android.content.Intent(context, YouTubePlaybackTestActivity::class.java)
+                                            android.content.Intent(context, YouTubePlayerActivity::class.java)
                                         )
                                     } else {
                                         activeTab = destination
@@ -409,7 +409,7 @@ private fun LinkTubeRoot() {
                                         "Profile" -> Icons.Filled.AccountCircle
                                         "Features" -> Icons.Filled.Explore
                                         "Platforms" -> Icons.Filled.Apps
-                                        "YouTube Test" -> Icons.Filled.PlayArrow
+                                        "YouTube Player" -> Icons.Filled.PlayArrow
                                         "Settings" -> Icons.Filled.Settings
                                         else -> Icons.Filled.MoreVert
                                     }
