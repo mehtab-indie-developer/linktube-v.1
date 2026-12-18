@@ -59,7 +59,7 @@ internal fun LinkTubeVideoPlayer(
 ) {
     val context = LocalContext.current
     val target = remember(url, context.packageName) {
-        createLinkTubeVideoTarget(url, context.packageName)
+        createLinkTubeVideoTarget(url)
     }
     val latestTarget = rememberUpdatedState(target)
     val webViewState = remember { mutableStateOf<WebView?>(null) }
@@ -292,8 +292,7 @@ private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
 }
 
 private fun createLinkTubeVideoTarget(
-    rawUrl: String,
-    appId: String
+    rawUrl: String
 ): LinkTubeVideoTarget {
     val sourceUrl = rawUrl.trim()
     val uri = runCatching { Uri.parse(sourceUrl) }.getOrNull()
@@ -320,14 +319,41 @@ private fun createLinkTubeVideoTarget(
             .appendQueryParameter("playsinline", "1")
             .appendQueryParameter("controls", "1")
             .appendQueryParameter("rel", "0")
+            .appendQueryParameter("origin", "https://www.youtube.com")
             .build()
             .toString()
+        // YouTube's embedded player expects a real HTTP referrer. Loading the
+        // iframe from a YouTube base URL supplies a valid origin/referrer;
+        // a fabricated Android package-name Referer can trigger error 153
+        // and cause audio-only/black video behavior in WebView.
+        val html = """
+            <!doctype html>
+            <html>
+            <head>
+              <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+              <meta name="referrer" content="strict-origin-when-cross-origin">
+              <style>
+                html, body { width:100%; height:100%; margin:0; padding:0; overflow:hidden; background:#000; }
+                iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
+              </style>
+            </head>
+            <body>
+              <iframe
+                src="$embedUrl"
+                title="YouTube video player"
+                allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+                referrerpolicy="strict-origin-when-cross-origin"
+                allowfullscreen>
+              </iframe>
+            </body>
+            </html>
+        """.trimIndent()
         return LinkTubeVideoTarget(
             key = "youtube:" + youtubeId,
             platformName = "YouTube",
             sourceUrl = sourceUrl,
-            pageUrl = embedUrl,
-            headers = mapOf("Referer" to "https://" + appId.lowercase(Locale.ROOT))
+            html = html,
+            baseUrl = "https://www.youtube.com/"
         )
     }
 
