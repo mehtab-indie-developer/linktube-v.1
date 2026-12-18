@@ -478,14 +478,24 @@ fun LinkTubeRewardedAdAction(
     Button(
         onClick = {
             activity?.let { host ->
-                val started = LinkTubeAds.showRewarded(host) { amount, type ->
-                    Toast.makeText(
-                        host,
-                        "Test reward received: " + amount + " " + type,
-                        Toast.LENGTH_LONG
-                    ).show()
-                }
-                if (started) onUsed()
+                LinkTubeAds.showRewarded(
+                    activity = host,
+                    onRewardEarned = { amount, type ->
+                        Toast.makeText(
+                            host,
+                            "Test reward received: " + amount + " " + type,
+                            Toast.LENGTH_LONG
+                        ).show()
+                        onUsed()
+                    },
+                    onDismissedWithoutReward = {
+                        Toast.makeText(
+                            host,
+                            "Watch the full ad to support this creator.",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                )
             }
         },
         enabled = !used && adReady && activity != null,
