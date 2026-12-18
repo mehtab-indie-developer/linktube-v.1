@@ -44,37 +44,23 @@ internal fun YouTubeEmbeddedPlayer(
 ) {
     val videoId = youtubeVideoId(url) ?: return
     val context = LocalContext.current
-    // Use the app ID as the WebView base URL so YouTube receives the required Referer.
-    // This is the documented Android approach for a player embedded in local HTML.
-    val appReferer = remember(context) { "https://${context.packageName}/" }
-    val playerHtml = remember(videoId) {
-        """
-        <!doctype html>
-        <html>
-        <head>
-          <meta charset="utf-8">
-          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-          <meta name="referrer" content="strict-origin-when-cross-origin">
-          <style>
-            html, body, #player { width:100%; height:100%; margin:0; padding:0; overflow:hidden; background:#000; }
-            iframe { position:absolute; inset:0; width:100%; height:100%; border:0; }
-          </style>
-        </head>
-        <body>
-          <div id="player">
-            <iframe
-              src="https://www.youtube.com/embed/$videoId?autoplay=1&amp;playsinline=1&amp;controls=1&amp;rel=0"
-              title="YouTube video player"
-              allow="accelerometer; autoplay; encrypted-media; gyroscope; picture-in-picture; web-share"
-              referrerpolicy="strict-origin-when-cross-origin"
-              allowfullscreen>
-            </iframe>
-          </div>
-        </body>
-        </html>
-        """.trimIndent()
+    // Load YouTube as the WebView main document (no nested iframe wrapper).
+    // YouTube requires the installed Android app ID in the HTTP Referer header.
+    val embedUrl = remember(videoId) {
+        Uri.Builder()
+            .scheme("https")
+            .authority("www.youtube.com")
+            .appendPath("embed")
+            .appendPath(videoId)
+            .appendQueryParameter("autoplay", "1")
+            .appendQueryParameter("playsinline", "1")
+            .appendQueryParameter("controls", "1")
+            .appendQueryParameter("rel", "0")
+            .build()
+            .toString()
     }
-    val loadErrorState = remember(videoId) { mutableStateOf<String?>(null) }
+    val appReferer = remember(context) { "https://${context.packageName.lowercase()}" }
+    val requestHeaders = remember(appReferer) { mapOf("Referer" to appReferer) }    val loadErrorState = remember(videoId) { mutableStateOf<String?>(null) }
     val loadError = loadErrorState.value
 
     val webView = remember(context, videoId) {
@@ -130,7 +116,7 @@ internal fun YouTubeEmbeddedPlayer(
                 }
             }
 
-            loadDataWithBaseURL(appReferer, playerHtml, "text/html", "UTF-8", null)
+            loadUrl(embedUrl, requestHeaders)
         }
     }
 
@@ -149,7 +135,7 @@ internal fun YouTubeEmbeddedPlayer(
                 if (view.tag != videoId) {
                     view.tag = videoId
                     loadErrorState.value = null
-                    view.loadDataWithBaseURL(appReferer, playerHtml, "text/html", "UTF-8", null)
+                    view.loadUrl(embedUrl, requestHeaders)
                 }
             },
             modifier = Modifier.fillMaxSize()
@@ -170,7 +156,7 @@ internal fun YouTubeEmbeddedPlayer(
                 Spacer(modifier = Modifier.height(10.dp))
                 Button(onClick = {
                     loadErrorState.value = null
-                    webView.loadDataWithBaseURL(appReferer, playerHtml, "text/html", "UTF-8", null)
+                    webView.loadUrl(embedUrl, requestHeaders)
                 }) {
                     Text("Retry YouTube player")
                 }
