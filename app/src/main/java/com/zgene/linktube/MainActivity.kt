@@ -356,6 +356,24 @@ private val demoVideos = listOf(
         R.drawable.home_featured, R.drawable.short_creator,
         listOf(0, 0, 0, 0, 0), listOf("Twitch"),
         contentUrl = "https://www.twitch.tv/videos/1952244075"
+    ),
+    DemoVideo(
+        208, "Moj Test", "[WEB FALLBACK TEST] Moj — public video link",
+        "External Moj link • current LinkTube player uses page fallback", "Platform test", "Platform Tests",
+        "Moj", "Test", false,
+        Color(0xFF6A5113), Color(0xFFFFC21C),
+        R.drawable.home_featured, R.drawable.short_creator,
+        listOf(0, 0, 0, 0, 0), listOf("Moj"),
+        contentUrl = "https://mojapp.in/video/2584755910"
+    ),
+    DemoVideo(
+        209, "Josh Test", "[WEB FALLBACK TEST] Josh — public share link",
+        "External Josh share link • current LinkTube player uses page fallback", "Platform test", "Platform Tests",
+        "Josh", "Test", false,
+        Color(0xFF202124), Color(0xFF4A4D52),
+        R.drawable.home_featured, R.drawable.short_creator,
+        listOf(0, 0, 0, 0, 0), listOf("Josh"),
+        contentUrl = "https://share.myjosh.in/video/78a5b33c-b4e7-446a-8c37-49a7c42c9bed"
     )
 )
 
@@ -516,6 +534,34 @@ private val demoShorts = listOf(
         R.drawable.short_creator, R.drawable.short_creator,
         listOf("Josh"), listOf(0, 0, 0, 0, 0),
         contentUrl = "https://share.myjosh.in/video/78a5b33c-b4e7-446a-8c37-49a7c42c9bed"
+    ),
+    DemoShort(
+        206, "NASA", "[EMBED TEST] X — short video post",
+        "Public vertical X video • external embed test", "Platform test",
+        R.drawable.short_creator, R.drawable.short_creator,
+        listOf("X"), listOf(0, 0, 0, 0, 0),
+        contentUrl = "https://x.com/NASA/status/2112560723603632217"
+    ),
+    DemoShort(
+        207, "Vimeo Test", "[EMBED TEST] Vimeo — one-minute short film",
+        "Public Vimeo short-film test • external embed", "Platform test",
+        R.drawable.short_creator, R.drawable.short_creator,
+        listOf("Vimeo"), listOf(0, 0, 0, 0, 0),
+        contentUrl = "https://vimeo.com/74510359"
+    ),
+    DemoShort(
+        208, "Reddit Community", "[WEB FALLBACK TEST] Reddit — short video post",
+        "Short public Reddit video • in-app page fallback", "Platform test",
+        R.drawable.short_creator, R.drawable.short_creator,
+        listOf("Reddit"), listOf(0, 0, 0, 0, 0),
+        contentUrl = "https://www.reddit.com/r/Damnthatsinteresting/comments/n9l5ry/truce_between_insects_each_with_a_line_of_its_own/"
+    ),
+    DemoShort(
+        209, "Twitch Test", "[WEB FALLBACK TEST] Twitch — clip",
+        "Short public Twitch clip • in-app page fallback", "Platform test",
+        R.drawable.short_creator, R.drawable.short_creator,
+        listOf("Twitch"), listOf(0, 0, 0, 0, 0),
+        contentUrl = "https://www.twitch.tv/ninja/clip/AcceptableAlluringLorisMcaT-qkHNSM8cqCiyuc1v"
     )
 )
 
