@@ -433,6 +433,13 @@ internal fun LinkTubeCreateScreen(
                                 onPaste = { clipboardTarget = "source"; pasteSystemClipboard("source") },
                                 onHistory = { clipboardTarget = "source"; clipboardOpen = true }
                             )
+                            if (sourcePlatform == "Moj" || sourcePlatform == "Josh") {
+                                Text(
+                                    "Some Moj/Josh share pages only open inside their apps. For in-LinkTube playback, use a public direct MP4/WebM media link from your own video.",
+                                    color = CreateMuted,
+                                    fontSize = 10.sp
+                                )
+                            }
                             Text(
                                 "LinkTube detects the actual frame shape during preview: landscape goes to Videos; portrait or square goes to Shorts.",
                                 color = CreateMuted,
@@ -463,6 +470,13 @@ internal fun LinkTubeCreateScreen(
                                 onPaste = { clipboardTarget = "featured"; pasteSystemClipboard("featured") },
                                 onHistory = { clipboardTarget = "featured"; clipboardOpen = true }
                             )
+                            if (featuredPlatform == "Moj" || featuredPlatform == "Josh") {
+                                Text(
+                                    "A normal share page may require the Moj/Josh app. A direct public MP4/WebM link is required for guaranteed playback in LinkTube.",
+                                    color = CreateMuted,
+                                    fontSize = 10.sp
+                                )
+                            }
                             if (featuredPlatform == sourcePlatform) {
                                 TextButton(onClick = { featuredUrl = sourceUrl; playbackVerified = false }) {
                                     Icon(Icons.Filled.Link, null, modifier = Modifier.size(15.dp))
