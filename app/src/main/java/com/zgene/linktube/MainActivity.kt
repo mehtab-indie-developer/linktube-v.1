@@ -565,6 +565,17 @@ private val demoShorts = listOf(
     )
 )
 
+private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
+    contentCode = contentCode,
+    contentType = "video",
+    title = title,
+    creatorName = creator,
+    sourcePlatform = source,
+    duration = duration,
+    contentUrl = contentUrl,
+    downloadUrl = downloadUrl
+)
+
 private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
     contentCode = contentCode,
     contentType = "shot",
