@@ -2546,6 +2546,16 @@ private fun LinkTubeCompactHomeVideoCard(
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onSelectClick: (DemoVideo) -> Unit
 ) {
+    val selectReflectionTransition = rememberInfiniteTransition()
+    val selectReflectionProgress by selectReflectionTransition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1750, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        )
+    )
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(10.dp),
@@ -2561,7 +2571,7 @@ private fun LinkTubeCompactHomeVideoCard(
                     .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                     .background(Color.Black)
             ) {
-                if (youtubeVideoId(video.contentUrl) == null) {
+                if (video.contentUrl.isNullOrBlank()) {
                     Image(
                         painter = painterResource(video.thumbnail),
                         contentDescription = "${video.title} thumbnail",
@@ -2569,11 +2579,11 @@ private fun LinkTubeCompactHomeVideoCard(
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    AsyncImage(
-                        model = youtubeThumbnailUrl(video.contentUrl),
+                    LinkTubeVideoThumbnail(
+                        rawUrl = video.contentUrl,
+                        platformName = video.source,
                         contentDescription = "${video.title} thumbnail",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        modifier = Modifier.fillMaxSize()
                     )
                 }
                 Box(
@@ -2736,15 +2746,45 @@ private fun LinkTubeCompactHomeVideoCard(
                     Spacer(modifier = Modifier.width(5.dp))
                     Box(
                         modifier = Modifier
-                            .width(68.dp)
+                            .width(148.dp)
                             .height(21.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(LinkBlue)
+                            .graphicsLayer {
+                                scaleY = 1.10f
+                                translationY = -2.dp.toPx()
+                            }
+                            .clip(RoundedCornerShape(7.dp))
+                            .background(
+                                Brush.horizontalGradient(
+                                    listOf(Color(0xFF124C9E), Color(0xFF287FE0))
+                                )
+                            )
+                            .border(
+                                0.8.dp,
+                                Color(0xFF9CCFFF),
+                                RoundedCornerShape(7.dp)
+                            )
                             .clickable { onSelectClick(video) },
                         contentAlignment = Alignment.Center
                     ) {
+                        Canvas(modifier = Modifier.fillMaxSize()) {
+                            val shineWidth = size.width * 0.30f
+                            val shineLeft = (size.width + shineWidth) * selectReflectionProgress - shineWidth
+                            drawRect(
+                                brush = Brush.linearGradient(
+                                    colors = listOf(
+                                        Color.Transparent,
+                                        Color.White.copy(alpha = 0.48f),
+                                        Color.White.copy(alpha = 0.16f),
+                                        Color.Transparent
+                                    ),
+                                    start = Offset(shineLeft, 0f),
+                                    end = Offset(shineLeft + shineWidth, size.height)
+                                ),
+                                size = size
+                            )
+                        }
                         Text(
-                            "SELECT",
+                            "SELECT  →",
                             color = Color.White,
                             fontSize = 9.sp,
                             fontWeight = FontWeight.ExtraBold
