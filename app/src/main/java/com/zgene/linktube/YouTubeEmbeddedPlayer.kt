@@ -175,7 +175,7 @@ private fun LinkTubeDirectMediaPlayer(
     val buffering = remember(url) { mutableStateOf(true) }
     val playbackError = remember(url) { mutableStateOf<String?>(null) }
     // Prepare a useful initial buffer while the adjacent Reel is off-screen.
-    // A 15-second minimum buffer gives typical short clips a substantial head start.
+    // Hold playback until at least five seconds are buffered for smoother startup.
     val preloadLoadControl = remember(context) {
         DefaultLoadControl.Builder()
             .setBufferDurationsMs(
