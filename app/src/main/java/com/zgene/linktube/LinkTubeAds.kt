@@ -99,6 +99,12 @@ internal object LinkTubeAds {
     private var interstitialRetryAfterMs = 0L
     private val mainHandler = Handler(Looper.getMainLooper())
 
+    // Show interstitials occasionally, not on every Reel transition.
+    // The next interval is selected again after each scheduled ad opportunity.
+    private val reelInterstitialIntervals = listOf(10, 15, 30, 55)
+    private var reelTransitionsSinceAdOpportunity = 0
+    private var nextReelInterstitialInterval = reelInterstitialIntervals.random()
+
     @Synchronized
     fun initialize(context: Context) {
         if (initializationStarted) return
@@ -224,6 +230,33 @@ internal object LinkTubeAds {
      * playback cannot become stuck behind an unavailable ad.
      */
     fun showInterstitialBetweenReels(activity: Activity, onContinue: () -> Unit) {
+        val intervalDecision = synchronized(this) {
+            reelTransitionsSinceAdOpportunity += 1
+            val remaining = nextReelInterstitialInterval - reelTransitionsSinceAdOpportunity
+            if (remaining <= 0) {
+                val reachedInterval = nextReelInterstitialInterval
+                reelTransitionsSinceAdOpportunity = 0
+                nextReelInterstitialInterval = reelInterstitialIntervals.random()
+                true to reachedInterval
+            } else {
+                false to remaining
+            }
+        }
+
+        if (!intervalDecision.first) {
+            Log.d(
+                "LinkTubeAds",
+                "No interstitial on this Reel. Next ad opportunity in ${intervalDecision.second} transitions."
+            )
+            onContinue()
+            return
+        }
+
+        Log.i(
+            "LinkTubeAds",
+            "Random Shorts interstitial interval reached after ${intervalDecision.second} Reel transitions."
+        )
+
         val applicationContext = activity.applicationContext
         val completed = AtomicBoolean(false)
         val waitStartedAt = SystemClock.elapsedRealtime()
@@ -307,7 +340,6 @@ internal object LinkTubeAds {
             mainHandler.post(poller)
         }
     }
-
     fun showInterstitialBetweenVideos(activity: Activity, onContinue: () -> Unit) {
         videoTransitionCount += 1
         val shouldShow = videoTransitionCount >= 3
