@@ -4907,7 +4907,6 @@ private fun YouTubeShortFeedPage(
                 availablePlatforms = availablePlatforms,
                 saved = saved,
                 downloadAvailable = downloadAvailable,
-                onBack = onBack,
                 onPlatformClick = onPlatformClick,
                 onToggleWatchLater = onToggleWatchLater,
                 onSaveToPlaylist = onSaveToPlaylist,
@@ -4940,7 +4939,6 @@ private fun ShortsTopBar(
     availablePlatforms: List<LinkTubePlatform>,
     saved: Boolean,
     downloadAvailable: Boolean,
-    onBack: () -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onToggleWatchLater: () -> Unit,
     onSaveToPlaylist: () -> Unit,
@@ -4955,19 +4953,13 @@ private fun ShortsTopBar(
 
     Row(
         modifier = Modifier.fillMaxWidth()
-            .padding(horizontal = 4.dp, vertical = 5.dp)
-            .height(44.dp),
+            .padding(horizontal = 8.dp, vertical = 5.dp)
+            .height(44.dp)
+            .background(Color.Black.copy(alpha = 0.10f), RoundedCornerShape(10.dp))
+            .padding(horizontal = 5.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(3.dp)
+        horizontalArrangement = Arrangement.spacedBy(5.dp)
     ) {
-        IconButton(onClick = onBack, modifier = Modifier.size(32.dp)) {
-            Icon(
-                imageVector = Icons.Filled.ArrowBack,
-                contentDescription = "Back",
-                tint = Color.White,
-                modifier = Modifier.size(20.dp)
-            )
-        }
         Image(
             painter = painterResource(short.avatar),
             contentDescription = "${short.creator} channel logo",
