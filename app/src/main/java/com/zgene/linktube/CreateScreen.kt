@@ -1206,6 +1206,11 @@ private fun VideoReviewDialog(
                                 settings.domStorageEnabled = true
                                 settings.mediaPlaybackRequiresUserGesture = false
                                 settings.loadsImagesAutomatically = true
+                                // Use the normal Android mobile-browser UA for providers
+                                // that block embedded WebView clients such as Josh/Moj.
+                                settings.userAgentString = settings.userAgentString
+                                    .replace("; wv)", ")")
+                                    .replace(" Version/4.0", "")
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
                                 webChromeClient = object : WebChromeClient() {
