@@ -391,6 +391,11 @@ internal fun mediaMimeType(rawUrl: String): String? {
         else -> null
     }
 }
+internal fun linkTubeContentTypeForDimensions(width: Int, height: Int): String? {
+    if (width <= 0 || height <= 0) return null
+    return if (width > height) "Video" else "Shorts"
+}
+
 private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) != null
 
 @SuppressLint("SetJavaScriptEnabled")
@@ -571,6 +576,7 @@ private fun LinkTubeEmbeddedWebPlayer(
     val vimeoPauseScript = """
         (function() {
           window.__linkTubeVimeoActive = false;
+          window.__linkTubeVimeoPlayRequested = false;
           if (window.linkTubeVimeoPlayer) {
             window.linkTubeVimeoPlayer.pause().catch(function() {});
           }
@@ -1057,12 +1063,15 @@ private fun vimeoPlayerHtml(playerUrl: String): String {
               window.__linkTubeVimeoTryPlay = function() {
                 if (!window.__linkTubeVimeoActive ||
                     Date.now() > (window.__linkTubeVimeoDeadline || 0) ||
-                    window.__linkTubeVimeoPlayRequested ||
-                    window.__linkTubeVimeoBufferedSeconds < 5) return;
-                window.__linkTubeVimeoPlayRequested = true;
-                player.play().catch(function() {
-                  window.__linkTubeVimeoPlayRequested = false;
-                });
+                    window.__linkTubeVimeoPlayRequested) return;
+                if (window.__linkTubeVimeoBufferedSeconds >= 5) {
+                  window.__linkTubeVimeoPlayRequested = true;
+                  player.play().catch(function() {
+                    window.__linkTubeVimeoPlayRequested = false;
+                  });
+                } else {
+                  setTimeout(window.__linkTubeVimeoTryPlay, 250);
+                }
               };
               player.on('progress', function(data) {
                 if (data && typeof data.seconds === 'number') {
@@ -1079,358 +1088,6 @@ private fun vimeoPlayerHtml(playerUrl: String): String {
                       dimensions[0] + 'x' + dimensions[1]);
                   }).catch(function() {});
                 window.__linkTubeVimeoTryPlay();
-              }).catch(function(error) {
-                console.error('LINKTUBE_VIMEO_ERROR:' +
-                  (error && error.message ? error.message : 'player unavailable'));
-              });
-            })();
-          </script>
-        </body>
-        </html>
-    """.trimIndent()
-}
-
-private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
-    if (target.html != null) {
-        webView.loadDataWithBaseURL(
-            target.baseUrl,
-            target.html,
-            "text/html",
-            "UTF-8",
-            null
-        )
-    } else {
-        val destination = target.pageUrl ?: target.sourceUrl
-        if (target.headers.isEmpty()) {
-            webView.loadUrl(destination)
-        } else {
-            webView.loadUrl(destination, target.headers)
-        }
-    }
-}
-
-private fun createLinkTubeVideoTarget(
-    rawUrl: String,
-    autoPlay: Boolean = false
-): LinkTubeVideoTarget {
-    val sourceUrl = rawUrl.trim()
-    val uri = runCatching { Uri.parse(sourceUrl) }.getOrNull()
-    val host = uri?.host?.lowercase(Locale.ROOT).orEmpty()
-    val path = uri?.path.orEmpty()
-    val segments = uri?.pathSegments.orEmpty()
-
-    if (uri == null || (uri.scheme != "https" && uri.scheme != "http") || host.isBlank()) {
-        return LinkTubeVideoTarget(
-            key = "invalid:" + sourceUrl,
-            platformName = "Video",
-            sourceUrl = sourceUrl
-        )
-    }
-
-    val youtubeId = youtubeVideoId(sourceUrl)
-    if (youtubeId != null) {
-        val appOrigin = "https://${BuildConfig.APPLICATION_ID.lowercase(Locale.ROOT)}"
-        // loadDataWithBaseURL sends this app-ID URL as Referer for subresources.
-        // Use the documented IFrame API pattern: it creates the iframe inside
-        // this div, instead of attaching the API to a separately-created iframe.
-        val html = """
-            <!doctype html>
-            <html>
-            <head>
-              <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-              <meta name="referrer" content="strict-origin-when-cross-origin">
-              <style>
-                html, body {
-                  width: 100%; height: 100%; margin: 0; padding: 0;
-                  overflow: hidden; background: #000;
-                }
-                body { display: block; }
-                #player {
-                  display: block; width: 100%; height: 100%;
-                  border: 0; background: #000;
-                }
-                #player iframe {
-                  display: block; width: 100% !important; height: 100% !important;
-                  border: 0; background: #000;
-                }
-              </style>
-            </head>
-            <body>
-              <div id="player"></div>
-              <script>
-                function onYouTubeIframeAPIReady() {
-                  window.linkTubePlayer = new YT.Player('player', {
-                    width: '100%',
-                    height: '100%',
-                    videoId: '$youtubeId',
-                    playerVars: {
-                      autoplay: ${if (autoPlay) 1 else 0},
-                      controls: 1,
-                      playsinline: 1,
-                      enablejsapi: 1,
-                      rel: 0,
-                      origin: '$appOrigin'
-                    },
-                    events: {
-                      onReady: function() {
-                        console.info('LINKTUBE_YT_READY');
-                      },
-                      onStateChange: function(event) {
-                        console.info('LINKTUBE_YT_STATE:' + event.data);
-                      },
-                      onError: function(event) {
-                        console.error('LINKTUBE_YT_ERROR:' + event.data);
-                      }
-                    }
-                  });
-                }
-
-                window.addEventListener('error', function(event) {
-                  console.error('LINKTUBE_YT_SCRIPT_ERROR:' +
-                    (event.message || 'unknown JavaScript error'));
-                });
-              </script>
-              <script src="https://www.youtube.com/iframe_api"></script>
-            </body>
-            </html>
-        """.trimIndent()
-
-        return LinkTubeVideoTarget(
-            key = "youtube:" + youtubeId,
-            platformName = "YouTube",
-            sourceUrl = sourceUrl,
-            html = html,
-            baseUrl = "$appOrigin/"
-        )
-    }
-
-    if (host == "vimeo.com" || host.endsWith(".vimeo.com")) {
-        val idIndex = segments.indexOfFirst { it.matches(Regex("\\d+")) }
-        val id = segments.getOrNull(idIndex)?.takeIf { it.matches(Regex("\\d+")) }
-        if (id != null) {
-            // Vimeo unlisted links need their privacy hash preserved. It may be
-            // supplied as ?h=... or as the path segment immediately after the ID.
-            val privacyHash = uri.getQueryParameter("h")
-                ?: segments.getOrNull(idIndex + 1)?.takeIf { it.matches(Regex("[A-Za-z0-9]+")) }
-            val playerBuilder = Uri.Builder()
-                .scheme("https")
-                .authority("player.vimeo.com")
-                .appendPath("video")
-                .appendPath(id)
-                .appendQueryParameter("title", "0")
-                .appendQueryParameter("byline", "0")
-                .appendQueryParameter("portrait", "0")
-                .appendQueryParameter("autoplay", "0")
-                .appendQueryParameter("playsinline", "1")
-                .appendQueryParameter("preload", "auto")
-                .appendQueryParameter("api", "1")
-            if (!privacyHash.isNullOrBlank()) {
-                playerBuilder.appendQueryParameter("h", privacyHash)
-            }
-            val playerUrl = playerBuilder.build().toString()
-            return LinkTubeVideoTarget(
-                "vimeo:" + id + ":" + privacyHash.orEmpty(),
-                "Vimeo",
-                sourceUrl,
-                html = vimeoPlayerHtml(playerUrl),
-                baseUrl = "https://player.vimeo.com/"
-            )
-        }
-    }
-
-    if (host == "tiktok.com" || host.endsWith(".tiktok.com")) {
-        val id = Regex("/video/(\\d+)")
-            .find(path)?.groupValues?.getOrNull(1)
-            ?: segments.getOrNull(2)?.takeIf { it.matches(Regex("\\d+")) }
-        if (id != null) {
-            val playerUrl = "https://www.tiktok.com/player/v1/" + id +
-                "?controls=1&fullscreen_button=1&autoplay=" + if (autoPlay) "1" else "0"
-            val html = """
-                <!doctype html>
-                <html>
-                <head>
-                  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
-                  <style>
-                    html, body, iframe {
-                      width: 100%; height: 100%; margin: 0; padding: 0;
-                      border: 0; overflow: hidden; background: #000;
-                    }
-                  </style>
-                </head>
-                <body>
-                  <iframe
-                    src="$playerUrl"
-                    title="TikTok video player"
-                    allow="accelerometer; autoplay; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
-                    allowfullscreen>
-                  </iframe>
-                </body>
-                </html>
-            """.trimIndent()
-            return LinkTubeVideoTarget(
-                "tiktok:" + id,
-                "TikTok",
-                sourceUrl,
-                html = html,
-                baseUrl = "https://www.tiktok.com/"
-            )
-        }
-    }
-
-    if (host == "instagram.com" || host.endsWith(".instagram.com")) {
-        val type = segments.firstOrNull()?.takeIf { it == "p" || it == "reel" || it == "tv" }
-        val shortcode = segments.getOrNull(1)?.takeIf { it.isNotBlank() }
-        if (type != null && shortcode != null) {
-            val embedUrl = "https://www.instagram.com/" + type + "/" + shortcode + "/embed/"
-            return LinkTubeVideoTarget(
-                "instagram:" + type + ":" + shortcode,
-                "Instagram",
-                sourceUrl,
-                html = platformPlayerHtml(embedUrl, "Instagram video player"),
-                baseUrl = "https://www.instagram.com/"
-            )
-        }
-    }
-
-    if (host == "facebook.com" || host.endsWith(".facebook.com")) {
-        val isVideoUrl = path.contains("/videos/") ||
-            path.contains("/reel/") ||
-            uri.getQueryParameter("v") != null ||
-            path.contains("/watch")
-        if (isVideoUrl) {
-            val embedUrl = Uri.Builder()
-                .scheme("https")
-                .authority("www.facebook.com")
-                .appendPath("plugins")
-                .appendPath("video.php")
-                .appendQueryParameter("href", sourceUrl)
-                .appendQueryParameter("show_text", "0")
-                .appendQueryParameter("autoplay", if (autoPlay) "true" else "false")
-                .build()
-                .toString()
-            return LinkTubeVideoTarget(
-                "facebook:" + uri.encodedPath + ":" + uri.getQueryParameter("v").orEmpty(),
-                "Facebook",
-                sourceUrl,
-                html = platformPlayerHtml(embedUrl, "Facebook video player"),
-                baseUrl = "https://www.facebook.com/"
-            )
-        }
-    }
-
-    if (host == "x.com" || host.endsWith(".x.com") ||
-        host == "twitter.com" || host.endsWith(".twitter.com")
-    ) {
-        val statusId = Regex("/status/(\\d+)")
-            .find(path)?.groupValues?.getOrNull(1)
-        if (statusId != null) {
-            val embedUrl = "https://platform.twitter.com/embed/Tweet.html?id=" +
-                statusId + "&theme=dark" + if (autoPlay) "&autoplay=1" else ""
-            return LinkTubeVideoTarget(
-                "x:" + statusId,
-                "X",
-                sourceUrl,
-                html = platformPlayerHtml(embedUrl, "X post video player"),
-                baseUrl = "https://platform.twitter.com/"
-            )
-        }
-    }
-
-    // Reddit, Twitch, Moj, Josh, and providers without a stable public player
-    // stay on their own web page inside the same LinkTube player surface.
-    val platform = when {
-        host.contains("reddit") -> "Reddit"
-        host.contains("twitch") -> "Twitch"
-        host.contains("moj") -> "Moj"
-        host.contains("josh") -> "Josh"
-        else -> host.removePrefix("www.").ifBlank { "Video" }
-    }
-    return LinkTubeVideoTarget(
-        key = "web:" + sourceUrl,
-        platformName = platform.replaceFirstChar { it.uppercase() },
-        sourceUrl = sourceUrl
-    )
-}
-
-private fun Context.findActivity(): android.app.Activity? {
-    var current: Context = this
-    while (current is ContextWrapper) {
-        if (current is android.app.Activity) return current
-        current = current.baseContext
-    }
-    return current as? android.app.Activity
-}
-
-internal fun youtubeVideoId(rawUrl: String?): String? {
-    val value = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-    val uri = runCatching { URI(value) }.getOrNull() ?: return null
-    val scheme = uri.scheme?.lowercase(Locale.ROOT)
-    if (scheme != "https" && scheme != "http") return null
-
-    val host = uri.host?.lowercase(Locale.ROOT) ?: return null
-    val path = uri.path.orEmpty()
-    val isShortDomain = host == "youtu.be"
-    val isYouTubeDomain = host == "youtube.com" ||
-        host.endsWith(".youtube.com") ||
-        host == "youtube-nocookie.com" ||
-        host.endsWith(".youtube-nocookie.com")
-
-    // Only parse YouTube-specific paths after validating the hostname. This
-    // prevents unrelated sites with /shorts/, /embed/, or /live/ paths from
-    // being incorrectly treated as YouTube videos.
-    val id = when {
-        isShortDomain -> path.trim('/').substringBefore('/')
-        isYouTubeDomain -> when {
-            path.startsWith("/shorts/") -> path.removePrefix("/shorts/").substringBefore('/')
-            path.startsWith("/embed/") -> path.removePrefix("/embed/").substringBefore('/')
-            path.startsWith("/live/") -> path.removePrefix("/live/").substringBefore('/')
-            path == "/watch" -> uri.rawQuery.orEmpty()
-                .split('&')
-                .firstNotNullOfOrNull { parameter ->
-                    val key = decodeYouTubeQueryPart(parameter.substringBefore('='))
-                    if (key == "v") decodeYouTubeQueryPart(parameter.substringAfter('=', "")) else null
-                }
-            else -> null
-        }
-        else -> null
-    }?.trim()?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
-
-    return id
-}
-
-private fun decodeYouTubeQueryPart(value: String): String =
-    runCatching { URLDecoder.decode(value, "UTF-8") }.getOrDefault(value)
-
-internal fun youtubeThumbnailUrl(rawUrl: String?): String? =
-    youtubeVideoId(rawUrl)?.let { "https://i.ytimg.com/vi/$it/hqdefault.jpg" }
-}{playerUrl}"
-            title="Vimeo video player"
-            loading="eager"
-            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
-            referrerpolicy="strict-origin-when-cross-origin"
-            allowfullscreen>
-          </iframe>
-          <script src="https://player.vimeo.com/api/player.js"></script>
-          <script>
-            (function() {
-              var frame = document.getElementById('linktube-vimeo-player');
-              var player = new Vimeo.Player(frame);
-              window.linkTubeVimeoPlayer = player;
-              window.__linkTubeVimeoActive = false;
-              window.__linkTubeVimeoBufferedSeconds = 0;
-              player.on('progress', function(data) {
-                if (data && typeof data.seconds === 'number') {
-                  window.__linkTubeVimeoBufferedSeconds =
-                    Math.max(window.__linkTubeVimeoBufferedSeconds, data.seconds);
-                }
-              });
-              player.ready().then(function() {
-                console.info('LINKTUBE_VIMEO_READY');
-                Promise.all([player.getVideoWidth(), player.getVideoHeight()])
-                  .then(function(dimensions) {
-                    console.info('LINKTUBE_VIDEO_DIMENSIONS:' +
-                      dimensions[0] + 'x' + dimensions[1]);
-                  }).catch(function() {});
               }).catch(function(error) {
                 console.error('LINKTUBE_VIMEO_ERROR:' +
                   (error && error.message ? error.message : 'player unavailable'));
