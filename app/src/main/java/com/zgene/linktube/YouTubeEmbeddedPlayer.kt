@@ -193,13 +193,27 @@ private fun LinkTubeDirectMediaPlayer(
  * correct source implementation. HLS and DASH are backed by their Media3 modules.
  */
 internal fun mediaMimeType(rawUrl: String): String? {
-    val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull() ?: return null
+    val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
     if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https") || uri.host.isNullOrBlank()) {
         return null
     }
 
+    val queryParameters = uri.rawQuery.orEmpty()
+        .split('&')
+        .mapNotNull { item ->
+            val key = runCatching { URLDecoder.decode(item.substringBefore('='), "UTF-8") }
+                .getOrNull()
+                ?.lowercase(Locale.ROOT)
+                ?: return@mapNotNull null
+            val value = runCatching { URLDecoder.decode(item.substringAfter('=', ""), "UTF-8") }
+                .getOrNull()
+                ?: return@mapNotNull null
+            key to value
+        }
+        .toMap()
+
     val explicitMime = sequenceOf("mime_type", "type", "content_type")
-        .mapNotNull { parameter -> runCatching { uri.getQueryParameter(parameter) }.getOrNull() }
+        .mapNotNull { queryParameters[it] }
         .firstOrNull { it.isNotBlank() }
         ?.substringBefore(';')
         ?.trim()
@@ -224,7 +238,8 @@ internal fun mediaMimeType(rawUrl: String): String? {
     }
     if (normalizedMime != null) return normalizedMime
 
-    val extension = uri.lastPathSegment
+    val extension = uri.path
+        ?.substringAfterLast('/', "")
         ?.substringAfterLast('.', "")
         ?.lowercase(Locale.ROOT)
         .orEmpty()
@@ -245,7 +260,6 @@ internal fun mediaMimeType(rawUrl: String): String? {
         else -> null
     }
 }
-
 private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) != null
 
 @SuppressLint("SetJavaScriptEnabled")
