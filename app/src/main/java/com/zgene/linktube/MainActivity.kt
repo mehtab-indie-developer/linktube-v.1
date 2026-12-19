@@ -219,20 +219,12 @@ private data class LinkTubePlatform(
 )
 
 private val platforms = listOf(
-    LinkTubePlatform("YouTube", Color(0xFFFF0033), "https://m.youtube.com", "https://cdn.simpleicons.org/youtube/FF0033"),
-    LinkTubePlatform("Instagram", Color(0xFFE4405F), "https://www.instagram.com", "https://cdn.simpleicons.org/instagram/E4405F"),
-    LinkTubePlatform("Facebook", Color(0xFF0866FF), "https://m.facebook.com", "https://cdn.simpleicons.org/facebook/0866FF"),
-    LinkTubePlatform("TikTok", Color(0xFF111111), "https://www.tiktok.com", "https://cdn.simpleicons.org/tiktok/111111"),
-    LinkTubePlatform("X", Color(0xFF111111), "https://x.com", "https://cdn.simpleicons.org/x/111111"),
-    LinkTubePlatform("Reddit", Color(0xFFFF4500), "https://www.reddit.com", "https://cdn.simpleicons.org/reddit/FF4500"),
-    LinkTubePlatform("Twitch", Color(0xFF9146FF), "https://m.twitch.tv", "https://cdn.simpleicons.org/twitch/9146FF"),
-    LinkTubePlatform("Vimeo", Color(0xFF1AB7EA), "https://vimeo.com", "https://cdn.simpleicons.org/vimeo/1AB7EA"),
-    LinkTubePlatform("Discord", Color(0xFF5865F2), "https://discord.com/app", "https://cdn.simpleicons.org/discord/5865F2"),
-    LinkTubePlatform("WhatsApp", Color(0xFF25D366), "https://web.whatsapp.com", "https://cdn.simpleicons.org/whatsapp/25D366"),
-    LinkTubePlatform("Telegram", Color(0xFF26A5E4), "https://web.telegram.org/k/", "https://cdn.simpleicons.org/telegram/26A5E4"),
-    LinkTubePlatform("LinkedIn", Color(0xFF0A66C2), "https://www.linkedin.com", "https://cdn.simpleicons.org/linkedin/0A66C2"),
-    LinkTubePlatform("Moj", Color(0xFFFFC21C), "https://mojapp.in", "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w240-h480"),
-    LinkTubePlatform("Josh", Color(0xFF111111), "https://myjosh.in/", "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w240-h480")
+    LinkTubePlatform(
+        "YouTube",
+        Color(0xFFFF0033),
+        "https://www.youtube.com",
+        "https://cdn.simpleicons.org/youtube/FF0033"
+    )
 )
 
 // One application-wide Coil loader. The original brand artwork URLs and SVG decoder remain unchanged.
@@ -382,7 +374,7 @@ private val demoVideos = listOf(
         listOf(0, 0, 0, 0, 0), listOf("Josh"),
         contentUrl = "https://share.myjosh.in/video/78a5b33c-b4e7-446a-8c37-49a7c42c9bed"
     )
-)
+).filter { it.source == "YouTube" }
 
 private data class DemoPlaylist(
     val id: Long,
