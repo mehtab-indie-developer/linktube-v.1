@@ -19,6 +19,10 @@ import android.webkit.WebChromeClient
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
+import android.view.View
+import android.view.ViewGroup
+import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
@@ -157,6 +161,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -5038,13 +5043,19 @@ private fun LinkTubeBrowser(
     online: Boolean,
     onBack: () -> Unit
 ) {
-    var webView by remember { mutableStateOf<WebView?>(null) }
-    var pageError by remember { mutableStateOf(false) }
-    var loading by remember(startUrl) { mutableStateOf(true) }
-    var webProgress by remember(startUrl) { mutableStateOf(0) }
-    var loadTimedOut by remember(startUrl) { mutableStateOf(false) }
+    var webView by remember(startUrl, platform?.name) { mutableStateOf<WebView?>(null) }
+    var pageError by remember(startUrl, platform?.name) { mutableStateOf(false) }
+    var loading by remember(startUrl, platform?.name) { mutableStateOf(true) }
+    var webProgress by remember(startUrl, platform?.name) { mutableStateOf(0) }
+    var loadTimedOut by remember(startUrl, platform?.name) { mutableStateOf(false) }
+    var webViewGeneration by remember(startUrl, platform?.name) { mutableStateOf(0) }
+    val fullscreenView = remember { mutableStateOf<View?>(null) }
+    val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+    val isFullscreen = remember { mutableStateOf(false) }
+    val wasWindowFullscreen = remember { mutableStateOf(false) }
+    val activity = remember(LocalContext.current) { LocalContext.current.linkTubeActivity() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
-    val loadTimeout = remember(startUrl) {
+    val loadTimeout = remember(startUrl, platform?.name) {
         Runnable {
             if (loading) {
                 loading = false
@@ -5053,121 +5064,236 @@ private fun LinkTubeBrowser(
         }
     }
 
-    BackHandler(enabled = true) {
-        if (webView?.canGoBack() == true) webView?.goBack() else onBack()
+    val hideFullscreen: () -> Unit = {
+        fullscreenView.value?.let { view ->
+            (view.parent as? ViewGroup)?.removeView(view)
+        }
+        fullscreenView.value = null
+        webView?.visibility = View.VISIBLE
+        fullscreenCallback.value?.onCustomViewHidden()
+        fullscreenCallback.value = null
+        if (!wasWindowFullscreen.value) {
+            activity?.window?.clearFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+        }
+        isFullscreen.value = false
     }
 
-    DisposableEffect(startUrl) {
+    BackHandler(enabled = true) {
+        when {
+            isFullscreen.value -> hideFullscreen()
+            webView?.canGoBack() == true -> webView?.goBack()
+            else -> onBack()
+        }
+    }
+
+    DisposableEffect(startUrl, platform?.name) {
         onDispose {
             mainHandler.removeCallbacks(loadTimeout)
+            fullscreenView.value?.let { view ->
+                (view.parent as? ViewGroup)?.removeView(view)
+            }
+            fullscreenCallback.value?.onCustomViewHidden()
+            fullscreenView.value = null
+            fullscreenCallback.value = null
+            isFullscreen.value = false
             CookieManager.getInstance().flush()
             webView?.let { view ->
                 runCatching { view.stopLoading() }
                 runCatching { view.destroy() }
             }
+            webView = null
         }
     }
 
     Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { viewContext ->
-                WebView(viewContext).apply {
-                    settings.javaScriptEnabled = true
-                    settings.domStorageEnabled = true
-                    settings.databaseEnabled = true
-                    settings.loadsImagesAutomatically = true
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = false
-                    settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = false
-                    settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
-                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-                        settings.safeBrowsingEnabled = true
-                    }
+        key(webViewGeneration) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
+                        setBackgroundColor(android.graphics.Color.WHITE)
+                        isVerticalScrollBarEnabled = false
+                        isHorizontalScrollBarEnabled = false
+                        overScrollMode = View.OVER_SCROLL_NEVER
+                        isFocusable = true
+                        isFocusableInTouchMode = true
+                        settings.javaScriptEnabled = true
+                        settings.domStorageEnabled = true
+                        settings.databaseEnabled = true
+                        settings.loadsImagesAutomatically = true
+                        settings.allowFileAccess = false
+                        settings.allowContentAccess = false
+                        settings.javaScriptCanOpenWindowsAutomatically = true
+                        settings.mediaPlaybackRequiresUserGesture = false
+                        settings.useWideViewPort = true
+                        settings.loadWithOverviewMode = false
+                        settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                            settings.safeBrowsingEnabled = true
+                        }
 
-                    // Remove the Android embedded-WebView marker for services that reject it.
-                    // WhatsApp Web requires a desktop UA to display its linked-device QR flow.
-                    val mobileAgent = settings.userAgentString
-                        .replace("; wv", "")
-                        .replace(" Version/4.0", "")
-                    settings.userAgentString = if (platform?.name == "WhatsApp") {
-                        "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                    } else {
-                        mobileAgent
-                    }
+                        // Keep the normal mobile browser identity except where WhatsApp Web
+                        // requires a desktop layout to show its linked-device QR flow.
+                        val mobileAgent = settings.userAgentString
+                            .replace("; wv", "")
+                            .replace(" Version/4.0", "")
+                        settings.userAgentString = if (platform?.name == "WhatsApp") {
+                            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                        } else {
+                            mobileAgent
+                        }
 
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onProgressChanged(view: WebView?, newProgress: Int) {
-                            webProgress = newProgress.coerceIn(0, 100)
-                            if (newProgress >= 100) {
+                        CookieManager.getInstance().setAcceptCookie(true)
+                        CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+                        webChromeClient = object : WebChromeClient() {
+                            override fun onProgressChanged(view: WebView?, newProgress: Int) {
+                                webProgress = newProgress.coerceIn(0, 100)
+                                if (newProgress >= 100) {
+                                    loading = false
+                                    loadTimedOut = false
+                                    mainHandler.removeCallbacks(loadTimeout)
+                                }
+                            }
+
+                            override fun onShowCustomView(
+                                view: View?,
+                                callback: CustomViewCallback?
+                            ) {
+                                if (view == null || callback == null) return
+                                if (fullscreenView.value != null) {
+                                    callback.onCustomViewHidden()
+                                    return
+                                }
+                                val decor = activity?.window?.decorView as? ViewGroup
+                                if (decor == null) {
+                                    callback.onCustomViewHidden()
+                                    return
+                                }
+                                (view.parent as? ViewGroup)?.removeView(view)
+                                wasWindowFullscreen.value =
+                                    (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0
+                                activity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                                fullscreenView.value = view
+                                fullscreenCallback.value = callback
+                                this@apply.visibility = View.INVISIBLE
+                                decor.addView(
+                                    view,
+                                    ViewGroup.LayoutParams(
+                                        ViewGroup.LayoutParams.MATCH_PARENT,
+                                        ViewGroup.LayoutParams.MATCH_PARENT
+                                    )
+                                )
+                                isFullscreen.value = true
+                            }
+
+                            override fun onHideCustomView() {
+                                hideFullscreen()
+                            }
+                        }
+
+                        webViewClient = object : WebViewClient() {
+                            override fun onPageStarted(
+                                view: WebView?,
+                                url: String?,
+                                favicon: android.graphics.Bitmap?
+                            ) {
+                                pageError = false
+                                loadTimedOut = false
+                                loading = true
+                                webProgress = 0
+                                mainHandler.removeCallbacks(loadTimeout)
+                                mainHandler.postDelayed(loadTimeout, 45_000L)
+                            }
+
+                            override fun onPageFinished(view: WebView?, url: String?) {
                                 loading = false
+                                webProgress = 100
                                 loadTimedOut = false
                                 mainHandler.removeCallbacks(loadTimeout)
+                                CookieManager.getInstance().flush()
                             }
-                        }
-                    }
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageStarted(view: WebView?, url: String?, favicon: android.graphics.Bitmap?) {
-                            pageError = false
-                            loadTimedOut = false
-                            loading = true
-                            webProgress = 0
-                            mainHandler.removeCallbacks(loadTimeout)
-                            mainHandler.postDelayed(loadTimeout, 45_000L)
-                        }
 
-                        override fun onPageFinished(view: WebView?, url: String?) {
-                            loading = false
-                            webProgress = 100
-                            loadTimedOut = false
-                            mainHandler.removeCallbacks(loadTimeout)
-                            CookieManager.getInstance().flush()
-                        }
-
-                        override fun shouldOverrideUrlLoading(
-                            view: WebView?,
-                            request: WebResourceRequest?
-                        ): Boolean {
-                            val scheme = request?.url?.scheme?.lowercase()
-                            return scheme != "https" && scheme != "http"
-                        }
-
-                        override fun onReceivedError(
-                            view: WebView?,
-                            request: WebResourceRequest?,
-                            error: android.webkit.WebResourceError?
-                        ) {
-                            if (request?.isForMainFrame == true) {
-                                loading = false
-                                pageError = true
-                                mainHandler.removeCallbacks(loadTimeout)
+                            override fun shouldOverrideUrlLoading(
+                                view: WebView?,
+                                request: WebResourceRequest?
+                            ): Boolean {
+                                val scheme = request?.url?.scheme?.lowercase()
+                                return scheme != "https" && scheme != "http"
                             }
-                        }
 
-                        override fun onReceivedHttpError(
-                            view: WebView?,
-                            request: WebResourceRequest?,
-                            errorResponse: android.webkit.WebResourceResponse?
-                        ) {
-                            if (request?.isForMainFrame == true &&
-                                (errorResponse?.statusCode ?: 200) >= 400
+                            override fun onReceivedError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                error: android.webkit.WebResourceError?
                             ) {
-                                loading = false
-                                pageError = true
-                                mainHandler.removeCallbacks(loadTimeout)
+                                if (request?.isForMainFrame == true) {
+                                    loading = false
+                                    pageError = true
+                                    mainHandler.removeCallbacks(loadTimeout)
+                                }
+                            }
+
+                            override fun onReceivedHttpError(
+                                view: WebView?,
+                                request: WebResourceRequest?,
+                                errorResponse: android.webkit.WebResourceResponse?
+                            ) {
+                                if (request?.isForMainFrame == true &&
+                                    (errorResponse?.statusCode ?: 200) >= 400
+                                ) {
+                                    loading = false
+                                    pageError = true
+                                    mainHandler.removeCallbacks(loadTimeout)
+                                }
+                            }
+
+                            override fun onRenderProcessGone(
+                                view: WebView?,
+                                detail: RenderProcessGoneDetail?
+                            ): Boolean {
+                                view?.let { crashedView ->
+                                    runCatching {
+                                        (crashedView.parent as? ViewGroup)?.removeView(crashedView)
+                                    }
+                                    runCatching { crashedView.destroy() }
+                                }
+                                if (webView === view) {
+                                    webView = null
+                                    loading = true
+                                    pageError = false
+                                    loadTimedOut = false
+                                    webProgress = 0
+                                    webViewGeneration += 1
+                                }
+                                return true
+                            }
+                        }
+
+                        webView = this
+                        post {
+                            if (isAttachedToWindow) {
+                                loadUrl(startUrl)
+                            } else {
+                                addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
+                                    override fun onViewAttachedToWindow(view: View) {
+                                        view.removeOnAttachStateChangeListener(this)
+                                        loadUrl(startUrl)
+                                    }
+
+                                    override fun onViewDetachedFromWindow(view: View) = Unit
+                                })
                             }
                         }
                     }
-                    webView = this
-                    loadUrl(startUrl)
+                },
+                update = { view ->
+                    if (view.url.isNullOrBlank()) {
+                        view.post { if (view.isAttachedToWindow && view.url.isNullOrBlank()) view.loadUrl(startUrl) }
+                    }
                 }
-            }
-        )
+            )
+        }
 
         // Thin progress line overlays the website and does not reserve any screen space.
         if (loading && online) {
@@ -5182,27 +5308,7 @@ private fun LinkTubeBrowser(
             }
         }
 
-        // Only a small floating X remains; the actual website keeps its own header and layout.
-        Surface(
-            modifier = Modifier.align(Alignment.TopEnd)
-                .padding(top = 7.dp, end = 8.dp)
-                .size(30.dp)
-                .clickable(onClick = onBack),
-            shape = CircleShape,
-            color = Color.White.copy(alpha = 0.84f),
-            shadowElevation = 2.dp
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                Icon(
-                    imageVector = Icons.Filled.Close,
-                    contentDescription = "Close platform",
-                    tint = Color(0xFF202124),
-                    modifier = Modifier.size(18.dp)
-                )
-            }
-        }
-
-        if (!online || pageError || loadTimedOut) {
+        if (pageError || loadTimedOut || !online) {
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(22.dp),
                 shape = RoundedCornerShape(16.dp),
@@ -5242,7 +5348,10 @@ private fun LinkTubeBrowser(
                             loadTimedOut = false
                             loading = true
                             webProgress = 0
-                            webView?.reload()
+                            webView?.let { view ->
+                                view.stopLoading()
+                                view.loadUrl(startUrl)
+                            } ?: run { webViewGeneration += 1 }
                             mainHandler.removeCallbacks(loadTimeout)
                             mainHandler.postDelayed(loadTimeout, 45_000L)
                         }
@@ -5250,9 +5359,30 @@ private fun LinkTubeBrowser(
                 }
             }
         }
+
+        // Only a small floating X remains; the website keeps its own layout.
+        if (!isFullscreen.value) {
+            Surface(
+                modifier = Modifier.align(Alignment.TopEnd)
+                    .padding(top = 7.dp, end = 8.dp)
+                    .size(30.dp)
+                    .clickable(onClick = onBack),
+                shape = CircleShape,
+                color = Color.White.copy(alpha = 0.84f),
+                shadowElevation = 2.dp
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = Icons.Filled.Close,
+                        contentDescription = "Close platform",
+                        tint = Color(0xFF202124),
+                        modifier = Modifier.size(18.dp)
+                    )
+                }
+            }
+        }
     }
 }
-
 internal fun normalizeWebAddress(input: String): String? {
     val raw = input.trim()
     if (raw.isEmpty() || raw.any(Char::isWhitespace)) return null
