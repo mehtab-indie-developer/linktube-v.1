@@ -1093,12 +1093,11 @@ private fun LinkTubeRoot() {
     }
 
     Box(modifier = Modifier.fillMaxSize()) {
-        AnimatedVisibility(
-            visible = !showIntro,
-            modifier = Modifier.fillMaxSize(),
-            enter = fadeIn(tween(180))
-        ) {
-        ModalNavigationDrawer(
+        // Do not place WebView/video surfaces inside AnimatedVisibility's graphics layer.
+        // Inline hardware video can otherwise render audio with a black picture in Compose;
+        // fullscreen playback works because WebView moves its video surface to the Activity window.
+        if (!showIntro) {
+            ModalNavigationDrawer(
             drawerState = drawerState,
             scrimColor = Color(0xA61B2C67),
             gesturesEnabled = browserPlatform == null && activeTab != "Open Web" && activeTab != "Create",
