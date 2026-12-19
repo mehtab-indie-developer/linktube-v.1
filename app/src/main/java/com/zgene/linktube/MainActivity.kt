@@ -145,6 +145,7 @@ import androidx.compose.material.icons.filled.ThumbDown
 import androidx.compose.material.icons.filled.ThumbUp
 import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
@@ -4814,76 +4815,32 @@ private fun ShortsPage(
             val saved = short.contentCode in savedContentCodes
             val autoPlay = page == pagerState.currentPage && playbackAllowedPage == page
 
-            if (short.contentUrl.isNullOrBlank()) {
-                Box(modifier = Modifier.fillMaxSize()) {
-                    Image(
-                        painter = painterResource(short.thumbnail),
-                        contentDescription = short.title,
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                    Icon(
-                        imageVector = Icons.Filled.PlayArrow,
-                        contentDescription = "Short video preview",
-                        tint = Color.White.copy(alpha = 0.94f),
-                        modifier = Modifier.align(Alignment.Center).size(54.dp)
-                    )
-                    ShortsTopBar(
-                        short = short,
-                        availablePlatforms = availablePlatforms,
-                        saved = saved,
-                        downloadAvailable = !short.downloadUrl.isNullOrBlank(),
-                        onBack = onBack,
-                        onPlatformClick = onPlatformClick,
-                        onToggleWatchLater = { onToggleWatchLater(short) },
-                        onSaveToPlaylist = { playlistShort = short },
-                        onDownload = { onDownload(short) }
-                    )
-                    ShortsRatingOverlay(
-                        sliderRating = sliderRating,
-                        ratingTouched = ratingTouched,
-                        animatedRating = animatedRating,
-                        onRatingChange = {
-                            sliderRating = it
-                            ratingTouched = true
-                        },
-                        onRatingFinished = {
-                            val finalRating = sliderRating.toInt().coerceIn(1, 5)
-                            selectedRatings[short.id] = finalRating
-                            sliderRating = finalRating.toFloat()
-                            ratingTouched = true
-                        },
-                        modifier = Modifier.align(Alignment.BottomEnd)
-                            .padding(end = 10.dp, bottom = 12.dp)
-                    )
+            YouTubeShortFeedPage(
+                short = short,
+                availablePlatforms = availablePlatforms,
+                saved = saved,
+                downloadAvailable = !short.downloadUrl.isNullOrBlank(),
+                autoPlay = autoPlay,
+                views = short.views,
+                sliderRating = sliderRating,
+                ratingTouched = ratingTouched,
+                animatedRating = animatedRating,
+                onBack = onBack,
+                onPlatformClick = onPlatformClick,
+                onToggleWatchLater = { onToggleWatchLater(short) },
+                onSaveToPlaylist = { playlistShort = short },
+                onDownload = { onDownload(short) },
+                onRatingChange = {
+                    sliderRating = it
+                    ratingTouched = true
+                },
+                onRatingFinished = {
+                    val finalRating = sliderRating.toInt().coerceIn(1, 5)
+                    selectedRatings[short.id] = finalRating
+                    sliderRating = finalRating.toFloat()
+                    ratingTouched = true
                 }
-            } else {
-                YouTubeShortFeedPage(
-                    short = short,
-                    availablePlatforms = availablePlatforms,
-                    saved = saved,
-                    downloadAvailable = !short.downloadUrl.isNullOrBlank(),
-                    autoPlay = autoPlay,
-                    sliderRating = sliderRating,
-                    ratingTouched = ratingTouched,
-                    animatedRating = animatedRating,
-                    onBack = onBack,
-                    onPlatformClick = onPlatformClick,
-                    onToggleWatchLater = { onToggleWatchLater(short) },
-                    onSaveToPlaylist = { playlistShort = short },
-                    onDownload = { onDownload(short) },
-                    onRatingChange = {
-                        sliderRating = it
-                        ratingTouched = true
-                    },
-                    onRatingFinished = {
-                        val finalRating = sliderRating.toInt().coerceIn(1, 5)
-                        selectedRatings[short.id] = finalRating
-                        sliderRating = finalRating.toFloat()
-                        ratingTouched = true
-                    }
-                )
-            }
+            )
         }
 
         // Keep the persistent banner directly below the Reel pager.
@@ -4911,6 +4868,7 @@ private fun YouTubeShortFeedPage(
     saved: Boolean,
     downloadAvailable: Boolean,
     autoPlay: Boolean,
+    views: String,
     sliderRating: Float,
     ratingTouched: Boolean,
     animatedRating: Float,
@@ -4922,15 +4880,36 @@ private fun YouTubeShortFeedPage(
     onRatingChange: (Float) -> Unit,
     onRatingFinished: () -> Unit
 ) {
-    Box(modifier = Modifier.fillMaxSize()) {
-        LinkTubeVideoPlayer(
-            url = short.contentUrl.orEmpty(),
-            modifier = Modifier.fillMaxSize(),
-            autoPlay = autoPlay,
-            fillCrop = true
-        )
-        // The WebView player is attached to the activity window above the normal
-        // Compose content, so use Popup overlays to keep LinkTube controls visible.
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF273A31))
+    ) {
+        if (short.contentUrl.isNullOrBlank()) {
+            Image(
+                painter = painterResource(short.thumbnail),
+                contentDescription = short.title,
+                modifier = Modifier.fillMaxSize()
+                    .padding(top = 54.dp, bottom = 46.dp),
+                contentScale = ContentScale.Fit
+            )
+            Icon(
+                imageVector = Icons.Filled.PlayArrow,
+                contentDescription = "Short video preview",
+                tint = Color.White.copy(alpha = 0.94f),
+                modifier = Modifier.align(Alignment.Center).size(54.dp)
+            )
+        } else {
+            // The measured player bounds exclude the fixed header and footer rows.
+            // FIT preserves the uploaded frame instead of zooming/cropping it.
+            LinkTubeVideoPlayer(
+                url = short.contentUrl.orEmpty(),
+                modifier = Modifier.fillMaxSize()
+                    .padding(top = 54.dp, bottom = 46.dp),
+                autoPlay = autoPlay,
+                fillCrop = false
+            )
+        }
+
+        // Popup keeps the top controls above WebView's Activity-window surface.
         Popup(
             alignment = Alignment.TopCenter,
             properties = PopupProperties(
@@ -4951,21 +4930,22 @@ private fun YouTubeShortFeedPage(
                 onDownload = onDownload
             )
         }
+
+        // A single compact row below the video: views + rating slider only.
         Popup(
-            alignment = Alignment.BottomEnd,
+            alignment = Alignment.BottomCenter,
             properties = PopupProperties(
                 focusable = false,
                 dismissOnBackPress = false,
                 dismissOnClickOutside = false
             )
         ) {
-            ShortsRatingOverlay(
+            ShortsViewsRateLine(
+                views = views,
                 sliderRating = sliderRating,
                 ratingTouched = ratingTouched,
-                animatedRating = animatedRating,
                 onRatingChange = onRatingChange,
-                onRatingFinished = onRatingFinished,
-                modifier = Modifier.padding(end = 10.dp, bottom = 12.dp)
+                onRatingFinished = onRatingFinished
             )
         }
     }
@@ -5098,64 +5078,71 @@ private fun ShortsTopBar(
 }
 
 @Composable
-private fun ShortsRatingOverlay(
+private fun ShortsViewsRateLine(
+    views: String,
     sliderRating: Float,
     ratingTouched: Boolean,
-    animatedRating: Float,
     onRatingChange: (Float) -> Unit,
-    onRatingFinished: () -> Unit,
-    modifier: Modifier = Modifier
+    onRatingFinished: () -> Unit
 ) {
     Surface(
-        modifier = modifier.width(148.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.White.copy(alpha = 0.17f),
-        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.38f))
+        modifier = Modifier.fillMaxWidth()
+            .padding(horizontal = 10.dp, vertical = 4.dp)
+            .height(38.dp),
+        shape = RoundedCornerShape(10.dp),
+        color = Color.White.copy(alpha = 0.96f),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE4EAF2))
     ) {
-        Column(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-            verticalArrangement = Arrangement.spacedBy(3.dp)
+        Row(
+            modifier = Modifier.fillMaxSize().padding(horizontal = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp)
         ) {
-            Text(
-                if (ratingTouched) "YOUR RATING" else "SLIDE TO RATE",
-                color = Color.White,
-                fontSize = 8.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.6.sp
+            Icon(
+                imageVector = Icons.Filled.Visibility,
+                contentDescription = "Views",
+                tint = Muted,
+                modifier = Modifier.size(15.dp)
             )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                (1..5).forEach { star ->
-                    val starColor by animateColorAsState(
-                        targetValue = if (animatedRating >= star) Color(0xFFFFC83D)
-                            else Color.White.copy(alpha = 0.48f),
-                        animationSpec = tween(120),
-                        label = "short-rating-star-$star"
-                    )
-                    Text("★", color = starColor, fontSize = 15.sp, fontWeight = FontWeight.Black)
-                }
-            }
+            Text(
+                views,
+                color = Ink,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+            Spacer(modifier = Modifier.weight(1f))
+            Icon(
+                imageVector = Icons.Filled.Star,
+                contentDescription = "Rate this Short",
+                tint = Color(0xFFE5A000),
+                modifier = Modifier.size(14.dp)
+            )
+            Text(
+                "RATE",
+                color = Muted,
+                fontSize = 8.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
             Slider(
                 value = sliderRating,
                 onValueChange = onRatingChange,
                 onValueChangeFinished = onRatingFinished,
                 valueRange = 1f..5f,
                 steps = 0,
-                modifier = Modifier.fillMaxWidth().height(22.dp),
+                modifier = Modifier.weight(0.8f).height(24.dp),
                 colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color(0xFFFFC83D),
-                    inactiveTrackColor = Color.White.copy(alpha = 0.48f),
-                    activeTickColor = Color(0xFFFFC83D),
-                    inactiveTickColor = Color.White.copy(alpha = 0.4f)
+                    thumbColor = LinkBlue,
+                    activeTrackColor = LinkRed,
+                    inactiveTrackColor = Color(0xFFDCE3EF),
+                    activeTickColor = LinkRed,
+                    inactiveTickColor = Color(0xFFDCE3EF)
                 )
             )
         }
     }
 }
+
 @Composable
 private fun IconOnlyActionButton(
     icon: ImageVector,
