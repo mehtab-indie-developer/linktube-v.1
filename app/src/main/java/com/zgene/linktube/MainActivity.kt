@@ -71,12 +71,14 @@ import kotlinx.coroutines.launch
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
@@ -264,9 +266,12 @@ private data class DemoVideo(
     val ratingVotes: List<Int>,
     val connectedPlatforms: List<String>,
     val contentUrl: String? = null,
-    val downloadUrl: String? = null
+    val downloadUrl: String? = null,
+    val aspectRatio: Float = videoAspectRatioHint(contentUrl),
+    val contentCodeOverride: String? = null
 ) {
-    val contentCode: String get() = "LT-VID-" + id.toString().padStart(8, '0')
+    val contentCode: String get() = contentCodeOverride ?: ("LT-VID-" + id.toString().padStart(8, '0'))
+    val isShortForm: Boolean get() = isNonLandscapeAspectRatio(aspectRatio)
     val topRating: Int?
         get() {
             val highestVoteCount = ratingVotes.maxOrNull() ?: 0
@@ -386,7 +391,10 @@ private data class DemoPlaylist(
 
 private fun creatorVideosFor(video: DemoVideo): List<DemoVideo> {
     if (!video.contentUrl.isNullOrBlank()) {
-        return demoVideos.filter { it.creator == video.creator && it.id != video.id && !it.contentUrl.isNullOrBlank() }
+        return demoVideos.filter {
+            it.creator == video.creator && it.id != video.id &&
+                !it.contentUrl.isNullOrBlank() && !it.isShortForm
+        }
     }
     val titles = when (video.category) {
         "Gaming" -> listOf(
@@ -467,9 +475,12 @@ private data class DemoShort(
     val connectedPlatforms: List<String>,
     val ratingVotes: List<Int>,
     val contentUrl: String? = null,
-    val downloadUrl: String? = null
+    val downloadUrl: String? = null,
+    val aspectRatio: Float = videoAspectRatioHint(contentUrl),
+    val contentCodeOverride: String? = null
 ) {
-    val contentCode: String get() = "LT-SHT-" + id.toString().padStart(8, '0')
+    val contentCode: String get() = contentCodeOverride ?: ("LT-SHT-" + id.toString().padStart(8, '0'))
+    val isShortForm: Boolean get() = isNonLandscapeAspectRatio(aspectRatio)
     val topRating: Int?
         get() {
             val highestVoteCount = ratingVotes.maxOrNull() ?: 0
@@ -585,6 +596,44 @@ private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
     duration = "",
     contentUrl = contentUrl,
     downloadUrl = downloadUrl
+)
+
+private fun DemoVideo.toDemoShort() = DemoShort(
+    id = 300_000 + id,
+    creator = creator,
+    title = title,
+    views = views,
+    age = age,
+    thumbnail = thumbnail,
+    avatar = avatar,
+    connectedPlatforms = connectedPlatforms,
+    ratingVotes = ratingVotes,
+    contentUrl = contentUrl,
+    downloadUrl = downloadUrl,
+    aspectRatio = aspectRatio,
+    contentCodeOverride = contentCode
+)
+
+private fun DemoShort.toDemoVideo() = DemoVideo(
+    id = 400_000 + id,
+    creator = creator,
+    title = title,
+    views = views,
+    age = age,
+    category = "Platform Tests",
+    source = connectedPlatforms.firstOrNull() ?: "LinkTube",
+    duration = "Test",
+    live = false,
+    first = Color(0xFF202124),
+    second = Color(0xFF4D6E91),
+    thumbnail = thumbnail,
+    avatar = avatar,
+    ratingVotes = ratingVotes,
+    connectedPlatforms = connectedPlatforms,
+    contentUrl = contentUrl,
+    downloadUrl = downloadUrl,
+    aspectRatio = aspectRatio,
+    contentCodeOverride = contentCode
 )
 
 class MainActivity : ComponentActivity() {
@@ -744,12 +793,46 @@ private fun LinkTubeRoot() {
     }
     var selectedCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
-    var videoItems by remember { mutableStateOf(demoVideos) }
+    var videoItems by remember {
+        mutableStateOf(demoVideos + demoShorts.filterNot { it.isShortForm }.map { it.toDemoVideo() })
+    }
+    val aspectRatioOverrides = remember { mutableStateMapOf<String, Float>() }
+    val shortFeedItems = remember(videoItems, aspectRatioOverrides.toMap()) {
+        val savedShortSamples = demoShorts.map { short ->
+            aspectRatioOverrides[short.contentCode]?.let { short.copy(aspectRatio = it) } ?: short
+        }.filter { it.isShortForm }
+        val portraitVideos = videoItems.filter { it.isShortForm }.map { it.toDemoShort() }
+        (savedShortSamples + portraitVideos).distinctBy { it.contentCode }
+    }
     var selectedWatchVideo by remember { mutableStateOf<DemoVideo?>(null) }
     var playlistQueueIds by remember { mutableStateOf<List<Int>>(emptyList()) }
     var playlistQueueIndex by remember { mutableStateOf(-1) }
     var selectedShortIndex by remember { mutableStateOf(0) }
+    var pendingShortContentCode by remember { mutableStateOf<String?>(null) }
+    var pendingVideoContentCode by remember { mutableStateOf<String?>(null) }
     var watchReturnTab by remember { mutableStateOf("Home") }
+
+    LaunchedEffect(shortFeedItems, pendingShortContentCode) {
+        val code = pendingShortContentCode ?: return@LaunchedEffect
+        val index = shortFeedItems.indexOfFirst { it.contentCode == code }
+        if (index >= 0) {
+            selectedShortIndex = index
+            selectedWatchVideo = null
+            activeTab = "Shorts"
+            pendingShortContentCode = null
+        }
+    }
+
+    LaunchedEffect(videoItems, pendingVideoContentCode) {
+        val code = pendingVideoContentCode ?: return@LaunchedEffect
+        val video = videoItems.firstOrNull { it.contentCode == code }
+        if (video != null) {
+            selectedWatchVideo = video
+            watchReturnTab = "Home"
+            activeTab = "Watch"
+            pendingVideoContentCode = null
+        }
+    }
     val subscribedCreators = remember { mutableStateListOf<String>() }
     var platformPanelOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
@@ -816,7 +899,16 @@ private fun LinkTubeRoot() {
         if (nextIndex in playlistQueueIds.indices) {
             playlistQueueIndex = nextIndex
             val nextId = playlistQueueIds[nextIndex]
-            videoItems.firstOrNull { it.id == nextId }?.let { selectedWatchVideo = it }
+            videoItems.firstOrNull { it.id == nextId }?.let { nextVideo ->
+                val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == nextVideo.contentCode }
+                if (shortIndex >= 0) {
+                    selectedShortIndex = shortIndex
+                    selectedWatchVideo = null
+                    activeTab = "Shorts"
+                } else {
+                    selectedWatchVideo = nextVideo
+                }
+            }
         }
     }
 
@@ -1005,17 +1097,17 @@ private fun LinkTubeRoot() {
     }
 
     val openSavedContent: (LinkTubeSavedContent) -> Unit = { saved ->
+        val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == saved.contentCode }
         val video = videoItems.firstOrNull { it.contentCode == saved.contentCode }
-        val shortIndex = demoShorts.indexOfFirst { it.contentCode == saved.contentCode }
         when {
+            shortIndex >= 0 -> {
+                selectedShortIndex = shortIndex
+                activeTab = "Shorts"
+            }
             video != null -> {
                 selectedWatchVideo = video
                 watchReturnTab = activeTab
                 activeTab = "Watch"
-            }
-            shortIndex >= 0 -> {
-                selectedShortIndex = shortIndex
-                activeTab = "Shorts"
             }
             !saved.contentUrl.isNullOrBlank() -> {
                 runCatching {
@@ -1072,9 +1164,16 @@ private fun LinkTubeRoot() {
                 onRewardEarned = { _, _ ->
                     playlistQueueIds = emptyList()
                     playlistQueueIndex = -1
-                    watchReturnTab = "Home"
-                    selectedWatchVideo = video
-                    activeTab = "Watch"
+                    val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == video.contentCode }
+                    if (shortIndex >= 0) {
+                        selectedShortIndex = shortIndex
+                        selectedWatchVideo = null
+                        activeTab = "Shorts"
+                    } else {
+                        watchReturnTab = "Home"
+                        selectedWatchVideo = video
+                        activeTab = "Watch"
+                    }
                 },
                 onDismissedWithoutReward = {
                     Toast.makeText(
@@ -1387,7 +1486,7 @@ private fun LinkTubeRoot() {
                         LinkTubeVideoWatchScreen(
                             video = watchVideo,
                             creatorVideos = creatorVideosFor(watchVideo),
-                            otherVideos = videoItems.filter { it.creator != watchVideo.creator },
+                            otherVideos = videoItems.filter { it.creator != watchVideo.creator && !it.isShortForm },
                             availablePlatforms = availablePlatforms,
                             subscribed = watchVideo.creator in subscribedCreators,
                             onBack = {
@@ -1423,7 +1522,14 @@ private fun LinkTubeRoot() {
                                 val continueToNextVideo = {
                                     playlistQueueIds = emptyList()
                                     playlistQueueIndex = -1
-                                    selectedWatchVideo = nextVideo
+                                    val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == nextVideo.contentCode }
+                                    if (shortIndex >= 0) {
+                                        selectedShortIndex = shortIndex
+                                        selectedWatchVideo = null
+                                        activeTab = "Shorts"
+                                    } else {
+                                        selectedWatchVideo = nextVideo
+                                    }
                                 }
                                 if (watchVideo.contentUrl.isNullOrBlank() && nextVideo.contentUrl.isNullOrBlank()) {
                                     runVideoTransition("Watch", continueToNextVideo)
@@ -1432,6 +1538,21 @@ private fun LinkTubeRoot() {
                                 }
                             },
                             onPlatformClick = openPlatform,
+                            onAspectRatioDetected = { ratio ->
+                                if (ratio.isFinite() && ratio > 0f &&
+                                    kotlin.math.abs(ratio - watchVideo.aspectRatio) > 0.02f
+                                ) {
+                                    aspectRatioOverrides[watchVideo.contentCode] = ratio
+                                    val updatedVideo = watchVideo.copy(aspectRatio = ratio)
+                                    videoItems = videoItems.map { item ->
+                                        if (item.contentCode == watchVideo.contentCode) updatedVideo else item
+                                    }
+                                    selectedWatchVideo = updatedVideo
+                                    if (isNonLandscapeAspectRatio(ratio)) {
+                                        pendingShortContentCode = watchVideo.contentCode
+                                    }
+                                }
+                            },
                             watchLaterSaved = savedWatchLater.any { it.contentCode == watchVideo.contentCode },
                             playlists = cloudPlaylists,
                             onToggleWatchLater = { toggleWatchLater(watchVideo.toSavedContent()) },
@@ -1488,8 +1609,8 @@ private fun LinkTubeRoot() {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
                     } else {
                         LinkTubeCreatorEarningsDashboard(
-                            videos = videoItems,
-                            shorts = demoShorts,
+                            videos = videoItems.filterNot { it.isShortForm },
+                            shorts = shortFeedItems,
                             onBack = { activeTab = "Home" }
                         )
                     }
@@ -1506,9 +1627,15 @@ private fun LinkTubeRoot() {
                         onVideoClick = { video ->
                             playlistQueueIds = emptyList()
                             playlistQueueIndex = -1
-                            watchReturnTab = "Search"
-                            selectedWatchVideo = video
-                            activeTab = "Watch"
+                            val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == video.contentCode }
+                            if (shortIndex >= 0) {
+                                selectedShortIndex = shortIndex
+                                activeTab = "Shorts"
+                            } else {
+                                watchReturnTab = "Search"
+                                selectedWatchVideo = video
+                                activeTab = "Watch"
+                            }
                         }
                     )
                 } else if (activeTab == "Profile") {
@@ -1575,9 +1702,11 @@ private fun LinkTubeRoot() {
                                     onSelect = { selectedCategory = it }
                                 )
                                 val visible = videoItems.filter { video ->
-                                    selectedCategory == "All" ||
-                                        video.category == selectedCategory ||
-                                        (selectedCategory == "Trending" && video.views.contains("K"))
+                                    !video.isShortForm && (
+                                        selectedCategory == "All" ||
+                                            video.category == selectedCategory ||
+                                            (selectedCategory == "Trending" && video.views.contains("K"))
+                                    )
                                 }
                                 LazyColumn(
                                     modifier = Modifier.fillMaxSize(),
@@ -1601,12 +1730,13 @@ private fun LinkTubeRoot() {
                                     }
                                     item {
                                         ShortsStrip(
+                                            shorts = shortFeedItems,
                                             onSeeAll = {
                                                 selectedShortIndex = 0
                                                 activeTab = "Shorts"
                                             },
                                             onShortClick = { short ->
-                                                selectedShortIndex = demoShorts.indexOf(short).coerceAtLeast(0)
+                                                selectedShortIndex = shortFeedItems.indexOf(short).coerceAtLeast(0)
                                                 activeTab = "Shorts"
                                             }
                                         )
@@ -1637,13 +1767,13 @@ private fun LinkTubeRoot() {
                                 }
                             }
                             "Shorts" -> ShortsPage(
-                                shorts = demoShorts,
+                                shorts = shortFeedItems,
                                 initialPage = selectedShortIndex,
                                 availablePlatforms = availablePlatforms,
                                 onPageChanged = { page ->
                                     if (page != selectedShortIndex) {
-                                        val previousShort = demoShorts.getOrNull(selectedShortIndex)
-                                        val nextShort = demoShorts.getOrNull(page)
+                                        val previousShort = shortFeedItems.getOrNull(selectedShortIndex)
+                                        val nextShort = shortFeedItems.getOrNull(page)
                                         val continueToNextShort = { selectedShortIndex = page }
                                         if (previousShort?.contentUrl.isNullOrBlank() && nextShort?.contentUrl.isNullOrBlank()) {
                                             runVideoTransition("Shorts", continueToNextShort)
@@ -1653,6 +1783,26 @@ private fun LinkTubeRoot() {
                                     }
                                 },
                                 onPlatformClick = openPlatform,
+                                onAspectRatioDetected = { short, ratio ->
+                                    if (ratio.isFinite() && ratio > 0f &&
+                                        kotlin.math.abs(ratio - short.aspectRatio) > 0.02f
+                                    ) {
+                                        aspectRatioOverrides[short.contentCode] = ratio
+                                        if (!isNonLandscapeAspectRatio(ratio)) {
+                                            val existing = videoItems.firstOrNull { it.contentCode == short.contentCode }
+                                            val promotedVideo = existing?.copy(aspectRatio = ratio)
+                                                ?: short.toDemoVideo().copy(aspectRatio = ratio)
+                                            videoItems = if (existing == null) {
+                                                videoItems + promotedVideo
+                                            } else {
+                                                videoItems.map { item ->
+                                                    if (item.contentCode == short.contentCode) promotedVideo else item
+                                                }
+                                            }
+                                            pendingVideoContentCode = short.contentCode
+                                        }
+                                    }
+                                },
                                 savedContentCodes = savedWatchLater.map { it.contentCode }.toSet(),
                                 playlists = cloudPlaylists,
                                 onToggleWatchLater = { toggleWatchLater(it.toSavedContent()) },
@@ -1665,8 +1815,8 @@ private fun LinkTubeRoot() {
                                 } else {
                                     LinkTubeWatchLaterScreen(
                                         savedItems = savedWatchLater,
-                                        videos = videoItems,
-                                        shorts = demoShorts,
+                                        videos = videoItems.filterNot { it.isShortForm },
+                                        shorts = shortFeedItems,
                                         loading = videoSaveLoading,
                                         onBack = { activeTab = "Home" },
                                         onOpenContent = openSavedContent,
@@ -2279,7 +2429,7 @@ private fun ActionPill(icon: ImageVector, label: String, selected: Boolean = fal
 }
 
 @Composable
-private fun ShortsStrip(onSeeAll: () -> Unit, onShortClick: (DemoShort) -> Unit) {
+private fun ShortsStrip(shorts: List<DemoShort>, onSeeAll: () -> Unit, onShortClick: (DemoShort) -> Unit) {
     Column(verticalArrangement = Arrangement.spacedBy(9.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = LinkRed, modifier = Modifier.size(21.dp))
@@ -2295,7 +2445,7 @@ private fun ShortsStrip(onSeeAll: () -> Unit, onShortClick: (DemoShort) -> Unit)
             )
         }
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            items(demoShorts, key = { it.id }) { short ->
+            items(shorts, key = { it.contentCode }) { short ->
                 ShortsCard(short = short, modifier = Modifier.width(132.dp).clickable { onShortClick(short) })
             }
         }
@@ -2308,7 +2458,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .aspectRatio(9f / 16f)
+                .aspectRatio(short.aspectRatio)
                 .clip(RoundedCornerShape(13.dp))
                 .background(Color.Black)
         ) {
@@ -2406,7 +2556,7 @@ private fun LinkTubeCompactHomeVideoCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .aspectRatio(video.aspectRatio)
                     .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
                     .background(Color.Black)
             ) {
@@ -2658,7 +2808,7 @@ private fun LinkTubeVideoCard(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(16f / 9f)
+                    .aspectRatio(video.aspectRatio)
                     .clip(RoundedCornerShape(topStart = 14.dp, topEnd = 14.dp))
                     .background(Color.Black)
             ) {
@@ -2854,6 +3004,7 @@ private fun LinkTubeVideoWatchScreen(
     onShare: () -> Unit,
     onVideoClick: (DemoVideo) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
+    onAspectRatioDetected: (Float) -> Unit = {},
     watchLaterSaved: Boolean = false,
     playlists: List<LinkTubePlaylist> = emptyList(),
     onToggleWatchLater: () -> Unit = {},
@@ -2901,12 +3052,12 @@ private fun LinkTubeVideoWatchScreen(
             if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
-
+                    modifier = Modifier.fillMaxWidth().aspectRatio(video.aspectRatio),
+                    onAspectRatioDetected = onAspectRatioDetected
                 )
             } else {
                 // Poster fallback for LinkTube-owned demo entries without a playable media URL.
-                Box(modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black)) {
+                Box(modifier = Modifier.fillMaxWidth().aspectRatio(video.aspectRatio).background(Color.Black)) {
                 Image(
                     painter = painterResource(video.thumbnail),
                     contentDescription = "${video.title} video poster",
@@ -4550,6 +4701,7 @@ private fun ShortsPage(
     availablePlatforms: List<LinkTubePlatform>,
     onPageChanged: (Int) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
+    onAspectRatioDetected: (DemoShort, Float) -> Unit = { _, _ -> },
     savedContentCodes: Set<String> = emptySet(),
     playlists: List<LinkTubePlaylist> = emptyList(),
     onToggleWatchLater: (DemoShort) -> Unit = {},
@@ -4790,7 +4942,8 @@ private fun ShortsPage(
                     onToggleWatchLater = { onToggleWatchLater(short) },
                     onSaveToPlaylist = { playlistShort = short },
                     onDownload = { onDownload(short) },
-                    onPlatformClick = onPlatformClick
+                    onPlatformClick = onPlatformClick,
+                    onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
                 )
             }
         }
@@ -4829,16 +4982,29 @@ private fun YouTubeShortFeedPage(
     onToggleWatchLater: () -> Unit,
     onSaveToPlaylist: () -> Unit,
     onDownload: () -> Unit,
-    onPlatformClick: (LinkTubePlatform) -> Unit
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     Column(
         modifier = Modifier.fillMaxSize().background(Color(0xFF08090D)),
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
-        LinkTubeVideoPlayer(
-            url = short.contentUrl.orEmpty(),
-            modifier = Modifier.fillMaxWidth().weight(1f)
-        )
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().weight(1f),
+            contentAlignment = Alignment.Center
+        ) {
+            val availableRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else short.aspectRatio
+            val playerModifier = if (availableRatio > short.aspectRatio) {
+                Modifier.fillMaxHeight().aspectRatio(short.aspectRatio)
+            } else {
+                Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
+            }
+            LinkTubeVideoPlayer(
+                url = short.contentUrl.orEmpty(),
+                modifier = playerModifier,
+                onAspectRatioDetected = onAspectRatioDetected
+            )
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -4868,7 +5034,7 @@ private fun YouTubeShortFeedPage(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
         )
         Text(
-            "LinkTube native player · sample MP4",
+            "Embedded source player · original platform controls",
             color = Color.White.copy(alpha = 0.66f),
             fontSize = 9.sp,
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)

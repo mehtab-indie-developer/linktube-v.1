@@ -58,6 +58,38 @@ import java.net.URLDecoder
 import java.util.Locale
 import kotlinx.coroutines.delay
 
+private const val VIDEO_SIZE_OBSERVER_SCRIPT = """
+    (function() {
+      if (window.__linkTubeVideoSizeObserverInstalled) return;
+      window.__linkTubeVideoSizeObserverInstalled = true;
+      const wired = new WeakSet();
+      const lastSize = new WeakMap();
+      function report(video) {
+        const width = video.videoWidth || 0;
+        const height = video.videoHeight || 0;
+        if (width <= 0 || height <= 0) return;
+        const current = width + ':' + height;
+        if (lastSize.get(video) === current) return;
+        lastSize.set(video, current);
+        console.log('LINKTUBE_VIDEO_SIZE:' + current);
+      }
+      function scan() {
+        document.querySelectorAll('video').forEach(function(video) {
+          if (!wired.has(video)) {
+            wired.add(video);
+            video.addEventListener('loadedmetadata', function() { report(video); });
+            video.addEventListener('resize', function() { report(video); });
+          }
+          if (video.readyState >= 1) report(video);
+        });
+      }
+      if (document.documentElement) {
+        new MutationObserver(scan).observe(document.documentElement, { childList: true, subtree: true });
+      }
+      scan();
+    })();
+""".trimIndent()
+
 private data class LinkTubeVideoTarget(
     val key: String,
     val platformName: String,
@@ -76,12 +108,13 @@ private data class LinkTubeVideoTarget(
 @Composable
 internal fun LinkTubeVideoPlayer(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     if (isDirectMediaUrl(url)) {
-        LinkTubeDirectMediaPlayer(url = url, modifier = modifier)
+        LinkTubeDirectMediaPlayer(url = url, modifier = modifier, onAspectRatioDetected = onAspectRatioDetected)
     } else {
-        LinkTubeEmbeddedWebPlayer(url = url, modifier = modifier)
+        LinkTubeEmbeddedWebPlayer(url = url, modifier = modifier, onAspectRatioDetected = onAspectRatioDetected)
     }
 }
 
@@ -89,9 +122,11 @@ internal fun LinkTubeVideoPlayer(
 @Composable
 private fun LinkTubeDirectMediaPlayer(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
     val mimeType = mediaMimeType(url)
     val mediaItem = remember(url, mimeType) {
         MediaItem.Builder()
@@ -131,6 +166,15 @@ private fun LinkTubeDirectMediaPlayer(
                     if (playbackState == Player.STATE_IDLE) {
                         buffering.value = false
                     }
+                }
+
+                override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
+                    aspectRatioFromVideoDimensions(
+                        width = videoSize.width,
+                        height = videoSize.height,
+                        pixelWidthHeightRatio = videoSize.pixelWidthHeightRatio,
+                        rotationDegrees = videoSize.unappliedRotationDegrees
+                    )?.let { ratio -> latestAspectRatioCallback.value(ratio) }
                 }
 
                 override fun onPlayerError(error: PlaybackException) {
@@ -298,9 +342,11 @@ private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) !=
 @Composable
 private fun LinkTubeEmbeddedWebPlayer(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
+    val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val target = remember(url, context.packageName) {
@@ -392,6 +438,16 @@ private fun LinkTubeEmbeddedWebPlayer(
                 override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
                     val message = consoleMessage.message()
                     Log.d("LinkTubePlayer", message)
+
+                    Regex("LINKTUBE_VIDEO_SIZE:(\\d+):(\\d+)")
+                        .find(message)
+                        ?.let { match ->
+                            val width = match.groupValues[1].toIntOrNull() ?: 0
+                            val height = match.groupValues[2].toIntOrNull() ?: 0
+                            aspectRatioFromVideoDimensions(width, height)?.let { ratio ->
+                                latestAspectRatioCallback.value(ratio)
+                            }
+                        }
 
                     if (message.contains("LINKTUBE_YT_READY")) {
                         youtubePlayerReadyState.value = true
@@ -489,6 +545,7 @@ private fun LinkTubeEmbeddedWebPlayer(
 
                 override fun onPageFinished(view: WebView?, pageUrl: String?) {
                     view?.visibility = View.VISIBLE
+                    view?.evaluateJavascript(VIDEO_SIZE_OBSERVER_SCRIPT, null)
                 }
 
                 override fun onRenderProcessGone(
