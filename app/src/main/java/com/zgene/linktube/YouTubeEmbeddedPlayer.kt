@@ -26,6 +26,7 @@ import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import androidx.compose.foundation.background
@@ -173,9 +174,22 @@ private fun LinkTubeDirectMediaPlayer(
     }
     val buffering = remember(url) { mutableStateOf(true) }
     val playbackError = remember(url) { mutableStateOf<String?>(null) }
+    // Prepare a useful initial buffer while the adjacent Reel is off-screen.
+    // A 15-second minimum buffer gives typical short clips a substantial head start.
+    val preloadLoadControl = remember(context) {
+        DefaultLoadControl.Builder()
+            .setBufferDurationsMs(
+                15_000, // minimum buffer to build before playback
+                30_000, // maximum buffer retained for this short
+                1_000,  // minimum buffer before first playback
+                2_000   // minimum buffer after a rebuffer
+            )
+            .build()
+    }
 
     val exoPlayer = remember(url, context) {
         ExoPlayer.Builder(context)
+            .setLoadControl(preloadLoadControl)
             .setHandleAudioBecomingNoisy(true)
             .setAudioAttributes(
                 AudioAttributes.Builder()
@@ -390,8 +404,10 @@ private fun LinkTubeEmbeddedWebPlayer(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
-    val target = remember(url, context.packageName, autoPlay) {
-        createLinkTubeVideoTarget(url, autoPlay)
+    // Keep the provider target and WebView stable as the Reel changes from
+    // preloaded/paused to active/playing. Autoplay is a command, not a new page.
+    val target = remember(url, context.packageName) {
+        createLinkTubeVideoTarget(url, autoPlay = false)
     }
     val latestTarget = rememberUpdatedState(target)
     val latestAutoPlay = rememberUpdatedState(autoPlay)
@@ -399,13 +415,13 @@ private fun LinkTubeEmbeddedWebPlayer(
     val webViewState = remember { mutableStateOf<WebView?>(null) }
     val webViewGeneration = remember { mutableStateOf(0) }
     val loadErrorState = remember { mutableStateOf<String?>(null) }
-    val youtubePlayerReadyState = remember(target.key, autoPlay) { mutableStateOf(false) }
-    val youtubePlayerState = remember(target.key, autoPlay) { mutableStateOf<Int?>(null) }
+    val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
+    val youtubePlayerState = remember(target.key) { mutableStateOf<Int?>(null) }
     val isFullscreen = remember { mutableStateOf(false) }
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val playerBounds = remember { mutableStateOf<android.graphics.Rect?>(null) }
-    val targetLoadStarted = remember(webViewGeneration.value, target.key, autoPlay) { mutableStateOf(false) }
+    val targetLoadStarted = remember(webViewGeneration.value, target.key) { mutableStateOf(false) }
 
     LaunchedEffect(autoPlay, target.key, youtubePlayerReadyState.value) {
         if (target.platformName == "YouTube" && youtubePlayerReadyState.value) {
@@ -453,6 +469,22 @@ private fun LinkTubeEmbeddedWebPlayer(
     // Provider pages that expose an HTML5 video element get a direct play request
     // when the current Reel becomes active. The provider still controls whether
     // autoplay is permitted for its own embedded player.
+    val html5PauseScript = """
+        (function() {
+          var videos = document.querySelectorAll('video');
+          for (var i = 0; i < videos.length; i++) {
+            try { videos[i].pause(); } catch (e) {}
+          }
+          var frames = document.querySelectorAll('iframe');
+          for (var j = 0; j < frames.length; j++) {
+            try {
+              frames[j].contentWindow.postMessage({ method: 'pause' }, '*');
+              frames[j].contentWindow.postMessage(JSON.stringify({ type: 'pause' }), '*');
+            } catch (e) {}
+          }
+        })();
+    """.trimIndent()
+
     val html5AutoPlayScript = """
         (function() {
           var videos = document.querySelectorAll('video');
@@ -463,14 +495,29 @@ private fun LinkTubeEmbeddedWebPlayer(
             var result = video.play();
             if (result && result.catch) result.catch(function() {});
           }
-          return videos.length;
+          // Provider iframe APIs can accept play messages without reloading
+          // the warmed player document. Unsupported providers safely ignore them.
+          var frames = document.querySelectorAll('iframe');
+          for (var j = 0; j < frames.length; j++) {
+            try {
+              frames[j].contentWindow.postMessage({ method: 'play' }, '*');
+              frames[j].contentWindow.postMessage(JSON.stringify({ type: 'play' }), '*');
+            } catch (e) {}
+          }
+          return videos.length + frames.length;
         })();
     """.trimIndent()
 
     LaunchedEffect(autoPlay, target.key, webViewState.value) {
-        if (autoPlay && target.platformName != "YouTube") {
-            webViewState.value?.evaluateJavascript(html5AutoPlayScript, null)
+        val webView = webViewState.value ?: return@LaunchedEffect
+        if (target.platformName == "YouTube") {
+            // YouTube has a dedicated IFrame API command above.
+            return@LaunchedEffect
         }
+        webView.evaluateJavascript(
+            if (autoPlay) html5AutoPlayScript else html5PauseScript,
+            null
+        )
     }
 
     val hideFullscreen: () -> Unit = {
@@ -490,7 +537,7 @@ private fun LinkTubeEmbeddedWebPlayer(
         hideFullscreen()
     }
 
-    val webView = remember(target.key, webViewGeneration.value, activity, autoPlay) {
+    val webView = remember(target.key, webViewGeneration.value, activity) {
         WebView(activity ?: context).apply {
             tag = target.key
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -632,21 +679,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                 override fun onPageFinished(view: WebView?, pageUrl: String?) {
                     view?.visibility = View.VISIBLE
                     if (latestAutoPlay.value && latestTarget.value.platformName != "YouTube") {
-                        view?.evaluateJavascript(
-                            """
-                            (function() {
-                              var videos = document.querySelectorAll('video');
-                              for (var i = 0; i < videos.length; i++) {
-                                var video = videos[i];
-                                video.autoplay = true;
-                                video.playsInline = true;
-                                var result = video.play();
-                                if (result && result.catch) result.catch(function() {});
-                              }
-                            })();
-                            """.trimIndent(),
-                            null
-                        )
+                        view?.evaluateJavascript(html5AutoPlayScript, null)
                     }
                 }
 
@@ -697,7 +730,7 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    DisposableEffect(webView, decorView, target.key, autoPlay) {
+    DisposableEffect(webView, decorView, target.key) {
         val layoutListener = object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
                 view: View,
