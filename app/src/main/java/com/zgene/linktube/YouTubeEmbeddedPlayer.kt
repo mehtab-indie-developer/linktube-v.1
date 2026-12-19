@@ -47,6 +47,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -148,7 +149,7 @@ private fun LinkTubeDirectMediaPlayer(
 
     Box(modifier = modifier.background(Color.Black)) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize().clipToBounds(),
             factory = { viewContext ->
                 (LayoutInflater.from(viewContext)
                     .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
@@ -372,7 +373,7 @@ private fun LinkTubeEmbeddedWebPlayer(
     Box(modifier = modifier.background(Color.Black)) {
         key(webViewGeneration.value) {
             AndroidView(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().clipToBounds(),
                 factory = { viewContext ->
                     WebView(viewContext).apply {
                     tag = target.key
