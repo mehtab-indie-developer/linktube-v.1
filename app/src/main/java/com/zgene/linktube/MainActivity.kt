@@ -2284,14 +2284,14 @@ private fun LinkTubeCompactHomeVideoCard(
                 if (youtubeVideoId(video.contentUrl) == null) {
                     Image(
                         painter = painterResource(video.thumbnail),
-                        contentDescription = "\${video.title} thumbnail",
+                        contentDescription = "${video.title} thumbnail",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
                 } else {
                     AsyncImage(
                         model = youtubeThumbnailUrl(video.contentUrl),
-                        contentDescription = "\${video.title} thumbnail",
+                        contentDescription = "${video.title} thumbnail",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
@@ -2381,7 +2381,7 @@ private fun LinkTubeCompactHomeVideoCard(
                 ) {
                     Image(
                         painter = painterResource(video.avatar),
-                        contentDescription = "\${video.creator} avatar",
+                        contentDescription = "${video.creator} avatar",
                         modifier = Modifier
                             .size(18.dp)
                             .clip(CircleShape)
@@ -2493,14 +2493,14 @@ private fun LinkTubeHomePlatformIcon(
             AsyncImage(
                 model = platform.iconUrl,
                 imageLoader = imageLoader,
-                contentDescription = "Open \${platform.name}",
+                contentDescription = "Open ${platform.name}",
                 modifier = Modifier.size(15.dp),
                 contentScale = ContentScale.Fit
             )
         } else {
             Icon(
                 Icons.Filled.Language,
-                contentDescription = "Open \${platform.name}",
+                contentDescription = "Open ${platform.name}",
                 tint = platform.color,
                 modifier = Modifier.size(13.dp)
             )
