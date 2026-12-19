@@ -570,7 +570,7 @@ private val demoShorts = listOf(
         listOf("Twitch"), listOf(0, 0, 0, 0, 0),
         contentUrl = "https://www.twitch.tv/ninja/clip/AcceptableAlluringLorisMcaT-qkHNSM8cqCiyuc1v"
     )
-)
+).filter { short -> short.connectedPlatforms.any { it.equals("YouTube", ignoreCase = true) } && youtubeVideoId(short.contentUrl) != null }
 
 private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
     contentCode = contentCode,
@@ -721,20 +721,13 @@ private fun LinkTubeRoot() {
     val platformPrefs = remember {
         context.getSharedPreferences("linktube_custom_platforms", Context.MODE_PRIVATE)
     }
+    // YouTube is the only supported external platform. Clear legacy custom entries.
     val customPlatforms = remember {
-        mutableStateListOf<LinkTubePlatform>().apply {
-            val saved = runCatching {
-                JSONArray(platformPrefs.getString("items", "[]") ?: "[]")
-            }.getOrElse { JSONArray() }
-            for (index in 0 until saved.length()) {
-                val item = saved.optJSONObject(index) ?: continue
-                val name = item.optString("name").trim()
-                val url = normalizeWebAddress(item.optString("url"))
-                val icon = item.optString("iconUrl").takeIf { it.isNotBlank() && it != "null" } ?: ""
-                if (name.isNotBlank() && url != null) {
-                    add(LinkTubePlatform(name, Color(0xFF64748B), url, icon))
-                }
-            }
+        mutableStateListOf<LinkTubePlatform>()
+    }
+    SideEffect {
+        if (platformPrefs.getString("items", "[]") != "[]") {
+            platformPrefs.edit().putString("items", "[]").apply()
         }
     }
 
