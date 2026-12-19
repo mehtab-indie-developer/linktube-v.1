@@ -492,6 +492,17 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
+    LaunchedEffect(target.key, vimeoPlayerReadyState.value) {
+        if (target.platformName == "Vimeo" && !vimeoPlayerReadyState.value) {
+            delay(20_000)
+            if (!vimeoPlayerReadyState.value && loadErrorState.value == null) {
+                loadErrorState.value =
+                    "Vimeo's embedded player did not initialize. This video may restrict embedding; retry the player or open the original Vimeo page."
+                webViewState.value?.visibility = View.INVISIBLE
+            }
+        }
+    }
+
     // Prepare ordinary HTML5 video elements as soon as a provider page appears.
     // Some share pages expose a direct source only in Open Graph/Twitter metadata;
     // promote that source into a player when it is a real MP4/WebM stream.
