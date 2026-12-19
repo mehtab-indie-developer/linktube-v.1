@@ -8,6 +8,8 @@ import android.util.Log
 import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.ViewGroup
 import android.webkit.CookieManager
 import android.webkit.ConsoleMessage
@@ -56,7 +58,59 @@ import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
+import kotlin.math.abs
 import kotlinx.coroutines.delay
+
+/**
+ * The player surface sits above Compose for inline WebView playback, so it must
+ * forward deliberate vertical swipes to the Shorts pager itself. Taps and
+ * horizontal gestures are left to the platform player controls.
+ *
+ * Direction: +1 = swipe up to next Short, -1 = swipe down to previous Short.
+ */
+private fun createLinkTubeVerticalSwipeListener(
+    context: Context,
+    onVerticalSwipe: (Int) -> Unit
+): View.OnTouchListener {
+    val touchSlop = (ViewConfiguration.get(context).scaledTouchSlop * 2).toFloat()
+    var downX = 0f
+    var downY = 0f
+    var swipeDispatched = false
+
+    return View.OnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                swipeDispatched = false
+                false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (swipeDispatched) {
+                    true
+                } else {
+                    val deltaX = event.x - downX
+                    val deltaY = event.y - downY
+                    val isVertical = abs(deltaY) > touchSlop &&
+                        abs(deltaY) > abs(deltaX) * 1.25f
+                    if (isVertical) {
+                        swipeDispatched = true
+                        onVerticalSwipe(if (deltaY < 0f) 1 else -1)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val handled = swipeDispatched
+                swipeDispatched = false
+                handled
+            }
+            else -> swipeDispatched
+        }
+    }
+}
 
 private data class LinkTubeVideoTarget(
     val key: String,
@@ -78,20 +132,23 @@ internal fun LinkTubeVideoPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
-    fillCrop: Boolean = false
+    fillCrop: Boolean = false,
+    onVerticalSwipe: ((Int) -> Unit)? = null
 ) {
     if (isDirectMediaUrl(url)) {
         LinkTubeDirectMediaPlayer(
             url = url,
             modifier = modifier,
             autoPlay = autoPlay,
-            fillCrop = fillCrop
+            fillCrop = fillCrop,
+            onVerticalSwipe = onVerticalSwipe
         )
     } else {
         LinkTubeEmbeddedWebPlayer(
             url = url,
             modifier = modifier,
-            autoPlay = autoPlay
+            autoPlay = autoPlay,
+            onVerticalSwipe = onVerticalSwipe
         )
     }
 }
@@ -102,9 +159,11 @@ private fun LinkTubeDirectMediaPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
-    fillCrop: Boolean = false
+    fillCrop: Boolean = false,
+    onVerticalSwipe: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
+    val latestOnVerticalSwipe = rememberUpdatedState(onVerticalSwipe)
     val mimeType = mediaMimeType(url)
     val mediaItem = remember(url, mimeType) {
         MediaItem.Builder()
@@ -179,10 +238,28 @@ private fun LinkTubeDirectMediaPlayer(
                     resizeMode = if (fillCrop) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
                     player = exoPlayer
+                    setOnTouchListener(
+                        if (onVerticalSwipe != null) {
+                            createLinkTubeVerticalSwipeListener(viewContext) { direction ->
+                                latestOnVerticalSwipe.value?.invoke(direction)
+                            }
+                        } else {
+                            null
+                        }
+                    )
                 }
             },
             update = { view ->
                 if (view.player !== exoPlayer) view.player = exoPlayer
+                view.setOnTouchListener(
+                    if (onVerticalSwipe != null) {
+                        createLinkTubeVerticalSwipeListener(context) { direction ->
+                            latestOnVerticalSwipe.value?.invoke(direction)
+                        }
+                    } else {
+                        null
+                    }
+                )
             }
         )
 
@@ -316,7 +393,8 @@ private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) !=
 private fun LinkTubeEmbeddedWebPlayer(
     url: String,
     modifier: Modifier = Modifier,
-    autoPlay: Boolean = false
+    autoPlay: Boolean = false,
+    onVerticalSwipe: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -326,6 +404,7 @@ private fun LinkTubeEmbeddedWebPlayer(
     }
     val latestTarget = rememberUpdatedState(target)
     val latestAutoPlay = rememberUpdatedState(autoPlay)
+    val latestOnVerticalSwipe = rememberUpdatedState(onVerticalSwipe)
     val webViewState = remember { mutableStateOf<WebView?>(null) }
     val webViewGeneration = remember { mutableStateOf(0) }
     val loadErrorState = remember { mutableStateOf<String?>(null) }
@@ -429,6 +508,15 @@ private fun LinkTubeEmbeddedWebPlayer(
             overScrollMode = View.OVER_SCROLL_NEVER
             isFocusable = true
             isFocusableInTouchMode = true
+            setOnTouchListener(
+                if (onVerticalSwipe != null) {
+                    createLinkTubeVerticalSwipeListener(context) { direction ->
+                        latestOnVerticalSwipe.value?.invoke(direction)
+                    }
+                } else {
+                    null
+                }
+            )
 
             settings.javaScriptEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
