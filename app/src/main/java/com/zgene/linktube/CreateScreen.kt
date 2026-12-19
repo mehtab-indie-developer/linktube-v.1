@@ -1050,6 +1050,42 @@ private val videoDimensionDetectionScript = """
         }
         return false;
       }
+      function discoverDirectMedia() {
+        if (document.querySelector('video') || window.__linkTubeMetadataVideoCreated) return;
+        var selectors = [
+          'meta[property="og:video:secure_url"]',
+          'meta[property="og:video:url"]',
+          'meta[property="og:video"]',
+          'meta[name="twitter:player:stream"]'
+        ];
+        for (var i = 0; i < selectors.length; i++) {
+          var node = document.querySelector(selectors[i]);
+          var value = node && node.content ? node.content.trim() : '';
+          if (!value) continue;
+          try {
+            var mediaUrl = new URL(value, location.href);
+            if (mediaUrl.protocol !== 'https:' && mediaUrl.protocol !== 'http:') continue;
+            var signature = mediaUrl.pathname + mediaUrl.search;
+            if (!/\.(mp4|webm)(?:$|[?#])/i.test(signature) &&
+                !/[?&](?:mime_type|type|content_type)=video%2F(?:mp4|webm)/i.test(signature)) continue;
+            var video = document.createElement('video');
+            video.controls = true;
+            video.playsInline = true;
+            video.preload = 'auto';
+            video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;background:#000;';
+            video.src = mediaUrl.href;
+            video.addEventListener('loadedmetadata', function() {
+              if (video.videoWidth > 0 && video.videoHeight > 0) {
+                window.__linkTubeDimensionsSent = true;
+                console.info('LINKTUBE_VIDEO_DIMENSIONS:' + video.videoWidth + 'x' + video.videoHeight);
+              }
+            });
+            document.body.appendChild(video);
+            window.__linkTubeMetadataVideoCreated = true;
+            return;
+          } catch (e) {}
+        }
+      }
       function reportVimeo() {
         if (window.__linkTubeDimensionsSent) return;
         var frame = document.querySelector('iframe[src*="player.vimeo.com"]');
@@ -1075,10 +1111,12 @@ private val videoDimensionDetectionScript = """
           console.info('LINKTUBE_VIDEO_DIMENSIONS:' + dimensions[0] + 'x' + dimensions[1]);
         }).catch(function() {});
       }
+      discoverDirectMedia();
       reportHtml5Video();
       reportVimeo();
       if (!window.__linkTubeDimensionTimer) {
         window.__linkTubeDimensionTimer = setInterval(function() {
+          discoverDirectMedia();
           if (!reportHtml5Video()) reportVimeo();
         }, 1000);
       }
