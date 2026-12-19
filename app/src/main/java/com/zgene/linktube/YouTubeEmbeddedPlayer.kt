@@ -15,8 +15,11 @@ import android.webkit.WebChromeClient
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.RenderProcessGoneDetail
 import androidx.activity.compose.BackHandler
 import androidx.media3.common.MediaItem
+import androidx.media3.common.PlaybackException
+import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
@@ -36,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
@@ -83,41 +87,166 @@ private fun LinkTubeDirectMediaPlayer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
-    val exoPlayer = remember(url) {
+    val mimeType = mediaMimeType(url)
+    val mediaItem = remember(url, mimeType) {
+        MediaItem.Builder()
+            .setUri(url.trim())
+            .apply { mimeType?.let { setMimeType(it) } }
+            .build()
+    }
+    val buffering = remember(url) { mutableStateOf(true) }
+    val playbackError = remember(url) { mutableStateOf<String?>(null) }
+
+    val exoPlayer = remember(url, context) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(url.trim()))
-            // The rewarded-ad flow opens the watch page first; playback starts only
-            // when the viewer presses Play in LinkTube's native player controls.
+            setHandleAudioBecomingNoisy(true)
+            setMediaItem(mediaItem)
             playWhenReady = false
+            addListener(object : Player.Listener {
+                override fun onPlaybackStateChanged(playbackState: Int) {
+                    buffering.value = playbackState == Player.STATE_BUFFERING
+                    if (playbackState == Player.STATE_READY) {
+                        playbackError.value = null
+                    }
+                    if (playbackState == Player.STATE_IDLE) {
+                        buffering.value = false
+                    }
+                }
+
+                override fun onPlayerError(error: PlaybackException) {
+                    buffering.value = false
+                    playbackError.value = error.message
+                        ?.takeIf { it.isNotBlank() }
+                        ?.take(220)
+                        ?: "This media link could not be played. Check the link or try again."
+                }
+            })
             prepare()
         }
     }
+
     DisposableEffect(exoPlayer) {
         onDispose { exoPlayer.release() }
     }
-    AndroidView(
-        modifier = modifier.background(Color.Black),
-        factory = { viewContext ->
-            (LayoutInflater.from(viewContext)
-                .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
-                setBackgroundColor(android.graphics.Color.BLACK)
-                useController = true
-                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                keepScreenOn = true
-                this.player = exoPlayer
+
+    Box(modifier = modifier.background(Color.Black)) {
+        AndroidView(
+            modifier = Modifier.fillMaxSize(),
+            factory = { viewContext ->
+                (LayoutInflater.from(viewContext)
+                    .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                    useController = true
+                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    keepScreenOn = true
+                    player = exoPlayer
+                }
+            },
+            update = { view ->
+                if (view.player !== exoPlayer) view.player = exoPlayer
             }
-        },
-        update = { view ->
-            if (view.player !== exoPlayer) view.player = exoPlayer
+        )
+
+        if (buffering.value && playbackError.value == null) {
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(16.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                CircularProgressIndicator(color = Color.White)
+                Spacer(modifier = Modifier.height(8.dp))
+                Text("Preparing video and audio…", color = Color.White)
+            }
         }
-    )
+
+        playbackError.value?.let { message ->
+            Column(
+                modifier = Modifier.align(Alignment.Center).padding(18.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    "Playback failed",
+                    color = Color.White,
+                    style = MaterialTheme.typography.titleMedium
+                )
+                Spacer(modifier = Modifier.height(7.dp))
+                Text(
+                    message,
+                    color = Color.White.copy(alpha = 0.82f),
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                Button(onClick = {
+                    playbackError.value = null
+                    buffering.value = true
+                    exoPlayer.setMediaItem(mediaItem, true)
+                    exoPlayer.prepare()
+                }) {
+                    Text("Retry playback")
+                }
+            }
+        }
+    }
 }
 
-private fun isDirectMediaUrl(rawUrl: String): Boolean {
-    val path = runCatching { Uri.parse(rawUrl.trim()).path.orEmpty() }.getOrDefault("")
-    return path.substringAfterLast('.', "").lowercase(Locale.ROOT) in
-        setOf("mp4", "m4v", "webm", "mov", "3gp")
+/**
+ * Return an explicit MIME type for common media URLs so ExoPlayer selects the
+ * correct source implementation. HLS and DASH are backed by their Media3 modules.
+ */
+internal fun mediaMimeType(rawUrl: String): String? {
+    val uri = runCatching { Uri.parse(rawUrl.trim()) }.getOrNull() ?: return null
+    if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https") || uri.host.isNullOrBlank()) {
+        return null
+    }
+
+    val explicitMime = sequenceOf("mime_type", "type", "content_type")
+        .mapNotNull { parameter -> runCatching { uri.getQueryParameter(parameter) }.getOrNull() }
+        .firstOrNull { it.isNotBlank() }
+        ?.substringBefore(';')
+        ?.trim()
+        ?.lowercase(Locale.ROOT)
+
+    val normalizedMime = when (explicitMime) {
+        "application/vnd.apple.mpegurl",
+        "application/mpegurl",
+        "application/x-mpegurl" -> "application/x-mpegURL"
+        "application/dash+xml" -> "application/dash+xml"
+        "video/mp4" -> "video/mp4"
+        "video/webm" -> "video/webm"
+        "video/quicktime" -> "video/quicktime"
+        "video/3gpp" -> "video/3gpp"
+        "audio/mpeg", "audio/mp3" -> "audio/mpeg"
+        "audio/mp4", "audio/x-m4a" -> "audio/mp4"
+        "audio/aac" -> "audio/aac"
+        "audio/ogg", "application/ogg" -> "audio/ogg"
+        "audio/wav", "audio/x-wav" -> "audio/wav"
+        "audio/flac", "audio/x-flac" -> "audio/flac"
+        else -> null
+    }
+    if (normalizedMime != null) return normalizedMime
+
+    val extension = uri.lastPathSegment
+        ?.substringAfterLast('.', "")
+        ?.lowercase(Locale.ROOT)
+        .orEmpty()
+    return when (extension) {
+        "m3u8" -> "application/x-mpegURL"
+        "mpd" -> "application/dash+xml"
+        "mp4" -> "video/mp4"
+        "m4v" -> "video/x-m4v"
+        "webm" -> "video/webm"
+        "mov" -> "video/quicktime"
+        "3gp" -> "video/3gpp"
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        "aac" -> "audio/aac"
+        "ogg", "oga", "opus" -> "audio/ogg"
+        "wav" -> "audio/wav"
+        "flac" -> "audio/flac"
+        else -> null
+    }
 }
+
+private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) != null
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
@@ -131,6 +260,7 @@ private fun LinkTubeEmbeddedWebPlayer(
     }
     val latestTarget = rememberUpdatedState(target)
     val webViewState = remember { mutableStateOf<WebView?>(null) }
+    val webViewGeneration = remember { mutableStateOf(0) }
     val loadErrorState = remember { mutableStateOf<String?>(null) }
     val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
     val youtubePlayerState = remember(target.key) { mutableStateOf<Int?>(null) }
@@ -195,10 +325,11 @@ private fun LinkTubeEmbeddedWebPlayer(
     }
 
     Box(modifier = modifier.background(Color.Black)) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize(),
-            factory = { viewContext ->
-                WebView(viewContext).apply {
+        key(webViewGeneration.value) {
+            AndroidView(
+                modifier = Modifier.fillMaxSize(),
+                factory = { viewContext ->
+                    WebView(viewContext).apply {
                     tag = target.key
                     // Keep WebView on its default compositor layer. Forcing a separate
                     // hardware layer can leave embedded video surfaces black while audio plays.
@@ -320,6 +451,20 @@ private fun LinkTubeEmbeddedWebPlayer(
                             loadErrorState.value = null
                         }
 
+                        override fun onRenderProcessGone(
+                            view: WebView?,
+                            detail: RenderProcessGoneDetail?
+                        ): Boolean {
+                            view?.let { crashedView ->
+                                runCatching { (crashedView.parent as? ViewGroup)?.removeView(crashedView) }
+                                runCatching { crashedView.destroy() }
+                            }
+                            webViewState.value = null
+                            loadErrorState.value = "The video page stopped unexpectedly. LinkTube is restarting the player."
+                            webViewGeneration.value += 1
+                            return true
+                        }
+
                         override fun onReceivedError(
                             view: WebView?,
                             request: android.webkit.WebResourceRequest?,
@@ -374,8 +519,10 @@ private fun LinkTubeEmbeddedWebPlayer(
                     loadErrorState.value = null
                     view.post { loadLinkTubeTarget(view, target) }
                 }
+                    }
+                )
             }
-        )
+        }
 
         val error = loadErrorState.value
         if (target.platformName == "YouTube" && !youtubePlayerReadyState.value && error == null) {
