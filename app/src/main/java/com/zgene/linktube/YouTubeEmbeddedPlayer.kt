@@ -376,7 +376,10 @@ private fun LinkTubeEmbeddedWebPlayer(
                     tag = target.key
                     // Keep WebView on its default compositor layer. Forcing a separate
                     // hardware layer can leave embedded video surfaces black while audio plays.
-                    setBackgroundColor(android.graphics.Color.BLACK)
+                    // Let Chromium composite inline video over the player's black parent.
+                    // The document itself paints a black background; a transparent WebView
+                    // backing avoids an opaque Android view backing covering video frames.
+                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
@@ -647,7 +650,7 @@ private fun platformPlayerHtml(playerUrl: String, title: String): String {
               overflow: hidden; background: #000;
             }
             iframe {
-              position: absolute; inset: 0; width: 100%; height: 100%;
+              display: block; width: 100%; height: 100%;
               border: 0; background: #000;
             }
           </style>
@@ -716,15 +719,16 @@ private fun createLinkTubeVideoTarget(
               <meta name="referrer" content="strict-origin-when-cross-origin">
               <style>
                 html, body {
-                  position: relative; width: 100%; height: 100%; margin: 0;
-                  padding: 0; overflow: hidden; background: #000;
+                  width: 100%; height: 100%; margin: 0; padding: 0;
+                  overflow: hidden; background: #000;
                 }
+                body { display: block; }
                 #player {
-                  position: absolute; inset: 0; width: 100%; height: 100%;
+                  display: block; width: 100%; height: 100%;
                   border: 0; background: #000;
                 }
                 #player iframe {
-                  position: absolute; inset: 0; width: 100%; height: 100%;
+                  display: block; width: 100% !important; height: 100% !important;
                   border: 0; background: #000;
                 }
               </style>
