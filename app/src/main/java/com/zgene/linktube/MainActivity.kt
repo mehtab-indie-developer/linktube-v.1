@@ -345,8 +345,8 @@ private val demoVideos = listOf(
         contentUrl = "https://vimeo.com/76979871"
     ),
     DemoVideo(
-        206, "Reddit Community", "[WEB FALLBACK TEST] Reddit — public video post",
-        "In-app Reddit page fallback • not a dedicated embed", "Platform test", "Platform Tests",
+        206, "Reddit Community", "[EMBED TEST] Reddit — public video post",
+        "Reddit official embedded post/player • creator pastes the post link", "Platform test", "Platform Tests",
         "Reddit", "Test", false,
         Color(0xFF6A2F13), Color(0xFFFF4500),
         R.drawable.home_featured, R.drawable.short_creator,
@@ -562,8 +562,8 @@ private val demoShorts = listOf(
         contentUrl = "https://vimeo.com/74510359"
     ),
     DemoShort(
-        208, "Reddit Community", "[WEB FALLBACK TEST] Reddit — short video post",
-        "Short public Reddit video • in-app page fallback", "Platform test",
+        208, "Reddit Community", "[EMBED TEST] Reddit — short video post",
+        "Reddit official embedded post/player • creator pastes the post link", "Platform test",
         R.drawable.short_creator, R.drawable.short_creator,
         listOf("Reddit"), listOf(0, 0, 0, 0, 0),
         contentUrl = "https://www.reddit.com/r/Damnthatsinteresting/comments/n9l5ry/truce_between_insects_each_with_a_line_of_its_own/"

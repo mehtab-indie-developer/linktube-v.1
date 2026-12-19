@@ -753,6 +753,61 @@ private fun LinkTubeEmbeddedWebPlayer(
     }
 }
 /**
+ * Renders a creator-pasted Reddit post using Reddit's official embed widget.
+ * Reddit's widget creates the embedded post/media frame and keeps attribution.
+ */
+internal fun redditPostEmbedHtml(postUrl: String): String {
+    val safeUrl = postUrl
+        .replace("&", "&amp;")
+        .replace("\"", "&quot;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    return """
+        <!doctype html>
+        <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+          <meta name="referrer" content="strict-origin-when-cross-origin">
+          <style>
+            html, body {
+              width: 100%; min-height: 100%; margin: 0; padding: 0;
+              background: #000; overflow-x: hidden; color-scheme: dark;
+            }
+            body { display: flex; justify-content: center; align-items: flex-start; }
+            .reddit-embed-bq {
+              box-sizing: border-box; width: 100%; max-width: 640px;
+              margin: 0 auto !important; background: #000;
+            }
+            iframe { max-width: 100% !important; }
+          </style>
+        </head>
+        <body>
+          <blockquote class="reddit-embed-bq" data-embed-theme="dark"
+              data-embed-height="500" style="height:500px">
+            <a href="$safeUrl">View Reddit post</a>
+          </blockquote>
+          <script async src="https://embed.reddit.com/widgets.js" charset="UTF-8"></script>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
+internal fun redditEmbedMessageHtml(message: String): String {
+    val safeMessage = message.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+    return """
+        <!doctype html>
+        <html><head>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <style>
+            html, body { width:100%; height:100%; margin:0; background:#000; color:#fff; }
+            body { display:flex; align-items:center; justify-content:center; text-align:center;
+                   font:16px sans-serif; padding:24px; box-sizing:border-box; }
+          </style>
+        </head><body>$safeMessage</body></html>
+    """.trimIndent()
+}
+
+/**
  * Gives each provider's official embed a predictable, full-size video surface.
  * The provider still owns playback, privacy checks, and embed permissions.
  */
@@ -821,6 +876,53 @@ private fun createLinkTubeVideoTarget(
             key = "invalid:" + sourceUrl,
             platformName = "Video",
             sourceUrl = sourceUrl
+        )
+    }
+
+    // Turn a pasted Reddit post URL into Reddit's official embedded post/player.
+    // Do not load the normal Reddit browsing page inside LinkTube.
+    val isRedditHost = host == "reddit.com" || host.endsWith(".reddit.com")
+    if (isRedditHost) {
+        val redditSegments = segments.filter { it.isNotBlank() }
+        val commentsIndex = redditSegments.indexOf("comments")
+        val postId = redditSegments.getOrNull(commentsIndex + 1)
+        val isPublicPostUrl = redditSegments.firstOrNull() == "r" &&
+            commentsIndex >= 2 &&
+            postId?.matches(Regex("[a-z0-9]+", RegexOption.IGNORE_CASE)) == true
+
+        if (!isPublicPostUrl) {
+            val html = redditEmbedMessageHtml(
+                "Paste a direct public Reddit post link to play its embedded video."
+            )
+            return LinkTubeVideoTarget(
+                key = "reddit-invalid:" + sourceUrl,
+                platformName = "Reddit",
+                sourceUrl = sourceUrl,
+                html = html,
+                baseUrl = "https://embed.reddit.com/"
+            )
+        }
+
+        val canonicalPostUrl = Uri.Builder()
+            .scheme("https")
+            .authority("www.reddit.com")
+            .appendPath("r")
+            .appendPath(redditSegments[1])
+            .appendPath("comments")
+            .appendPath(postId!!)
+            .apply {
+                redditSegments.getOrNull(commentsIndex + 2)
+                    ?.takeIf { it.isNotBlank() }
+                    ?.let { appendPath(it) }
+            }
+            .build()
+            .toString()
+        return LinkTubeVideoTarget(
+            key = "reddit:" + postId.lowercase(Locale.ROOT),
+            platformName = "Reddit",
+            sourceUrl = canonicalPostUrl,
+            html = redditPostEmbedHtml(canonicalPostUrl),
+            baseUrl = "https://embed.reddit.com/"
         )
     }
 
@@ -1021,10 +1123,9 @@ private fun createLinkTubeVideoTarget(
         }
     }
 
-    // Reddit, Twitch, Moj, Josh, and providers without a stable public player
-    // stay on their own web page inside the same LinkTube player surface.
+    // Providers without a supported embedded player do not get their full
+    // webpage disguised as a video player.
     val platform = when {
-        host.contains("reddit") -> "Reddit"
         host.contains("twitch") -> "Twitch"
         host.contains("moj") -> "Moj"
         host.contains("josh") -> "Josh"
