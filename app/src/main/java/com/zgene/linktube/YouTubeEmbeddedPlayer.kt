@@ -432,9 +432,18 @@ private fun LinkTubeEmbeddedWebPlayer(
     LaunchedEffect(autoPlay, target.key, youtubePlayerReadyState.value) {
         if (target.platformName == "YouTube" && youtubePlayerReadyState.value) {
             val command = if (autoPlay) {
-                "window.linkTubePlayer && window.linkTubePlayer.playVideo();"
+                """
+                window.__linkTubeYouTubeActive = true;
+                window.__linkTubeYouTubeDeadline = Date.now() + 30000;
+                window.__linkTubeYouTubePlayRequested = false;
+                window.linkTubeWaitForBufferAndPlay && window.linkTubeWaitForBufferAndPlay();
+                """.trimIndent()
             } else {
-                "window.linkTubePlayer && window.linkTubePlayer.pauseVideo();"
+                """
+                window.__linkTubeYouTubeActive = false;
+                window.__linkTubeYouTubePlayRequested = false;
+                window.linkTubePlayer && window.linkTubePlayer.pauseVideo();
+                """.trimIndent()
             }
             webViewState.value?.evaluateJavascript(command, null)
         }
@@ -449,24 +458,20 @@ private fun LinkTubeEmbeddedWebPlayer(
                         "YouTube player did not initialize. The iframe API did not become ready."
                     webViewState.value?.visibility = View.INVISIBLE
                 }
-            } else if (youtubePlayerState.value == null || youtubePlayerState.value == -1) {
-                delay(5_000)
-                if (autoPlay && youtubePlayerReadyState.value &&
-                    (youtubePlayerState.value == null || youtubePlayerState.value == -1) &&
-                    loadErrorState.value == null
-                ) {
-                    webViewState.value?.evaluateJavascript(
-                        "window.linkTubePlayer && window.linkTubePlayer.playVideo();",
-                        null
-                    )
-                    delay(3_000)
-                }
+            } else if (
+                youtubePlayerState.value == null ||
+                youtubePlayerState.value == -1 ||
+                youtubePlayerState.value == 5
+            ) {
+                delay(35_000)
                 if (youtubePlayerReadyState.value &&
-                    (youtubePlayerState.value == null || youtubePlayerState.value == -1) &&
+                    (youtubePlayerState.value == null ||
+                        youtubePlayerState.value == -1 ||
+                        youtubePlayerState.value == 5) &&
                     loadErrorState.value == null
                 ) {
                     loadErrorState.value =
-                        "YouTube player is initialized, but playback did not start. Press Play to retry."
+                        "YouTube did not finish buffering the first five seconds. Check the connection and retry."
                 }
             }
         }
@@ -1167,6 +1172,28 @@ private fun createLinkTubeVideoTarget(
             <body>
               <div id="player"></div>
               <script>
+                window.__linkTubeYouTubeActive = false;
+                window.__linkTubeYouTubeDeadline = 0;
+                window.__linkTubeYouTubePlayRequested = false;
+
+                window.linkTubeWaitForBufferAndPlay = function() {
+                  var player = window.linkTubePlayer;
+                  if (!window.__linkTubeYouTubeActive ||
+                      !player ||
+                      Date.now() > window.__linkTubeYouTubeDeadline ||
+                      window.__linkTubeYouTubePlayRequested) return;
+                  var duration = player.getDuration();
+                  var loadedFraction = player.getVideoLoadedFraction();
+                  var bufferedSeconds = duration > 0 ? duration * loadedFraction : 0;
+                  var requiredSeconds = duration > 0 ? Math.min(5, duration) : 5;
+                  if (duration > 0 && bufferedSeconds >= requiredSeconds) {
+                    window.__linkTubeYouTubePlayRequested = true;
+                    player.playVideo();
+                  } else {
+                    setTimeout(window.linkTubeWaitForBufferAndPlay, 250);
+                  }
+                };
+
                 function onYouTubeIframeAPIReady() {
                   window.linkTubePlayer = new YT.Player('player', {
                     width: '100%',
