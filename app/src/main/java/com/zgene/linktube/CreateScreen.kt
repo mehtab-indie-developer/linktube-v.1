@@ -1053,7 +1053,16 @@ private val videoDimensionDetectionScript = """
     (function() {
       function reportHtml5Video() {
         if (window.__linkTubeDimensionsSent) return true;
-        var videos = document.querySelectorAll('video');
+        var videos = Array.prototype.slice.call(document.querySelectorAll('video'));
+        // Same-origin provider frames can expose their source dimensions safely.
+        document.querySelectorAll('iframe').forEach(function(frame) {
+          try {
+            var frameVideos = frame.contentDocument.querySelectorAll('video');
+            Array.prototype.forEach.call(frameVideos, function(video) { videos.push(video); });
+          } catch (e) {
+            // Cross-origin players intentionally remain under their provider's control.
+          }
+        });
         for (var i = 0; i < videos.length; i++) {
           var video = videos[i];
           if (video.videoWidth > 0 && video.videoHeight > 0) {
