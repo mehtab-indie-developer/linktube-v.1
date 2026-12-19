@@ -5052,7 +5052,8 @@ private fun LinkTubeBrowser(
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val isFullscreen = remember { mutableStateOf(false) }
     val wasWindowFullscreen = remember { mutableStateOf(false) }
-    val activity = remember(LocalContext.current) { LocalContext.current.linkTubeActivity() }
+    val context = LocalContext.current
+    val activity = remember(context) { context.linkTubeActivity() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
     val loadTimeout = remember(startUrl, platform?.name) {
         Runnable {
