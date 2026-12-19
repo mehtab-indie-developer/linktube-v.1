@@ -435,7 +435,7 @@ internal fun LinkTubeCreateScreen(
                             )
                             if (sourcePlatform == "Moj" || sourcePlatform == "Josh") {
                                 Text(
-                                    "Some Moj/Josh share pages only open inside their apps. For in-LinkTube playback, use a public direct MP4/WebM media link from your own video.",
+                                    "LinkTube opens public Moj/Josh share pages in a portrait mobile browser and preloads available HTML5 video. If the provider requires sign-in or blocks embedded playback, use a direct MP4/WebM link or open it in that platform.",
                                     color = CreateMuted,
                                     fontSize = 10.sp
                                 )
