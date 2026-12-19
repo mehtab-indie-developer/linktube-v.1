@@ -32,6 +32,10 @@ class InstagramEmbedTest {
             "https://www.instagram.com/reel/ABC123def45/embed/",
             instagramEmbedUrl("https://www.instagram.com/share/reel/ABC123def45/")
         )
+        assertEquals(
+            "https://www.instagram.com/reel/ABC123def45/embed/",
+            instagramEmbedUrl("https://l.instagram.com/?u=https%3A%2F%2Fwww.instagram.com%2Freel%2FABC123def45%2F")
+        )
     }
 
     @Test
@@ -45,7 +49,7 @@ class InstagramEmbedTest {
     fun unsupportedPlatformFallbackIsLinkTubeOwnedNotTheSourcePage() {
         val html = unsupportedPlatformPlayerHtml("Twitch has no supported player.")
         assertTrue(html.contains("Twitch has no supported player."))
-        assertTrue(html.contains("linkTube".lowercase().not()) || html.contains("Twitch"))
+        assertTrue(html.contains("Twitch"))
         assertTrue(!html.contains("iframe"))
     }
 }
