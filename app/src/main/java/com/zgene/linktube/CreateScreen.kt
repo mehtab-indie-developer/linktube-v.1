@@ -472,7 +472,7 @@ internal fun LinkTubeCreateScreen(
                             )
                             if (featuredPlatform == "Moj" || featuredPlatform == "Josh") {
                                 Text(
-                                    "A normal share page may require the Moj/Josh app. A direct public MP4/WebM link is required for guaranteed playback in LinkTube.",
+                                    "LinkTube tries the public share page in a portrait mobile browser. A direct public MP4/WebM link remains the most reliable fallback when the provider blocks embedded playback.",
                                     color = CreateMuted,
                                     fontSize = 10.sp
                                 )
