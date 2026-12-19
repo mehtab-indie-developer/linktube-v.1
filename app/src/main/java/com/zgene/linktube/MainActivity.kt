@@ -580,6 +580,17 @@ private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
     downloadUrl = downloadUrl
 )
 
+private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
+    contentCode = contentCode,
+    contentType = "video",
+    title = title,
+    creatorName = creator,
+    sourcePlatform = connectedPlatforms.firstOrNull() ?: source,
+    duration = duration,
+    contentUrl = contentUrl,
+    downloadUrl = downloadUrl
+)
+
 class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
