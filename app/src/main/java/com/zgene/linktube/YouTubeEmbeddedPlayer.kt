@@ -730,15 +730,6 @@ private fun LinkTubeEmbeddedWebPlayer(
                 }) {
                     Text("Retry video")
                 }
-                if (target.pageUrl != null || target.html != null) {
-                    Button(onClick = {
-                        loadErrorState.value = null
-                        webView.visibility = View.VISIBLE
-                        webView.loadUrl(target.sourceUrl)
-                    }) {
-                        Text("Try original platform page in LinkTube")
-                    }
-                }
                 Button(onClick = {
                     runCatching {
                         context.startActivity(
@@ -812,6 +803,8 @@ internal fun redditEmbedMessageHtml(message: String): String {
  * The provider still owns playback, privacy checks, and embed permissions.
  */
 private fun platformPlayerHtml(playerUrl: String, title: String): String {
+    val safePlayerUrl = playerUrl.replace("&", "&amp;").replace("\"", "&quot;")
+    val safeTitle = title.replace("&", "&amp;").replace("\"", "&quot;")
     return """
         <!doctype html>
         <html>
@@ -819,21 +812,24 @@ private fun platformPlayerHtml(playerUrl: String, title: String): String {
           <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
           <meta name="referrer" content="strict-origin-when-cross-origin">
           <style>
+            * { box-sizing: border-box; }
             html, body {
               width: 100%; height: 100%; margin: 0; padding: 0;
               overflow: hidden; background: #000;
             }
+            body { display:flex; align-items:center; justify-content:center; }
             iframe {
               display: block; width: 100%; height: 100%;
-              border: 0; background: #000;
+              border: 0; margin: 0; padding: 0; background: #000;
             }
           </style>
         </head>
         <body>
           <iframe
-            src="$playerUrl"
-            title="$title"
+            src="$safePlayerUrl"
+            title="$safeTitle"
             loading="eager"
+            scrolling="no"
             allow="accelerometer; autoplay; clipboard-write; encrypted-media; fullscreen; gyroscope; picture-in-picture; web-share"
             referrerpolicy="strict-origin-when-cross-origin"
             allowfullscreen>
@@ -844,22 +840,18 @@ private fun platformPlayerHtml(playerUrl: String, title: String): String {
 }
 
 private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
-    if (target.html != null) {
-        webView.loadDataWithBaseURL(
-            target.baseUrl,
-            target.html,
-            "text/html",
-            "UTF-8",
-            null
-        )
-    } else {
-        val destination = target.pageUrl ?: target.sourceUrl
-        if (target.headers.isEmpty()) {
-            webView.loadUrl(destination)
-        } else {
-            webView.loadUrl(destination, target.headers)
-        }
-    }
+    // The player must render an official embed or a LinkTube-owned message.
+    // Never disguise the provider's full webpage as a video player.
+    val html = target.html ?: unsupportedPlatformPlayerHtml(
+        "This platform does not provide a supported in-app video embed for this link."
+    )
+    webView.loadDataWithBaseURL(
+        target.baseUrl ?: "https://linktube.invalid/",
+        html,
+        "text/html",
+        "UTF-8",
+        null
+    )
 }
 
 private fun createLinkTubeVideoTarget(
@@ -1065,19 +1057,15 @@ private fun createLinkTubeVideoTarget(
         }
     }
 
-    if (host == "instagram.com" || host.endsWith(".instagram.com")) {
-        val type = segments.firstOrNull()?.takeIf { it == "p" || it == "reel" || it == "tv" }
-        val shortcode = segments.getOrNull(1)?.takeIf { it.isNotBlank() }
-        if (type != null && shortcode != null) {
-            val embedUrl = "https://www.instagram.com/" + type + "/" + shortcode + "/embed/"
-            return LinkTubeVideoTarget(
-                "instagram:" + type + ":" + shortcode,
-                "Instagram",
-                sourceUrl,
-                html = platformPlayerHtml(embedUrl, "Instagram video player"),
-                baseUrl = "https://www.instagram.com/"
-            )
-        }
+    instagramEmbedUrl(sourceUrl)?.let { embedUrl ->
+        return LinkTubeVideoTarget(
+            "instagram:" + embedUrl.substringAfter("/reel/")
+                .substringAfter("/p/").substringAfter("/tv/").substringBefore("/"),
+            "Instagram",
+            sourceUrl,
+            html = platformPlayerHtml(embedUrl, "Instagram video player"),
+            baseUrl = "https://www.instagram.com/"
+        )
     }
 
     if (host == "facebook.com" || host.endsWith(".facebook.com")) {
@@ -1123,19 +1111,87 @@ private fun createLinkTubeVideoTarget(
         }
     }
 
-    // Providers without a supported embedded player do not get their full
-    // webpage disguised as a video player.
+    // Unsupported providers get an explicit LinkTube-owned player state.
+    // A pasted post URL must never silently become a full webpage.
     val platform = when {
         host.contains("twitch") -> "Twitch"
         host.contains("moj") -> "Moj"
         host.contains("josh") -> "Josh"
         else -> host.removePrefix("www.").ifBlank { "Video" }
-    }
+    }.replaceFirstChar { it.uppercase() }
     return LinkTubeVideoTarget(
-        key = "web:" + sourceUrl,
-        platformName = platform.replaceFirstChar { it.uppercase() },
-        sourceUrl = sourceUrl
+        key = "unsupported:" + sourceUrl,
+        platformName = platform,
+        sourceUrl = sourceUrl,
+        html = unsupportedPlatformPlayerHtml(
+            "$platform does not currently provide a supported in-app player for this link."
+        ),
+        baseUrl = "https://linktube.invalid/"
     )
+}
+
+/**
+ * Convert public Instagram post/Reel URLs, including /share/reel/ redirects,
+ * into Instagram's official embed endpoint. This never points the player at
+ * the normal Instagram browsing page.
+ */
+internal fun instagramEmbedUrl(rawUrl: String): String? {
+    val input = rawUrl.trim()
+    val uri = runCatching { URI(input) }.getOrNull() ?: return null
+    val scheme = uri.scheme?.lowercase(Locale.ROOT)
+    if (scheme != "https" && scheme != "http") return null
+
+    val host = uri.host?.lowercase(Locale.ROOT) ?: return null
+    if (host != "instagram.com" && !host.endsWith(".instagram.com") && host != "instagr.am") {
+        return null
+    }
+
+    // Instagram short redirect links use l.instagram.com/?u=<encoded target>.
+    if (host == "l.instagram.com") {
+        val redirect = uri.rawQuery.orEmpty().split('&').firstNotNullOfOrNull { item ->
+            val key = URLDecoder.decode(item.substringBefore('='), "UTF-8")
+            if (key == "u") URLDecoder.decode(item.substringAfter('=', ""), "UTF-8") else null
+        } ?: return null
+        return instagramEmbedUrl(redirect)
+    }
+
+    val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+    val typeIndex = segments.indexOfFirst { it == "reel" || it == "p" || it == "tv" }
+    if (typeIndex < 0) return null
+
+    val type = segments[typeIndex]
+    val shortcode = segments.getOrNull(typeIndex + 1)
+        ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{3,}")) }
+        ?: return null
+
+    return "https://www.instagram.com/$type/$shortcode/embed/"
+}
+
+internal fun unsupportedPlatformPlayerHtml(message: String): String {
+    val safeMessage = message
+        .replace("&", "&amp;")
+        .replace("<", "&lt;")
+        .replace(">", "&gt;")
+    return """
+        <!doctype html>
+        <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+          <style>
+            html, body {
+              width:100%; height:100%; margin:0; padding:0;
+              background:#080B12; color:#fff; font:14px sans-serif;
+            }
+            body {
+              display:flex; align-items:center; justify-content:center;
+              text-align:center; padding:24px; box-sizing:border-box;
+            }
+            .message { max-width:420px; opacity:.92; line-height:1.5; }
+          </style>
+        </head>
+        <body><div class="message">$safeMessage</div></body>
+        </html>
+    """.trimIndent()
 }
 
 private fun Context.findActivity(): android.app.Activity? {
