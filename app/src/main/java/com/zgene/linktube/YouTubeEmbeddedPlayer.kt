@@ -482,17 +482,13 @@ private fun LinkTubeEmbeddedWebPlayer(
                     favicon: android.graphics.Bitmap?
                 ) {
                     loadErrorState.value = null
-                    if (latestTarget.value.platformName == "YouTube") {
-                        view?.visibility = View.INVISIBLE
-                    } else {
-                        view?.visibility = View.VISIBLE
-                    }
+                    // Once attached at its measured inline size, allow Chromium
+                    // to create the video surface in the visible Activity window.
+                    view?.visibility = View.VISIBLE
                 }
 
                 override fun onPageFinished(view: WebView?, pageUrl: String?) {
-                    if (latestTarget.value.platformName != "YouTube") {
-                        view?.visibility = View.VISIBLE
-                    }
+                    view?.visibility = View.VISIBLE
                 }
 
                 override fun onRenderProcessGone(
@@ -572,8 +568,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                 android.widget.FrameLayout.LayoutParams(1, 1)
             )
             webView.bringToFront()
-            webView.visibility =
-                if (target.platformName == "YouTube") View.INVISIBLE else View.VISIBLE
+            webView.visibility = View.INVISIBLE
             webViewState.value = webView
             webView.addOnLayoutChangeListener(layoutListener)
             webView.post {
@@ -673,8 +668,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                     loadErrorState.value = null
                     youtubePlayerReadyState.value = false
                     youtubePlayerState.value = null
-                    webView.visibility =
-                        if (target.platformName == "YouTube") View.INVISIBLE else View.VISIBLE
+                    webView.visibility = View.VISIBLE
                     webViewState.value?.let { loadLinkTubeTarget(it, target) }
                 }) {
                     Text("Retry video")
