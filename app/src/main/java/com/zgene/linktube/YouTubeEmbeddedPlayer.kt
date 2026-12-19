@@ -565,10 +565,9 @@ private fun LinkTubeEmbeddedWebPlayer(
                     loadErrorState.value = null
                     view.post { loadLinkTubeTarget(view, target) }
                 }
-                    }
-                )
             }
-        }
+        )
+    }
 
         val error = loadErrorState.value
         if (target.platformName == "YouTube" && !youtubePlayerReadyState.value && error == null) {
