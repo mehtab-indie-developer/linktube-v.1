@@ -18,6 +18,8 @@ import android.webkit.WebViewClient
 import android.webkit.RenderProcessGoneDetail
 import androidx.activity.compose.BackHandler
 import androidx.media3.common.MediaItem
+import androidx.media3.common.AudioAttributes
+import androidx.media3.common.C
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
@@ -100,6 +102,19 @@ private fun LinkTubeDirectMediaPlayer(
     val exoPlayer = remember(url, context) {
         ExoPlayer.Builder(context).build().apply {
             setHandleAudioBecomingNoisy(true)
+            setAudioAttributes(
+                AudioAttributes.Builder()
+                    .setUsage(C.USAGE_MEDIA)
+                    .setContentType(
+                        if (mimeType?.startsWith("audio/") == true) {
+                            C.AUDIO_CONTENT_TYPE_MUSIC
+                        } else {
+                            C.AUDIO_CONTENT_TYPE_MOVIE
+                        }
+                    )
+                    .build(),
+                true
+            )
             setMediaItem(mediaItem)
             playWhenReady = false
             addListener(object : Player.Listener {
@@ -136,6 +151,7 @@ private fun LinkTubeDirectMediaPlayer(
                 (LayoutInflater.from(viewContext)
                     .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
                     setBackgroundColor(android.graphics.Color.BLACK)
+                    setDefaultArtwork(viewContext.getDrawable(R.drawable.linktube_mark))
                     useController = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
