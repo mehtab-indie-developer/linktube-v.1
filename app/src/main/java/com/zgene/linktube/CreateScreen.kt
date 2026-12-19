@@ -125,7 +125,7 @@ private val reelSources = listOf(
     CreatePlatform("Instagram Reels", listOf("instagram.com"), "IG", "https://cdn.simpleicons.org/instagram/E4405F"),
     CreatePlatform("Facebook Reels", listOf("facebook.com", "fb.watch"), "f", "https://cdn.simpleicons.org/facebook/0866FF"),
     CreatePlatform("TikTok", listOf("tiktok.com"), "TT", "https://cdn.simpleicons.org/tiktok/111111"),
-    CreatePlatform("Moj", listOf("mojapp.in"), "M", "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w256-h256"),
+    CreatePlatform("Moj", listOf("mojapp.in", "sharechat.com"), "M", "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w256-h256"),
     CreatePlatform("Josh", listOf("myjosh.in", "josh.com"), "J", "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w256-h256")
 )
 
@@ -190,7 +190,9 @@ internal fun LinkTubeCreateScreen(
     }
 
     var contentType by remember { mutableStateOf("Video") }
-    val availablePlatforms = if (contentType == "Video") videoSources else reelSources
+    // Keep all supported sources available after the detected aspect ratio changes
+    // a submission between Video and Shorts.
+    val availablePlatforms = (videoSources + reelSources).distinctBy { it.label }
     var sourcePlatform by remember { mutableStateOf("YouTube") }
     var sourceUrl by remember { mutableStateOf("") }
     var featuredPlatform by remember { mutableStateOf("YouTube") }
@@ -201,6 +203,8 @@ internal fun LinkTubeCreateScreen(
     var guidelinesAccepted by remember { mutableStateOf(false) }
     var playbackVerified by remember { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
+    var detectedVideoWidth by remember { mutableStateOf(0) }
+    var detectedVideoHeight by remember { mutableStateOf(0) }
     var clipboardOpen by remember { mutableStateOf(false) }
     var clipboardTarget by remember { mutableStateOf("source") }
     var validationMessage by remember { mutableStateOf("") }
@@ -263,12 +267,26 @@ internal fun LinkTubeCreateScreen(
                 .put("source_url", sourceUrl.trim())
                 .put("featured_platform", featuredPlatform)
                 .put("featured_url", featuredUrl.trim())
+                .put("video_width", detectedVideoWidth)
+                .put("video_height", detectedVideoHeight)
                 .put("show_follow_links", showFollowLinks)
                 .put("created_at", System.currentTimeMillis())
                 .put("status", "pending_account_sync")
         )
         uploadPrefs.edit().putString("items", saved.toString()).apply()
         successMessage = "Saved on this device. Cloud publishing is waiting for account/backend connection."
+    }
+
+    fun resetDetectedDimensions() {
+        detectedVideoWidth = 0
+        detectedVideoHeight = 0
+    }
+
+    fun recordDetectedDimensions(width: Int, height: Int) {
+        if (width <= 0 || height <= 0) return
+        detectedVideoWidth = width
+        detectedVideoHeight = height
+        contentType = linkTubeContentTypeForDimensions(width, height) ?: contentType
     }
 
     fun changeContentType(newType: String) {
@@ -409,13 +427,14 @@ internal fun LinkTubeCreateScreen(
                                 onValueChange = {
                                     sourceUrl = it
                                     if (featuredPlatform == sourcePlatform) featuredUrl = it
+                                    resetDetectedDimensions()
                                     playbackVerified = false
                                 },
                                 onPaste = { clipboardTarget = "source"; pasteSystemClipboard("source") },
                                 onHistory = { clipboardTarget = "source"; clipboardOpen = true }
                             )
                             Text(
-                                "Only one original upload platform is selected. The link must match its website.",
+                                "LinkTube detects the actual frame shape during preview: landscape goes to Videos; portrait or square goes to Shorts.",
                                 color = CreateMuted,
                                 fontSize = 11.sp
                             )
@@ -431,6 +450,7 @@ internal fun LinkTubeCreateScreen(
                                 onSelect = { selected ->
                                     featuredPlatform = selected
                                     playbackVerified = false
+                                    resetDetectedDimensions()
                                     if (selected == sourcePlatform && sourceUrl.isNotBlank()) featuredUrl = sourceUrl
                                     else if (selected != sourcePlatform) featuredUrl = ""
                                 }
@@ -439,7 +459,7 @@ internal fun LinkTubeCreateScreen(
                                 label = "$featuredPlatform player link",
                                 value = featuredUrl,
                                 placeholder = "Paste the one link visitors will watch",
-                                onValueChange = { featuredUrl = it; playbackVerified = false },
+                                onValueChange = { featuredUrl = it; resetDetectedDimensions(); playbackVerified = false },
                                 onPaste = { clipboardTarget = "featured"; pasteSystemClipboard("featured") },
                                 onHistory = { clipboardTarget = "featured"; clipboardOpen = true }
                             )
@@ -505,6 +525,24 @@ internal fun LinkTubeCreateScreen(
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(6.dp))
                                 Text("View 30-second preview")
+                            }
+                            if (detectedVideoWidth > 0 && detectedVideoHeight > 0) {
+                                val detectedType = linkTubeContentTypeForDimensions(
+                                    detectedVideoWidth,
+                                    detectedVideoHeight
+                                ) ?: contentType
+                                Text(
+                                    "Detected ${detectedVideoWidth}×${detectedVideoHeight} · $detectedType",
+                                    color = CreateBlue,
+                                    fontSize = 11.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            } else {
+                                Text(
+                                    "LinkTube will read the video's actual frame dimensions when the provider exposes them.",
+                                    color = CreateMuted,
+                                    fontSize = 10.sp
+                                )
                             }
                             AnimatedVisibility(
                                 visible = playbackVerified,
@@ -651,6 +689,7 @@ internal fun LinkTubeCreateScreen(
             url = featuredUrl,
             online = online,
             onVerified = { playbackVerified = true },
+            onDimensionsDetected = ::recordDetectedDimensions,
             onDismiss = { previewOpen = false }
         )
     }
@@ -996,11 +1035,62 @@ private fun ClipboardHistoryPanel(
     }
 }
 
+private val videoDimensionDetectionScript = """
+    (function() {
+      function reportHtml5Video() {
+        if (window.__linkTubeDimensionsSent) return true;
+        var videos = document.querySelectorAll('video');
+        for (var i = 0; i < videos.length; i++) {
+          var video = videos[i];
+          if (video.videoWidth > 0 && video.videoHeight > 0) {
+            window.__linkTubeDimensionsSent = true;
+            console.info('LINKTUBE_VIDEO_DIMENSIONS:' + video.videoWidth + 'x' + video.videoHeight);
+            return true;
+          }
+        }
+        return false;
+      }
+      function reportVimeo() {
+        if (window.__linkTubeDimensionsSent) return;
+        var frame = document.querySelector('iframe[src*="player.vimeo.com"]');
+        if (!frame) return;
+        if (!window.Vimeo) {
+          if (!window.__linkTubeVimeoSdkRequested) {
+            window.__linkTubeVimeoSdkRequested = true;
+            var script = document.createElement('script');
+            script.src = 'https://player.vimeo.com/api/player.js';
+            script.onload = reportVimeo;
+            document.head.appendChild(script);
+          }
+          return;
+        }
+        if (window.__linkTubeVimeoReviewPlayer) return;
+        window.__linkTubeVimeoReviewPlayer = new Vimeo.Player(frame);
+        Promise.all([
+          window.__linkTubeVimeoReviewPlayer.getVideoWidth(),
+          window.__linkTubeVimeoReviewPlayer.getVideoHeight()
+        ]).then(function(dimensions) {
+          if (window.__linkTubeDimensionsSent) return;
+          window.__linkTubeDimensionsSent = true;
+          console.info('LINKTUBE_VIDEO_DIMENSIONS:' + dimensions[0] + 'x' + dimensions[1]);
+        }).catch(function() {});
+      }
+      reportHtml5Video();
+      reportVimeo();
+      if (!window.__linkTubeDimensionTimer) {
+        window.__linkTubeDimensionTimer = setInterval(function() {
+          if (!reportHtml5Video()) reportVimeo();
+        }, 1000);
+      }
+    })();
+""".trimIndent()
+
 @Composable
 private fun VideoReviewDialog(
     url: String,
     online: Boolean,
     onVerified: () -> Unit,
+    onDimensionsDetected: (Int, Int) -> Unit,
     onDismiss: () -> Unit
 ) {
     var reviewWebView by remember { mutableStateOf<WebView?>(null) }
@@ -1057,10 +1147,22 @@ private fun VideoReviewDialog(
                                 settings.loadsImagesAutomatically = true
                                 CookieManager.getInstance().setAcceptCookie(true)
                                 CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                                webChromeClient = WebChromeClient()
+                                webChromeClient = object : WebChromeClient() {
+                                    override fun onConsoleMessage(consoleMessage: android.webkit.ConsoleMessage): Boolean {
+                                        val dimensions = Regex("LINKTUBE_VIDEO_DIMENSIONS:(\\d+)x(\\d+)")
+                                            .find(consoleMessage.message())
+                                        val width = dimensions?.groupValues?.getOrNull(1)?.toIntOrNull()
+                                        val height = dimensions?.groupValues?.getOrNull(2)?.toIntOrNull()
+                                        if (width != null && height != null && width > 0 && height > 0) {
+                                            onDimensionsDetected(width, height)
+                                        }
+                                        return true
+                                    }
+                                }
                                 webViewClient = object : WebViewClient() {
                                     override fun onPageFinished(view: WebView?, loadedUrl: String?) {
                                         pageReady = true
+                                        view?.evaluateJavascript(videoDimensionDetectionScript, null)
                                     }
                                     override fun onReceivedError(
                                         view: WebView?,
@@ -1071,7 +1173,26 @@ private fun VideoReviewDialog(
                                     }
                                 }
                                 reviewWebView = this
-                                loadUrl(url)
+                                if (mediaMimeType(url) != null) {
+                                    val escapedUrl = url.replace("&", "&amp;").replace("\"", "&quot;")
+                                    val previewHtml = """
+                                        <!doctype html>
+                                        <html><head><meta name="viewport" content="width=device-width, initial-scale=1">
+                                        <style>html,body,video{width:100%;height:100%;margin:0;background:#000}video{object-fit:contain}</style>
+                                        </head><body>
+                                        <video id="linktube-review-video" src="$escapedUrl" controls autoplay playsinline preload="auto"></video>
+                                        <script>
+                                          var v=document.getElementById('linktube-review-video');
+                                          function report(){if(v.videoWidth>0&&v.videoHeight>0){console.info('LINKTUBE_VIDEO_DIMENSIONS:'+v.videoWidth+'x'+v.videoHeight);}}
+                                          v.addEventListener('loadedmetadata',report);
+                                          v.addEventListener('canplay',report);
+                                          report();
+                                        </script></body></html>
+                                    """.trimIndent()
+                                    loadDataWithBaseURL("https://linktube.local/", previewHtml, "text/html", "UTF-8", null)
+                                } else {
+                                    loadUrl(url)
+                                }
                             }
                         }
                     )
