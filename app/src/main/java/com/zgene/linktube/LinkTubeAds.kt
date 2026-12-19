@@ -6,6 +6,11 @@ import android.content.ContextWrapper
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.view.Gravity
+import android.os.Handler
+import android.os.Looper
+import android.os.SystemClock
+import android.util.Log
+import java.util.concurrent.atomic.AtomicBoolean
 import android.view.View
 import android.view.ViewGroup
 import android.widget.ImageView
@@ -91,6 +96,8 @@ internal object LinkTubeAds {
     private var interstitialAd: InterstitialAd? = null
     private var rewardedAd: RewardedAd? = null
     private var videoTransitionCount = 0
+    private var interstitialRetryAfterMs = 0L
+    private val mainHandler = Handler(Looper.getMainLooper())
 
     @Synchronized
     fun initialize(context: Context) {
@@ -106,8 +113,15 @@ internal object LinkTubeAds {
 
     @Synchronized
     fun loadInterstitial(context: Context) {
-        if (!isInitialized || interstitialLoading || interstitialAd != null) return
+        val now = SystemClock.elapsedRealtime()
+        if (
+            !isInitialized ||
+            interstitialLoading ||
+            interstitialAd != null ||
+            now < interstitialRetryAfterMs
+        ) return
         interstitialLoading = true
+        Log.i("LinkTubeAds", "Requesting Google test interstitial.")
 
         InterstitialAd.load(
             context,
@@ -115,13 +129,24 @@ internal object LinkTubeAds {
             AdRequest.Builder().build(),
             object : InterstitialAdLoadCallback() {
                 override fun onAdLoaded(ad: InterstitialAd) {
-                    interstitialAd = ad
-                    interstitialLoading = false
+                    synchronized(this@LinkTubeAds) {
+                        interstitialAd = ad
+                        interstitialLoading = false
+                        interstitialRetryAfterMs = 0L
+                    }
+                    Log.i("LinkTubeAds", "Google test interstitial loaded and ready.")
                 }
 
                 override fun onAdFailedToLoad(error: LoadAdError) {
-                    interstitialAd = null
-                    interstitialLoading = false
+                    synchronized(this@LinkTubeAds) {
+                        interstitialAd = null
+                        interstitialLoading = false
+                        interstitialRetryAfterMs = SystemClock.elapsedRealtime() + 1_500L
+                    }
+                    Log.w(
+                        "LinkTubeAds",
+                        "Test interstitial load failed: code=${error.code}, domain=${error.domain}, message=${error.message}"
+                    )
                 }
             }
         )
@@ -192,39 +217,93 @@ internal object LinkTubeAds {
     }
 
     /**
-     * Test interstitial at each Shorts/Reel swipe transition.
-     * If no test ad is loaded, the next Reel starts immediately while another ad loads.
+     * Show a Google test interstitial between settled Shorts.
+     *
+     * If an ad is still loading, wait briefly instead of silently skipping it.
+     * If the request fails or takes too long, always release the next Reel so
+     * playback cannot become stuck behind an unavailable ad.
      */
     fun showInterstitialBetweenReels(activity: Activity, onContinue: () -> Unit) {
-        val ad = interstitialAd
-        if (ad == null) {
-            loadInterstitial(activity.applicationContext)
-            onContinue()
-            return
+        val applicationContext = activity.applicationContext
+        val completed = AtomicBoolean(false)
+        val waitStartedAt = SystemClock.elapsedRealtime()
+        val waitDeadline = waitStartedAt + 4_000L
+
+        lateinit var adPoller: Runnable
+
+        val continueOnce: (String) -> Unit = { reason ->
+            if (completed.compareAndSet(false, true)) {
+                mainHandler.removeCallbacks(adPoller)
+                Log.i("LinkTubeAds", "Shorts transition released: $reason")
+                mainHandler.post { onContinue() }
+            }
         }
 
-        interstitialAd = null
-        var continued = false
-        val continueOnce = {
-            if (!continued) {
-                continued = true
-                onContinue()
-            }
-        }
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                continueOnce()
-                loadInterstitial(activity.applicationContext)
-            }
+        adPoller = object : Runnable {
+            override fun run() {
+                if (completed.get()) return
 
-            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
-                continueOnce()
-                loadInterstitial(activity.applicationContext)
+                if (activity.isFinishing || activity.isDestroyed) {
+                    continueOnce("host activity is no longer available")
+                    return
+                }
+
+                val readyAd = synchronized(this@LinkTubeAds) {
+                    val loaded = interstitialAd
+                    if (loaded != null) interstitialAd = null
+                    loaded
+                }
+
+                if (readyAd != null) {
+                    Log.i("LinkTubeAds", "Showing test interstitial between Shorts.")
+                    readyAd.fullScreenContentCallback = object : FullScreenContentCallback() {
+                        override fun onAdShowedFullScreenContent() {
+                            Log.i("LinkTubeAds", "Shorts interstitial is now visible.")
+                        }
+
+                        override fun onAdImpression() {
+                            Log.i("LinkTubeAds", "Shorts interstitial impression recorded.")
+                        }
+
+                        override fun onAdDismissedFullScreenContent() {
+                            Log.i("LinkTubeAds", "Shorts interstitial dismissed.")
+                            continueOnce("interstitial dismissed")
+                            loadInterstitial(applicationContext)
+                        }
+
+                        override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                            Log.w("LinkTubeAds", "Shorts interstitial failed to show: ${error.message}")
+                            continueOnce("interstitial failed to show")
+                            loadInterstitial(applicationContext)
+                        }
+                    }
+
+                    runCatching { readyAd.show(activity) }
+                        .onFailure { error ->
+                            Log.e("LinkTubeAds", "Could not show Shorts interstitial.", error)
+                            continueOnce("interstitial show threw an exception")
+                            loadInterstitial(applicationContext)
+                        }
+                    return
+                }
+
+                loadInterstitial(applicationContext)
+                if (SystemClock.elapsedRealtime() >= waitDeadline) {
+                    Log.w(
+                        "LinkTubeAds",
+                        "No test interstitial became ready within 4 seconds; continuing to the next Short."
+                    )
+                    continueOnce("interstitial unavailable after bounded wait")
+                } else {
+                    mainHandler.postDelayed(this, 120L)
+                }
             }
         }
-        runCatching { ad.show(activity) }.onFailure {
-            continueOnce()
-            loadInterstitial(activity.applicationContext)
+
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            adPoller.run()
+        } else {
+            mainHandler.post(adPoller)
         }
     }
 
