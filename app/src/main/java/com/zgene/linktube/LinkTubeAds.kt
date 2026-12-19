@@ -229,17 +229,17 @@ internal object LinkTubeAds {
         val waitStartedAt = SystemClock.elapsedRealtime()
         val waitDeadline = waitStartedAt + 4_000L
 
-        lateinit var adPoller: Runnable
+        var adPoller: Runnable? = null
 
         val continueOnce: (String) -> Unit = { reason ->
             if (completed.compareAndSet(false, true)) {
-                mainHandler.removeCallbacks(adPoller)
+                adPoller?.let { mainHandler.removeCallbacks(it) }
                 Log.i("LinkTubeAds", "Shorts transition released: $reason")
                 mainHandler.post { onContinue() }
             }
         }
 
-        adPoller = object : Runnable {
+        val poller = object : Runnable {
             override fun run() {
                 if (completed.get()) return
 
@@ -299,11 +299,12 @@ internal object LinkTubeAds {
                 }
             }
         }
+        adPoller = poller
 
         if (Looper.myLooper() == Looper.getMainLooper()) {
-            adPoller.run()
+            poller.run()
         } else {
-            mainHandler.post(adPoller)
+            mainHandler.post(poller)
         }
     }
 
