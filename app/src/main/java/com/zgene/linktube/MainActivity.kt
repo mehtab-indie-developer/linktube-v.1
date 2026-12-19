@@ -1462,13 +1462,11 @@ private fun LinkTubeRoot() {
                                 ) {
                                     if (visible.isNotEmpty()) {
                                         item {
-                                            LinkTubeVideoCard(
+                                            LinkTubeCompactHomeVideoCard(
                                                 video = visible.first(),
                                                 availablePlatforms = availablePlatforms,
                                                 onPlatformClick = openPlatform,
-                                                onVideoClick = {},
-                                                onSelectClick = selectHomeVideo,
-                                                cardClickable = false
+                                                onSelectClick = selectHomeVideo
                                             )
                                         }
                                     }
@@ -1485,13 +1483,11 @@ private fun LinkTubeRoot() {
                                         )
                                     }
                                     itemsIndexed(visible.drop(1), key = { _, video -> video.id }) { index, video ->
-                                        LinkTubeVideoCard(
+                                        LinkTubeCompactHomeVideoCard(
                                             video = video,
                                             availablePlatforms = availablePlatforms,
                                             onPlatformClick = openPlatform,
-                                            onVideoClick = {},
-                                            onSelectClick = selectHomeVideo,
-                                            cardClickable = false
+                                            onSelectClick = selectHomeVideo
                                         )
                                         if ((index + 1) % 3 == 0) {
                                             LinkTubeNativeAdCard()
@@ -2260,6 +2256,255 @@ private fun RatingStars(rating: Int?, fontSize: Int = 13) {
             fontWeight = FontWeight.Bold,
             maxLines = 1
         )
+    }
+}
+
+@Composable
+private fun LinkTubeCompactHomeVideoCard(
+    video: DemoVideo,
+    availablePlatforms: List<LinkTubePlatform>,
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    onSelectClick: (DemoVideo) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Column {
+            // Preserve the existing full-width 16:9 thumbnail and its visual indicators.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
+                    .background(Color.Black)
+            ) {
+                if (youtubeVideoId(video.contentUrl) == null) {
+                    Image(
+                        painter = painterResource(video.thumbnail),
+                        contentDescription = "\${video.title} thumbnail",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    AsyncImage(
+                        model = youtubeThumbnailUrl(video.contentUrl),
+                        contentDescription = "\${video.title} thumbnail",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                Box(
+                    modifier = Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(Color.Black.copy(alpha = 0.06f), Color.Transparent, Color.Black.copy(alpha = 0.36f))
+                        )
+                    )
+                )
+                Surface(
+                    modifier = Modifier.align(Alignment.Center).size(44.dp),
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.38f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(29.dp)
+                        )
+                    }
+                }
+                Column(
+                    modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Surface(shape = RoundedCornerShape(5.dp), color = Color.Black.copy(alpha = 0.62f)) {
+                        Text(
+                            video.category.uppercase(),
+                            color = Color.White,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            letterSpacing = 0.4.sp,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        )
+                    }
+                    if (video.live) {
+                        Surface(shape = RoundedCornerShape(5.dp), color = LinkRed) {
+                            Text(
+                                "● LIVE",
+                                color = Color.White,
+                                fontSize = 8.sp,
+                                fontWeight = FontWeight.Bold,
+                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                            )
+                        }
+                    }
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
+                    shape = RoundedCornerShape(4.dp),
+                    color = Color.Black.copy(alpha = 0.82f)
+                ) {
+                    Text(
+                        if (video.contentUrl.isNullOrBlank()) video.duration else video.source.uppercase(),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                    )
+                }
+            }
+
+            // Compact three-row information area. Only SELECT and platform marks respond to taps.
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+                verticalArrangement = Arrangement.spacedBy(1.dp)
+            ) {
+                Text(
+                    text = video.title,
+                    color = Ink,
+                    fontSize = 12.sp,
+                    lineHeight = 14.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(18.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Image(
+                        painter = painterResource(video.avatar),
+                        contentDescription = "\${video.creator} avatar",
+                        modifier = Modifier
+                            .size(18.dp)
+                            .clip(CircleShape)
+                            .border(1.dp, Color(0xFFE6EAF1), CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = video.creator,
+                        modifier = Modifier.weight(1f),
+                        color = Muted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    if (video.creator == "LinkTube Creators") {
+                        Icon(
+                            Icons.Filled.Verified,
+                            contentDescription = "Verified creator",
+                            tint = LinkBlue,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Spacer(modifier = Modifier.width(3.dp))
+                    }
+                    val cardTopRating = video.topRating
+                    if (cardTopRating == null) {
+                        Text("☆☆☆☆☆", color = Muted, fontSize = 8.sp, maxLines = 1)
+                    } else {
+                        Text(
+                            text = "★".repeat(cardTopRating),
+                            color = Color(0xFFFFB000),
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
+                    Spacer(modifier = Modifier.width(4.dp))
+                    Text(
+                        text = video.views,
+                        modifier = Modifier.weight(0.8f),
+                        color = Muted,
+                        fontSize = 8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        textAlign = TextAlign.End
+                    )
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth().height(21.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Row(
+                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        video.connectedPlatforms
+                            .mapNotNull { name ->
+                                availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                            }
+                            .forEach { platform ->
+                                LinkTubeHomePlatformIcon(
+                                    platform = platform,
+                                    onClick = { onPlatformClick(platform) }
+                                )
+                            }
+                    }
+                    Spacer(modifier = Modifier.width(5.dp))
+                    Box(
+                        modifier = Modifier
+                            .width(68.dp)
+                            .height(21.dp)
+                            .clip(RoundedCornerShape(6.dp))
+                            .background(LinkBlue)
+                            .clickable { onSelectClick(video) },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        Text(
+                            "SELECT",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkTubeHomePlatformIcon(
+    platform: LinkTubePlatform,
+    onClick: () -> Unit
+) {
+    val context = LocalContext.current
+    val imageLoader = PlatformIconImageLoader.get(context)
+    Box(
+        modifier = Modifier
+            .size(19.dp)
+            .clip(CircleShape)
+            .background(Color(0xFFF1F4F8))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        if (platform.iconUrl.isNotBlank()) {
+            AsyncImage(
+                model = platform.iconUrl,
+                imageLoader = imageLoader,
+                contentDescription = "Open \${platform.name}",
+                modifier = Modifier.size(15.dp),
+                contentScale = ContentScale.Fit
+            )
+        } else {
+            Icon(
+                Icons.Filled.Language,
+                contentDescription = "Open \${platform.name}",
+                tint = platform.color,
+                modifier = Modifier.size(13.dp)
+            )
+        }
     }
 }
 
