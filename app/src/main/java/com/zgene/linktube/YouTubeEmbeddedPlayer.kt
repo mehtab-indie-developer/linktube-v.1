@@ -251,15 +251,6 @@ private fun LinkTubeDirectMediaPlayer(
             },
             update = { view ->
                 if (view.player !== exoPlayer) view.player = exoPlayer
-                view.setOnTouchListener(
-                    if (onVerticalSwipe != null) {
-                        createLinkTubeVerticalSwipeListener(context) { direction ->
-                            latestOnVerticalSwipe.value?.invoke(direction)
-                        }
-                    } else {
-                        null
-                    }
-                )
             }
         )
 
