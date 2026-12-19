@@ -76,12 +76,23 @@ private data class LinkTubeVideoTarget(
 @Composable
 internal fun LinkTubeVideoPlayer(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    autoPlay: Boolean = false,
+    fillCrop: Boolean = false
 ) {
     if (isDirectMediaUrl(url)) {
-        LinkTubeDirectMediaPlayer(url = url, modifier = modifier)
+        LinkTubeDirectMediaPlayer(
+            url = url,
+            modifier = modifier,
+            autoPlay = autoPlay,
+            fillCrop = fillCrop
+        )
     } else {
-        LinkTubeEmbeddedWebPlayer(url = url, modifier = modifier)
+        LinkTubeEmbeddedWebPlayer(
+            url = url,
+            modifier = modifier,
+            autoPlay = autoPlay
+        )
     }
 }
 
@@ -89,7 +100,9 @@ internal fun LinkTubeVideoPlayer(
 @Composable
 private fun LinkTubeDirectMediaPlayer(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    autoPlay: Boolean = false,
+    fillCrop: Boolean = false
 ) {
     val context = LocalContext.current
     val mimeType = mediaMimeType(url)
@@ -121,7 +134,7 @@ private fun LinkTubeDirectMediaPlayer(
             .build()
             .apply {
             setMediaItem(mediaItem)
-            playWhenReady = false
+            playWhenReady = autoPlay
             addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     buffering.value = playbackState == Player.STATE_BUFFERING
@@ -145,6 +158,10 @@ private fun LinkTubeDirectMediaPlayer(
         }
     }
 
+    LaunchedEffect(exoPlayer, autoPlay) {
+        exoPlayer.playWhenReady = autoPlay
+    }
+
     DisposableEffect(exoPlayer) {
         onDispose { exoPlayer.release() }
     }
@@ -159,7 +176,7 @@ private fun LinkTubeDirectMediaPlayer(
                     setDefaultArtwork(viewContext.getDrawable(R.drawable.linktube_mark))
                     useArtwork = true
                     useController = true
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    resizeMode = if (fillCrop) AspectRatioFrameLayout.RESIZE_MODE_ZOOM else AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
                     player = exoPlayer
                 }
@@ -298,7 +315,8 @@ private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) !=
 @Composable
 private fun LinkTubeEmbeddedWebPlayer(
     url: String,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    autoPlay: Boolean = false
 ) {
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
@@ -317,6 +335,17 @@ private fun LinkTubeEmbeddedWebPlayer(
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val playerBounds = remember { mutableStateOf<android.graphics.Rect?>(null) }
     val targetLoadStarted = remember(webViewGeneration.value, target.key) { mutableStateOf(false) }
+
+    LaunchedEffect(autoPlay, target.key, youtubePlayerReadyState.value) {
+        if (target.platformName == "YouTube" && youtubePlayerReadyState.value) {
+            val command = if (autoPlay) {
+                "window.linkTubePlayer && window.linkTubePlayer.playVideo();"
+            } else {
+                "window.linkTubePlayer && window.linkTubePlayer.pauseVideo();"
+            }
+            webViewState.value?.evaluateJavascript(command, null)
+        }
+    }
 
     LaunchedEffect(target.key, youtubePlayerReadyState.value, youtubePlayerState.value) {
         if (target.platformName == "YouTube") {
@@ -799,7 +828,7 @@ private fun createLinkTubeVideoTarget(
               <div id="player"></div>
               <script>
                 function onYouTubeIframeAPIReady() {
-                  new YT.Player('player', {
+                  window.linkTubePlayer = new YT.Player('player', {
                     width: '100%',
                     height: '100%',
                     videoId: '$youtubeId',
