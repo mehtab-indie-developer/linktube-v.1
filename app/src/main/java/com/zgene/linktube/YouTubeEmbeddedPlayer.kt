@@ -478,8 +478,9 @@ private fun LinkTubeEmbeddedWebPlayer(
     }
 
     // Prepare ordinary HTML5 video elements as soon as a provider page appears.
-    // Browsers treat preload as a hint; playback is separately held until 5 seconds
-    // are buffered where the provider exposes a same-page HTML5 video element.
+    // Some share pages expose a direct source only in Open Graph/Twitter metadata;
+    // promote that source into a player when it is a real MP4/WebM stream.
+    // Browsers still decide how much data they actually preload.
     val html5PreloadScript = """
         (function() {
           function attach(video) {
@@ -490,7 +491,44 @@ private fun LinkTubeEmbeddedWebPlayer(
             video.playsInline = true;
             try { if (video.readyState === 0) video.load(); } catch (e) {}
           }
+          function discoverDirectMedia() {
+            if (document.querySelector('video') || window.__linkTubeMetadataVideoCreated) return;
+            var selectors = [
+              'meta[property="og:video:secure_url"]',
+              'meta[property="og:video:url"]',
+              'meta[property="og:video"]',
+              'meta[name="twitter:player:stream"]'
+            ];
+            for (var i = 0; i < selectors.length; i++) {
+              var node = document.querySelector(selectors[i]);
+              var value = node && node.content ? node.content.trim() : '';
+              if (!value) continue;
+              try {
+                var mediaUrl = new URL(value, location.href);
+                if (mediaUrl.protocol !== 'https:' && mediaUrl.protocol !== 'http:') continue;
+                var signature = mediaUrl.pathname + mediaUrl.search;
+                if (!/\.(mp4|webm)(?:$|[?#])/i.test(signature) &&
+                    !/[?&](?:mime_type|type|content_type)=video%2F(?:mp4|webm)/i.test(signature)) continue;
+                var video = document.createElement('video');
+                video.controls = true;
+                video.playsInline = true;
+                video.preload = 'auto';
+                video.style.cssText = 'display:block;width:100%;height:100%;object-fit:contain;background:#000;';
+                video.src = mediaUrl.href;
+                video.addEventListener('loadedmetadata', function() {
+                  if (video.videoWidth > 0 && video.videoHeight > 0) {
+                    console.info('LINKTUBE_VIDEO_DIMENSIONS:' + video.videoWidth + 'x' + video.videoHeight);
+                  }
+                });
+                document.body.appendChild(video);
+                window.__linkTubeMetadataVideoCreated = true;
+                attach(video);
+                return;
+              } catch (e) {}
+            }
+          }
           function scan() {
+            discoverDirectMedia();
             document.querySelectorAll('video').forEach(attach);
           }
           scan();
