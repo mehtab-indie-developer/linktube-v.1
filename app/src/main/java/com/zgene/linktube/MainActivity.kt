@@ -167,6 +167,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.snapshotFlow
+import kotlinx.coroutines.flow.distinctUntilChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -4764,31 +4766,60 @@ private fun ShortsPage(
         mutableStateOf(initialPage.coerceIn(0, shorts.lastIndex))
     }
     var playbackRequestId by remember { mutableStateOf(0) }
+    var lastSettledPage by remember { mutableStateOf(initialPage.coerceIn(0, shorts.lastIndex)) }
     val context = LocalContext.current
     val hostActivity = remember(context) { context.linkTubeActivity() }
+    val shortsScope = rememberCoroutineScope()
 
-    // Every settled swipe gets its own request ID. A delayed ad callback from an
-    // older swipe cannot accidentally start a Reel that is no longer on screen.
-    // If no test ad is ready or an ad fails, playback continues immediately.
-    LaunchedEffect(pagerState.currentPage) {
-        val page = pagerState.currentPage
-        playbackRequestId += 1
-        val requestId = playbackRequestId
-
-        if (page == playbackAllowedPage) {
-            onPageChanged(page)
-        } else {
-            playbackAllowedPage = -1
-            val continueToReel = {
-                if (playbackRequestId == requestId && pagerState.currentPage == page) {
+    // Observe the pager only after the finger is released and the page has settled.
+    // While the finger is dragging, pause the outgoing Reel immediately.
+    LaunchedEffect(pagerState) {
+        var initialPageHandled = false
+        snapshotFlow { pagerState.isScrollInProgress to pagerState.currentPage }
+            .distinctUntilChanged()
+            .collect { (isScrolling, page) ->
+                if (isScrolling) {
+                    playbackAllowedPage = -1
+                } else if (!initialPageHandled) {
+                    initialPageHandled = true
+                    lastSettledPage = page
                     playbackAllowedPage = page
                     onPageChanged(page)
+                } else if (page == lastSettledPage) {
+                    // A cancelled/short drag returned to the same Reel: resume it
+                    // without showing an interstitial for a page that did not change.
+                    playbackAllowedPage = page
+                } else {
+                    lastSettledPage = page
+                    playbackAllowedPage = -1
+                    playbackRequestId += 1
+                    val requestId = playbackRequestId
+
+                    val continueToReel = {
+                        if (
+                            playbackRequestId == requestId &&
+                            pagerState.currentPage == page &&
+                            !pagerState.isScrollInProgress
+                        ) {
+                            playbackAllowedPage = page
+                            onPageChanged(page)
+                        }
+                    }
+
+                    if (hostActivity != null) {
+                        LinkTubeAds.showInterstitialBetweenReels(hostActivity, continueToReel)
+                    } else {
+                        continueToReel()
+                    }
                 }
             }
-            if (hostActivity != null) {
-                LinkTubeAds.showInterstitialBetweenReels(hostActivity, continueToReel)
-            } else {
-                continueToReel()
+    }
+
+    val moveToShort: (Int) -> Unit = { direction ->
+        shortsScope.launch {
+            val targetPage = (pagerState.currentPage + direction).coerceIn(0, shorts.lastIndex)
+            if (targetPage != pagerState.currentPage && !pagerState.isScrollInProgress) {
+                pagerState.animateScrollToPage(targetPage)
             }
         }
     }
@@ -4815,6 +4846,7 @@ private fun ShortsPage(
                 autoPlay = autoPlay,
                 views = short.views,
                 sliderRating = sliderRating,
+                onVerticalSwipe = moveToShort,
                 onBack = onBack,
                 onPlatformClick = onPlatformClick,
                 onToggleWatchLater = { onToggleWatchLater(short) },
@@ -4856,6 +4888,7 @@ private fun YouTubeShortFeedPage(
     autoPlay: Boolean,
     views: String,
     sliderRating: Float,
+    onVerticalSwipe: (Int) -> Unit,
     onBack: () -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onToggleWatchLater: () -> Unit,
@@ -4889,7 +4922,8 @@ private fun YouTubeShortFeedPage(
                 modifier = Modifier.fillMaxSize()
                     .padding(top = 54.dp, bottom = 46.dp),
                 autoPlay = autoPlay,
-                fillCrop = false
+                fillCrop = false,
+                onVerticalSwipe = onVerticalSwipe
             )
         }
 
