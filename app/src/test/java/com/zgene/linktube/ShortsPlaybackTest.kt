@@ -16,4 +16,15 @@ class ShortsPlaybackTest {
         assertTrue(isShortPagePlaybackActive(page = 2, settledPage = 2, isScrollInProgress = false))
         assertFalse(isShortPagePlaybackActive(page = 1, settledPage = 2, isScrollInProgress = false))
     }
+
+    @Test
+    fun settledPageBecomesActiveAfterSwipeFinishes() {
+        assertFalse(isShortPagePlaybackActive(page = 3, settledPage = 3, isScrollInProgress = true))
+        assertTrue(isShortPagePlaybackActive(page = 3, settledPage = 3, isScrollInProgress = false))
+    }
+
+    @Test
+    fun previousPageDoesNotRemainActiveAfterSwipeSettles() {
+        assertFalse(isShortPagePlaybackActive(page = 2, settledPage = 3, isScrollInProgress = false))
+    }
 }

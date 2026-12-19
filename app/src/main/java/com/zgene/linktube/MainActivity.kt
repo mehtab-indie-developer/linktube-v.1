@@ -4739,7 +4739,10 @@ internal fun isShortPagePlaybackActive(
     page: Int,
     settledPage: Int,
     isScrollInProgress: Boolean
-): Boolean = !isScrollInProgress && page == settledPage
+): Boolean {
+    if (isScrollInProgress) return false
+    return page == settledPage
+}
 
 @androidx.media3.common.util.UnstableApi
 @OptIn(ExperimentalFoundationApi::class)
@@ -4772,11 +4775,12 @@ private fun ShortsPage(
     var playlistShort by remember { mutableStateOf<DemoShort?>(null) }
 
     LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.isScrollInProgress }.collect { scrolling ->
-            if (!scrolling) {
-                onPageChanged(pagerState.settledPage)
+        snapshotFlow { pagerState.settledPage to pagerState.isScrollInProgress }
+            .collect { (settledPage, scrolling) ->
+                if (!scrolling) {
+                    onPageChanged(settledPage)
+                }
             }
-        }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {

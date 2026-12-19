@@ -205,6 +205,15 @@ private fun LinkTubeDirectMediaPlayer(
         onDispose { exoPlayer.release() }
     }
 
+    LaunchedEffect(exoPlayer, autoPlay) {
+        if (autoPlay) {
+            exoPlayer.playWhenReady = true
+            exoPlayer.play()
+        } else {
+            exoPlayer.pause()
+        }
+    }
+
     Box(modifier = modifier.background(Color.Black)) {
         AndroidView(
             modifier = Modifier.fillMaxSize().clipToBounds(),
@@ -977,8 +986,12 @@ private fun createLinkTubeVideoTarget(
                       origin: '$appOrigin'
                     },
                     events: {
-                      onReady: function() {
+                      onReady: function(event) {
                         console.info('LINKTUBE_YT_READY');
+                        if (${if (autoPlay) "true" else "false"}) {
+                          event.target.mute();
+                          event.target.playVideo();
+                        }
                       },
                       onStateChange: function(event) {
                         console.info('LINKTUBE_YT_STATE:' + event.data);
@@ -1021,7 +1034,7 @@ private fun createLinkTubeVideoTarget(
                 .appendQueryParameter("byline", "0")
                 .appendQueryParameter("portrait", "0")
                 .appendQueryParameter("autoplay", if (autoPlay) "1" else "0")
-                .appendQueryParameter("muted", "0")
+                .appendQueryParameter("muted", if (autoPlay) "1" else "0")
                 .build()
                 .toString()
             return LinkTubeVideoTarget(
