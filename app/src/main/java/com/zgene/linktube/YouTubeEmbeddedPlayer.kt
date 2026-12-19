@@ -546,6 +546,14 @@ private fun LinkTubeEmbeddedWebPlayer(
     val html5PauseScript = """
         (function() {
           window.__linkTubeVideoActive = false;
+          if (window.__linkTubeAutoPlayObserver) {
+            window.__linkTubeAutoPlayObserver.disconnect();
+            window.__linkTubeAutoPlayObserver = null;
+          }
+          if (window.__linkTubeAutoPlayScanTimer) {
+            clearInterval(window.__linkTubeAutoPlayScanTimer);
+            window.__linkTubeAutoPlayScanTimer = null;
+          }
           document.querySelectorAll('video').forEach(function(video) {
             if (video.__linkTubeWaitTimer) {
               clearInterval(video.__linkTubeWaitTimer);
@@ -571,7 +579,7 @@ private fun LinkTubeEmbeddedWebPlayer(
             return 0;
           }
           function startWhenReady(video) {
-            if (!video || video.__linkTubeWaitTimer) return;
+            if (!window.__linkTubeVideoActive || !video || video.__linkTubeWaitTimer) return;
             video.preload = 'auto';
             video.setAttribute('preload', 'auto');
             video.playsInline = true;
