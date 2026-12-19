@@ -47,8 +47,10 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import java.net.URI
@@ -299,6 +301,8 @@ private fun LinkTubeEmbeddedWebPlayer(
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
+    val activity = remember(context) { context.findActivity() }
+    val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val target = remember(url, context.packageName) {
         createLinkTubeVideoTarget(url)
     }
@@ -308,9 +312,11 @@ private fun LinkTubeEmbeddedWebPlayer(
     val loadErrorState = remember { mutableStateOf<String?>(null) }
     val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
     val youtubePlayerState = remember(target.key) { mutableStateOf<Int?>(null) }
+    val isFullscreen = remember { mutableStateOf(false) }
+    val fullscreenView = remember { mutableStateOf<View?>(null) }
+    val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
+    val playerBounds = remember { mutableStateOf<android.graphics.Rect?>(null) }
 
-    // Detect the exact failure the user sees: the API becomes ready, then the
-    // embedded player never reports any video state and the view stays black.
     LaunchedEffect(target.key, youtubePlayerReadyState.value, youtubePlayerState.value) {
         if (target.platformName == "YouTube") {
             if (!youtubePlayerReadyState.value) {
@@ -318,6 +324,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                 if (!youtubePlayerReadyState.value && loadErrorState.value == null) {
                     loadErrorState.value =
                         "YouTube player did not initialize. The iframe API did not become ready."
+                    webViewState.value?.visibility = View.INVISIBLE
                 }
             } else if (youtubePlayerState.value == null || youtubePlayerState.value == -1) {
                 delay(10_000)
@@ -326,21 +333,19 @@ private fun LinkTubeEmbeddedWebPlayer(
                     loadErrorState.value == null
                 ) {
                     loadErrorState.value =
-                        "YouTube player is initialized, but playback is still UNSTARTED (state -1). The embedded video surface has not started. Dismiss this message and press Play to test it."
+                        "YouTube player is initialized, but playback is still UNSTARTED (state -1). Press Play to start the video."
                 }
             }
         }
     }
-    val isFullscreen = remember { mutableStateOf(false) }
-    val fullscreenView = remember { mutableStateOf<View?>(null) }
-    val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
 
     val hideFullscreen: () -> Unit = {
         fullscreenView.value?.let { view ->
             (view.parent as? ViewGroup)?.removeView(view)
         }
         fullscreenView.value = null
-        webViewState.value?.visibility = View.VISIBLE
+        webViewState.value?.visibility =
+            if (loadErrorState.value == null) View.VISIBLE else View.INVISIBLE
         val callback = fullscreenCallback.value
         fullscreenCallback.value = null
         callback?.onCustomViewHidden()
@@ -351,7 +356,209 @@ private fun LinkTubeEmbeddedWebPlayer(
         hideFullscreen()
     }
 
-    DisposableEffect(Unit) {
+    val webView = remember(target.key, webViewGeneration.value, activity) {
+        WebView(activity ?: context).apply {
+            tag = target.key
+            setBackgroundColor(android.graphics.Color.BLACK)
+            isVerticalScrollBarEnabled = false
+            isHorizontalScrollBarEnabled = false
+            overScrollMode = View.OVER_SCROLL_NEVER
+            isFocusable = true
+            isFocusableInTouchMode = true
+
+            settings.javaScriptEnabled = true
+            settings.javaScriptCanOpenWindowsAutomatically = true
+            settings.loadsImagesAutomatically = true
+            settings.useWideViewPort = true
+            settings.loadWithOverviewMode = true
+            settings.domStorageEnabled = true
+            settings.databaseEnabled = true
+            settings.mediaPlaybackRequiresUserGesture = false
+            settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            settings.setSupportMultipleWindows(false)
+            settings.allowFileAccess = false
+            settings.allowContentAccess = true
+            settings.cacheMode = WebSettings.LOAD_DEFAULT
+
+            CookieManager.getInstance().setAcceptCookie(true)
+            CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
+
+            // This WebView is attached directly to the Activity decor view below,
+            // not nested inside Compose AndroidView/graphics/scroll layers. The
+            // browser's inline video surface therefore shares the same window
+            // compositor path as its working fullscreen custom view.
+            webChromeClient = object : WebChromeClient() {
+                override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
+                    val message = consoleMessage.message()
+                    Log.d("LinkTubePlayer", message)
+
+                    if (message.contains("LINKTUBE_YT_READY")) {
+                        youtubePlayerReadyState.value = true
+                        loadErrorState.value = null
+                        webViewState.value?.visibility = View.VISIBLE
+                    }
+
+                    val stateCode = Regex("LINKTUBE_YT_STATE:(-?\\d+)")
+                        .find(message)
+                        ?.groupValues
+                        ?.getOrNull(1)
+                    if (stateCode != null) {
+                        youtubePlayerState.value = stateCode.toIntOrNull()
+                        loadErrorState.value = null
+                        webViewState.value?.visibility = View.VISIBLE
+                    }
+
+                    val scriptError = Regex("LINKTUBE_YT_SCRIPT_ERROR:(.*)")
+                        .find(message)
+                        ?.groupValues
+                        ?.getOrNull(1)
+                    if (!scriptError.isNullOrBlank()) {
+                        loadErrorState.value = "YouTube player script failed: $scriptError"
+                        webViewState.value?.visibility = View.INVISIBLE
+                    }
+
+                    val errorCode = Regex("LINKTUBE_YT_ERROR:(\\d+)")
+                        .find(message)
+                        ?.groupValues
+                        ?.getOrNull(1)
+                    if (errorCode != null) {
+                        youtubePlayerReadyState.value = false
+                        loadErrorState.value = when (errorCode) {
+                            "101", "150" ->
+                                "YouTube does not allow this video to be embedded (error $errorCode)."
+                            "153" ->
+                                "YouTube rejected the app identity or referrer (error 153)."
+                            "100" ->
+                                "This YouTube video is unavailable or private (error 100)."
+                            "2" ->
+                                "YouTube rejected the video ID or player settings (error 2)."
+                            "5" ->
+                                "YouTube could not play this video in the embedded HTML5 player (error 5)."
+                            else -> "YouTube player error $errorCode."
+                        }
+                        webViewState.value?.visibility = View.INVISIBLE
+                    }
+                    return true
+                }
+
+                override fun onShowCustomView(
+                    view: View?,
+                    callback: CustomViewCallback?
+                ) {
+                    if (view == null || callback == null) return
+                    if (fullscreenView.value != null) {
+                        callback.onCustomViewHidden()
+                        return
+                    }
+                    val decor = activity?.window?.decorView as? ViewGroup
+                    if (decor == null) {
+                        callback.onCustomViewHidden()
+                        return
+                    }
+                    (view.parent as? ViewGroup)?.removeView(view)
+                    fullscreenView.value = view
+                    fullscreenCallback.value = callback
+                    this@apply.visibility = View.INVISIBLE
+                    decor.addView(
+                        view,
+                        ViewGroup.LayoutParams(
+                            ViewGroup.LayoutParams.MATCH_PARENT,
+                            ViewGroup.LayoutParams.MATCH_PARENT
+                        )
+                    )
+                    isFullscreen.value = true
+                }
+
+                override fun onHideCustomView() {
+                    hideFullscreen()
+                }
+            }
+
+            webViewClient = object : WebViewClient() {
+                override fun onPageStarted(
+                    view: WebView?,
+                    pageUrl: String?,
+                    favicon: android.graphics.Bitmap?
+                ) {
+                    loadErrorState.value = null
+                    if (latestTarget.value.platformName == "YouTube") {
+                        view?.visibility = View.INVISIBLE
+                    } else {
+                        view?.visibility = View.VISIBLE
+                    }
+                }
+
+                override fun onPageFinished(view: WebView?, pageUrl: String?) {
+                    if (latestTarget.value.platformName != "YouTube") {
+                        view?.visibility = View.VISIBLE
+                    }
+                }
+
+                override fun onRenderProcessGone(
+                    view: WebView?,
+                    detail: RenderProcessGoneDetail?
+                ): Boolean {
+                    view?.let { crashedView ->
+                        runCatching { (crashedView.parent as? ViewGroup)?.removeView(crashedView) }
+                        runCatching { crashedView.destroy() }
+                    }
+                    webViewState.value = null
+                    loadErrorState.value =
+                        "The video page stopped unexpectedly. LinkTube is restarting the player."
+                    webViewGeneration.value += 1
+                    return true
+                }
+
+                override fun onReceivedError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    error: android.webkit.WebResourceError?
+                ) {
+                    if (request?.isForMainFrame == true) {
+                        val detail = error?.description?.toString()?.takeIf { it.isNotBlank() }
+                        loadErrorState.value = latestTarget.value.platformName +
+                            " could not load this page" +
+                            (detail?.let { ": $it" } ?: ". Check your connection.")
+                        view?.visibility = View.INVISIBLE
+                    }
+                }
+
+                override fun onReceivedHttpError(
+                    view: WebView?,
+                    request: android.webkit.WebResourceRequest?,
+                    errorResponse: android.webkit.WebResourceResponse?
+                ) {
+                    if (request?.isForMainFrame == true &&
+                        (errorResponse?.statusCode ?: 0) >= 400
+                    ) {
+                        val status = errorResponse?.statusCode
+                        loadErrorState.value = latestTarget.value.platformName +
+                            " returned HTTP $status while loading the player page."
+                        view?.visibility = View.INVISIBLE
+                    }
+                }
+            }
+        }
+    }
+
+    DisposableEffect(webView, decorView, target.key) {
+        if (decorView != null) {
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            // Add the WebView as a direct Activity-window child. The Compose Box
+            // below reserves the exact inline player rectangle as its hit/scroll area.
+            decorView.addView(
+                webView,
+                android.widget.FrameLayout.LayoutParams(1, 1)
+            )
+            webView.bringToFront()
+            webView.visibility =
+                if (target.platformName == "YouTube") View.INVISIBLE else View.VISIBLE
+            webViewState.value = webView
+            webView.post { loadLinkTubeTarget(webView, target) }
+        } else {
+            loadErrorState.value = "The video player could not attach to the Android window."
+        }
+
         onDispose {
             fullscreenView.value?.let { view ->
                 (view.parent as? ViewGroup)?.removeView(view)
@@ -359,220 +566,41 @@ private fun LinkTubeEmbeddedWebPlayer(
             fullscreenCallback.value?.onCustomViewHidden()
             fullscreenView.value = null
             fullscreenCallback.value = null
-            webViewState.value?.let { webView ->
-                runCatching { webView.stopLoading() }
-                runCatching { webView.loadUrl("about:blank") }
-                // Do not destroy a WebView every time a Compose page is recycled.
-                // Chromium/WebView renderer state is shared; destroying recycled YouTube
-                // players can leave subsequent inline players black or uninitialized.
-            }
-            webViewState.value = null
+            (webView.parent as? ViewGroup)?.removeView(webView)
+            runCatching { webView.stopLoading() }
+            runCatching { webView.loadUrl("about:blank") }
+            if (webViewState.value === webView) webViewState.value = null
         }
     }
 
-    Box(modifier = modifier.background(Color.Black)) {
-        key(webViewGeneration.value) {
-            AndroidView(
-                modifier = Modifier.fillMaxSize().clipToBounds(),
-                factory = { viewContext ->
-                    WebView(viewContext).apply {
-                    tag = target.key
-                    // Keep WebView on its default compositor layer. Forcing a separate
-                    // hardware layer can leave embedded video surfaces black while audio plays.
-                    // Keep the WebView backing opaque. Transparent WebView backgrounds
-                    // can cause embedded HTML5/YouTube video to render audio without frames.
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    isVerticalScrollBarEnabled = false
-                    isHorizontalScrollBarEnabled = false
-                    overScrollMode = View.OVER_SCROLL_NEVER
-                    // Keep the WebView on Android's default accelerated compositor layer.
-                    // Do not force a separate View layer; video is composited by Chromium.
-                    isFocusable = true
-                    isFocusableInTouchMode = true
+    Box(
+        modifier = modifier
+            .background(Color.Black)
+            .onGloballyPositioned { coordinates ->
+                val decor = decorView
+                if (decor != null && webView.parent === decor && !isFullscreen.value) {
+                    val windowPosition = coordinates.localToWindow(Offset.Zero)
+                    val decorPosition = IntArray(2)
+                    decor.getLocationInWindow(decorPosition)
+                    val left = (windowPosition.x - decorPosition[0]).toInt()
+                    val top = (windowPosition.y - decorPosition[1]).toInt()
+                    val width = coordinates.size.width.coerceAtLeast(1)
+                    val height = coordinates.size.height.coerceAtLeast(1)
 
-                    settings.javaScriptEnabled = true
-                    settings.javaScriptCanOpenWindowsAutomatically = true
-                    settings.loadsImagesAutomatically = true
-                    settings.useWideViewPort = true
-                    settings.loadWithOverviewMode = true
-                    settings.domStorageEnabled = true
-                    settings.databaseEnabled = true
-                    settings.mediaPlaybackRequiresUserGesture = false
-                    settings.mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-                    settings.setSupportMultipleWindows(false)
-                    settings.allowFileAccess = false
-                    settings.allowContentAccess = true
-                    settings.cacheMode = WebSettings.LOAD_DEFAULT
-
-                    CookieManager.getInstance().setAcceptCookie(true)
-                    CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-
-                    webChromeClient = object : WebChromeClient() {
-                        override fun onConsoleMessage(consoleMessage: ConsoleMessage): Boolean {
-                            val message = consoleMessage.message()
-                            Log.d("LinkTubePlayer", message)
-
-                            if (message.contains("LINKTUBE_YT_READY")) {
-                                youtubePlayerReadyState.value = true
-                                loadErrorState.value = null
-                            }
-
-                            val stateCode = Regex("LINKTUBE_YT_STATE:(-?\\d+)")
-                                .find(message)
-                                ?.groupValues
-                                ?.getOrNull(1)
-                            if (stateCode != null) {
-                                youtubePlayerState.value = stateCode.toIntOrNull()
-                                // Once YouTube reports any valid state, the video
-                                // surface has answered; do not show the black-screen timeout.
-                                loadErrorState.value = null
-                            }
-
-                            val scriptError = Regex("LINKTUBE_YT_SCRIPT_ERROR:(.*)")
-                                .find(message)
-                                ?.groupValues
-                                ?.getOrNull(1)
-                            if (!scriptError.isNullOrBlank()) {
-                                loadErrorState.value = "YouTube player script failed: $scriptError"
-                            }
-
-                            val errorCode = Regex("LINKTUBE_YT_ERROR:(\\d+)")
-                                .find(message)
-                                ?.groupValues
-                                ?.getOrNull(1)
-                            if (errorCode != null) {
-                                youtubePlayerReadyState.value = false
-                                loadErrorState.value = when (errorCode) {
-                                    "101", "150" ->
-                                        "YouTube does not allow this video to be embedded (error $errorCode)."
-                                    "153" ->
-                                        "YouTube rejected the app identity or referrer (error 153)."
-                                    "100" ->
-                                        "This YouTube video is unavailable or private (error 100)."
-                                    "2" ->
-                                        "YouTube rejected the video ID or player settings (error 2)."
-                                    "5" ->
-                                        "YouTube could not play this video in the embedded HTML5 player (error 5)."
-                                    else -> "YouTube player error $errorCode."
-                                }
-                            }
-                            return true
-                        }
-
-                        override fun onShowCustomView(
-                            view: View?,
-                            callback: CustomViewCallback?
-                        ) {
-                            if (view == null || callback == null) return
-                            if (fullscreenView.value != null) {
-                                callback.onCustomViewHidden()
-                                return
-                            }
-                            val decor = context.findActivity()?.window?.decorView as? ViewGroup
-                            if (decor == null) {
-                                callback.onCustomViewHidden()
-                                return
-                            }
-                            (view.parent as? ViewGroup)?.removeView(view)
-                            fullscreenView.value = view
-                            fullscreenCallback.value = callback
-                            this@apply.visibility = View.INVISIBLE
-                            decor.addView(
-                                view,
-                                ViewGroup.LayoutParams(
-                                    ViewGroup.LayoutParams.MATCH_PARENT,
-                                    ViewGroup.LayoutParams.MATCH_PARENT
-                                )
-                            )
-                            isFullscreen.value = true
-                        }
-
-                        override fun onHideCustomView() {
-                            hideFullscreen()
+                    val params = webView.layoutParams
+                    if (params != null) {
+                        if (params.width != width || params.height != height) {
+                            params.width = width
+                            params.height = height
+                            webView.layoutParams = params
                         }
                     }
-
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageStarted(
-                            view: WebView?,
-                            pageUrl: String?,
-                            favicon: android.graphics.Bitmap?
-                        ) {
-                            loadErrorState.value = null
-                        }
-
-                        override fun onRenderProcessGone(
-                            view: WebView?,
-                            detail: RenderProcessGoneDetail?
-                        ): Boolean {
-                            view?.let { crashedView ->
-                                runCatching { (crashedView.parent as? ViewGroup)?.removeView(crashedView) }
-                                runCatching { crashedView.destroy() }
-                            }
-                            webViewState.value = null
-                            loadErrorState.value = "The video page stopped unexpectedly. LinkTube is restarting the player."
-                            webViewGeneration.value += 1
-                            return true
-                        }
-
-                        override fun onReceivedError(
-                            view: WebView?,
-                            request: android.webkit.WebResourceRequest?,
-                            error: android.webkit.WebResourceError?
-                        ) {
-                            if (request?.isForMainFrame == true) {
-                                val detail = error?.description?.toString()?.takeIf { it.isNotBlank() }
-                                loadErrorState.value = latestTarget.value.platformName +
-                                    " could not load this page" +
-                                    (detail?.let { ": $it" } ?: ". Check your connection.")
-                            }
-                        }
-
-                        override fun onReceivedHttpError(
-                            view: WebView?,
-                            request: android.webkit.WebResourceRequest?,
-                            errorResponse: android.webkit.WebResourceResponse?
-                        ) {
-                            if (request?.isForMainFrame == true &&
-                                (errorResponse?.statusCode ?: 0) >= 400
-                            ) {
-                                val status = errorResponse?.statusCode
-                                loadErrorState.value = latestTarget.value.platformName +
-                                    " returned HTTP $status while loading the player page."
-                            }
-                        }
-                    }
-
-                    // Start navigation after AndroidView attaches this WebView to
-                    // the real view hierarchy. Starting before attachment can leave
-                    // hardware video surfaces black while audio continues.
-                    webViewState.value = this
-                    post {
-                        if (isAttachedToWindow) {
-                            loadLinkTubeTarget(this, target)
-                        } else {
-                            addOnAttachStateChangeListener(object : View.OnAttachStateChangeListener {
-                                override fun onViewAttachedToWindow(view: View) {
-                                    view.removeOnAttachStateChangeListener(this)
-                                    loadLinkTubeTarget(this@apply, target)
-                                }
-
-                                override fun onViewDetachedFromWindow(view: View) = Unit
-                            })
-                        }
-                    }
-                }
-            },
-            update = { view ->
-                if (view.tag != target.key) {
-                    view.tag = target.key
-                    loadErrorState.value = null
-                    view.post { loadLinkTubeTarget(view, target) }
+                    webView.translationX = left.toFloat()
+                    webView.translationY = top.toFloat()
+                    playerBounds.value = android.graphics.Rect(left, top, left + width, top + height)
                 }
             }
-        )
-    }
-
+    ) {
         val error = loadErrorState.value
         if (target.platformName == "YouTube" && !youtubePlayerReadyState.value && error == null) {
             Column(
@@ -601,15 +629,12 @@ private fun LinkTubeEmbeddedWebPlayer(
                     style = MaterialTheme.typography.bodyMedium
                 )
                 Spacer(modifier = Modifier.height(10.dp))
-                if (error.contains("UNSTARTED (state -1)")) {
-                    Button(onClick = { loadErrorState.value = null }) {
-                        Text("Dismiss and press Play")
-                    }
-                }
                 Button(onClick = {
                     loadErrorState.value = null
                     youtubePlayerReadyState.value = false
                     youtubePlayerState.value = null
+                    webView.visibility =
+                        if (target.platformName == "YouTube") View.INVISIBLE else View.VISIBLE
                     webViewState.value?.let { loadLinkTubeTarget(it, target) }
                 }) {
                     Text("Retry video")
@@ -617,7 +642,8 @@ private fun LinkTubeEmbeddedWebPlayer(
                 if (target.pageUrl != null || target.html != null) {
                     Button(onClick = {
                         loadErrorState.value = null
-                        webViewState.value?.loadUrl(target.sourceUrl)
+                        webView.visibility = View.VISIBLE
+                        webView.loadUrl(target.sourceUrl)
                     }) {
                         Text("Try original platform page in LinkTube")
                     }
@@ -635,7 +661,6 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 }
-
 /**
  * Gives each provider's official embed a predictable, full-size video surface.
  * The provider still owns playback, privacy checks, and embed permissions.
