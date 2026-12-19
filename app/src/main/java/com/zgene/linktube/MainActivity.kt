@@ -4829,7 +4829,9 @@ private fun ShortsPage(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
-            beyondViewportPageCount = 0
+            // Keep the adjacent Reel composed and loading behind the active one.
+            // Its player remains paused until the page becomes current.
+            beyondViewportPageCount = 1
         ) { page ->
             val short = shorts[page]
             val pageSelectedRating = selectedRatings[short.id] ?: 0
@@ -4845,6 +4847,7 @@ private fun ShortsPage(
                 saved = saved,
                 downloadAvailable = !short.downloadUrl.isNullOrBlank(),
                 autoPlay = autoPlay,
+                showOverlays = page == pagerState.currentPage,
                 views = short.views,
                 sliderRating = sliderRating,
                 onVerticalSwipe = moveToShort,
@@ -4887,6 +4890,7 @@ private fun YouTubeShortFeedPage(
     saved: Boolean,
     downloadAvailable: Boolean,
     autoPlay: Boolean,
+    showOverlays: Boolean,
     views: String,
     sliderRating: Float,
     onVerticalSwipe: (Int) -> Unit,
@@ -4928,42 +4932,45 @@ private fun YouTubeShortFeedPage(
             )
         }
 
-        // Popup keeps the top controls above WebView's Activity-window surface.
-        Popup(
-            alignment = Alignment.TopCenter,
-            properties = PopupProperties(
-                focusable = false,
-                dismissOnBackPress = false,
-                dismissOnClickOutside = false
-            )
-        ) {
-            ShortsTopBar(
-                short = short,
-                availablePlatforms = availablePlatforms,
-                saved = saved,
-                downloadAvailable = downloadAvailable,
-                onPlatformClick = onPlatformClick,
-                onToggleWatchLater = onToggleWatchLater,
-                onSaveToPlaylist = onSaveToPlaylist,
-                onDownload = onDownload
-            )
-        }
+        if (showOverlays) {
+            // Only the current Reel owns screen-level controls. Adjacent Reels
+            // are composed invisibly for preload and must not duplicate overlays.
+            Popup(
+                alignment = Alignment.TopCenter,
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
+                )
+            ) {
+                ShortsTopBar(
+                    short = short,
+                    availablePlatforms = availablePlatforms,
+                    saved = saved,
+                    downloadAvailable = downloadAvailable,
+                    onPlatformClick = onPlatformClick,
+                    onToggleWatchLater = onToggleWatchLater,
+                    onSaveToPlaylist = onSaveToPlaylist,
+                    onDownload = onDownload
+                )
+            }
 
-        // A single compact row below the video: views + rating slider only.
-        Popup(
-            alignment = Alignment.BottomCenter,
-            properties = PopupProperties(
-                focusable = false,
-                dismissOnBackPress = false,
-                dismissOnClickOutside = false
-            )
-        ) {
-            ShortsViewsRateLine(
-                views = views,
-                sliderRating = sliderRating,
-                onRatingChange = onRatingChange,
-                onRatingFinished = onRatingFinished
-            )
+            // A single compact row below the video: views + rating slider only.
+            Popup(
+                alignment = Alignment.BottomCenter,
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
+                )
+            ) {
+                ShortsViewsRateLine(
+                    views = views,
+                    sliderRating = sliderRating,
+                    onRatingChange = onRatingChange,
+                    onRatingFinished = onRatingFinished
+                )
+            }
         }
     }
 }
