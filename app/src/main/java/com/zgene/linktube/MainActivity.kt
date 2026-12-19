@@ -3054,7 +3054,11 @@ private fun LinkTubeVideoWatchScreen(
             if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f),
+                    // Moj/Josh share pages require a portrait viewport.
+                    // Their true video dimensions still determine listing type.
+                    modifier = Modifier.fillMaxWidth().aspectRatio(
+                        linkTubePlayerAspectRatio(video.contentUrl)
+                    ),
 
                 )
             } else {
