@@ -191,6 +191,43 @@ internal object LinkTubeAds {
         }
     }
 
+    /**
+     * Test interstitial at each Shorts/Reel swipe transition.
+     * If no test ad is loaded, the next Reel starts immediately while another ad loads.
+     */
+    fun showInterstitialBetweenReels(activity: Activity, onContinue: () -> Unit) {
+        val ad = interstitialAd
+        if (ad == null) {
+            loadInterstitial(activity.applicationContext)
+            onContinue()
+            return
+        }
+
+        interstitialAd = null
+        var continued = false
+        val continueOnce = {
+            if (!continued) {
+                continued = true
+                onContinue()
+            }
+        }
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                continueOnce()
+                loadInterstitial(activity.applicationContext)
+            }
+
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                continueOnce()
+                loadInterstitial(activity.applicationContext)
+            }
+        }
+        runCatching { ad.show(activity) }.onFailure {
+            continueOnce()
+            loadInterstitial(activity.applicationContext)
+        }
+    }
+
     fun showInterstitialBetweenVideos(activity: Activity, onContinue: () -> Unit) {
         videoTransitionCount += 1
         val shouldShow = videoTransitionCount >= 3
