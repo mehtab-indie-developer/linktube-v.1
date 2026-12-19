@@ -527,9 +527,21 @@ private fun LinkTubeEmbeddedWebPlayer(
               } catch (e) {}
             }
           }
+          function collectVideos() {
+            var videos = Array.prototype.slice.call(document.querySelectorAll('video'));
+            document.querySelectorAll('iframe').forEach(function(frame) {
+              try {
+                Array.prototype.forEach.call(
+                  frame.contentDocument.querySelectorAll('video'),
+                  function(video) { videos.push(video); }
+                );
+              } catch (e) {}
+            });
+            return videos;
+          }
           function scan() {
             discoverDirectMedia();
-            document.querySelectorAll('video').forEach(attach);
+            collectVideos().forEach(attach);
           }
           scan();
           if (!window.__linkTubeVideoObserver) {
@@ -539,7 +551,7 @@ private fun LinkTubeEmbeddedWebPlayer(
             });
             window.__linkTubeVideoScanTimer = setInterval(scan, 700);
           }
-          return document.querySelectorAll('video').length;
+          return collectVideos().length;
         })();
     """.trimIndent()
 
@@ -554,7 +566,16 @@ private fun LinkTubeEmbeddedWebPlayer(
             clearInterval(window.__linkTubeAutoPlayScanTimer);
             window.__linkTubeAutoPlayScanTimer = null;
           }
-          document.querySelectorAll('video').forEach(function(video) {
+          var videos = Array.prototype.slice.call(document.querySelectorAll('video'));
+          document.querySelectorAll('iframe').forEach(function(frame) {
+            try {
+              Array.prototype.forEach.call(
+                frame.contentDocument.querySelectorAll('video'),
+                function(video) { videos.push(video); }
+              );
+            } catch (e) {}
+          });
+          videos.forEach(function(video) {
             if (video.__linkTubeWaitTimer) {
               clearInterval(video.__linkTubeWaitTimer);
               video.__linkTubeWaitTimer = null;
@@ -601,8 +622,20 @@ private fun LinkTubeEmbeddedWebPlayer(
               }
             }, 200);
           }
+          function collectVideos() {
+            var videos = Array.prototype.slice.call(document.querySelectorAll('video'));
+            document.querySelectorAll('iframe').forEach(function(frame) {
+              try {
+                Array.prototype.forEach.call(
+                  frame.contentDocument.querySelectorAll('video'),
+                  function(video) { videos.push(video); }
+                );
+              } catch (e) {}
+            });
+            return videos;
+          }
           function scan() {
-            document.querySelectorAll('video').forEach(startWhenReady);
+            collectVideos().forEach(startWhenReady);
           }
           scan();
           if (!window.__linkTubeAutoPlayObserver) {
@@ -612,7 +645,7 @@ private fun LinkTubeEmbeddedWebPlayer(
             });
             window.__linkTubeAutoPlayScanTimer = setInterval(scan, 700);
           }
-          return document.querySelectorAll('video').length;
+          return collectVideos().length;
         })();
     """.trimIndent()
 
