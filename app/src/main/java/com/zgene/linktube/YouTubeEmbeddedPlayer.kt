@@ -376,10 +376,9 @@ private fun LinkTubeEmbeddedWebPlayer(
                     tag = target.key
                     // Keep WebView on its default compositor layer. Forcing a separate
                     // hardware layer can leave embedded video surfaces black while audio plays.
-                    // Let Chromium composite inline video over the player's black parent.
-                    // The document itself paints a black background; a transparent WebView
-                    // backing avoids an opaque Android view backing covering video frames.
-                    setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                    // Keep the WebView backing opaque. Transparent WebView backgrounds
+                    // can cause embedded HTML5/YouTube video to render audio without frames.
+                    setBackgroundColor(android.graphics.Color.BLACK)
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
