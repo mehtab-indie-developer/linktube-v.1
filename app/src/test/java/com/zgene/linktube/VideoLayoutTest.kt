@@ -37,10 +37,10 @@ class VideoLayoutTest {
 
     @Test
     fun readsRealDimensionsAndAppliesRotationAndPixelRatio() {
-        assertEquals(16f / 9f, aspectRatioFromVideoDimensions(1920, 1080), 0.001f)
-        assertEquals(1f, aspectRatioFromVideoDimensions(1080, 1080), 0.001f)
-        assertEquals(9f / 16f, aspectRatioFromVideoDimensions(1080, 1920), 0.001f)
-        assertEquals(9f / 16f, aspectRatioFromVideoDimensions(1920, 1080, rotationDegrees = 90), 0.001f)
+        assertEquals(16f / 9f, aspectRatioFromVideoDimensions(1920, 1080)!!, 0.001f)
+        assertEquals(1f, aspectRatioFromVideoDimensions(1080, 1080)!!, 0.001f)
+        assertEquals(9f / 16f, aspectRatioFromVideoDimensions(1080, 1920)!!, 0.001f)
+        assertEquals(9f / 16f, aspectRatioFromVideoDimensions(1920, 1080, rotationDegrees = 90)!!, 0.001f)
         assertNull(aspectRatioFromVideoDimensions(0, 1080))
     }
 }
