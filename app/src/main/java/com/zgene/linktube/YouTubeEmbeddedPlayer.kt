@@ -179,10 +179,10 @@ private fun LinkTubeDirectMediaPlayer(
     val preloadLoadControl = remember(context) {
         DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                30_000, // prepare up to a 30-second initial segment while paused
-                60_000, // cap buffered data for each adjacent Short
-                1_000,  // minimum buffer before first playback
-                2_000   // minimum buffer after a rebuffer
+                5_000,  // require at least five seconds buffered before first playback
+                30_000, // continue buffering ahead without unbounded memory use
+                5_000,  // playback starts only after five seconds are buffered
+                5_000   // also rebuild five seconds after a rebuffer
             )
             .build()
     }
@@ -466,45 +466,123 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    // Provider pages that expose an HTML5 video element get a direct play request
-    // when the current Reel becomes active. The provider still controls whether
-    // autoplay is permitted for its own embedded player.
+    // Prepare ordinary HTML5 video elements as soon as a provider page appears.
+    // Browsers treat preload as a hint; playback is separately held until 5 seconds
+    // are buffered where the provider exposes a same-page HTML5 video element.
+    val html5PreloadScript = """
+        (function() {
+          function attach(video) {
+            if (video.__linkTubePreloadAttached) return;
+            video.__linkTubePreloadAttached = true;
+            video.preload = 'auto';
+            video.setAttribute('preload', 'auto');
+            video.playsInline = true;
+            try { if (video.readyState === 0) video.load(); } catch (e) {}
+          }
+          function scan() {
+            document.querySelectorAll('video').forEach(attach);
+          }
+          scan();
+          if (!window.__linkTubeVideoObserver) {
+            window.__linkTubeVideoObserver = new MutationObserver(scan);
+            window.__linkTubeVideoObserver.observe(document.documentElement || document.body, {
+              childList: true, subtree: true
+            });
+            window.__linkTubeVideoScanTimer = setInterval(scan, 700);
+          }
+          return document.querySelectorAll('video').length;
+        })();
+    """.trimIndent()
+
     val html5PauseScript = """
         (function() {
-          var videos = document.querySelectorAll('video');
-          for (var i = 0; i < videos.length; i++) {
-            try { videos[i].pause(); } catch (e) {}
-          }
-          var frames = document.querySelectorAll('iframe');
-          for (var j = 0; j < frames.length; j++) {
-            try {
-              frames[j].contentWindow.postMessage({ method: 'pause' }, '*');
-              frames[j].contentWindow.postMessage(JSON.stringify({ type: 'pause' }), '*');
-            } catch (e) {}
-          }
+          window.__linkTubeVideoActive = false;
+          document.querySelectorAll('video').forEach(function(video) {
+            if (video.__linkTubeWaitTimer) {
+              clearInterval(video.__linkTubeWaitTimer);
+              video.__linkTubeWaitTimer = null;
+            }
+            try { video.pause(); } catch (e) {}
+          });
         })();
     """.trimIndent()
 
     val html5AutoPlayScript = """
         (function() {
-          var videos = document.querySelectorAll('video');
-          for (var i = 0; i < videos.length; i++) {
-            var video = videos[i];
-            video.autoplay = true;
+          window.__linkTubeVideoActive = true;
+          function bufferedAhead(video) {
+            var current = video.currentTime || 0;
+            for (var i = 0; i < video.buffered.length; i++) {
+              var start = video.buffered.start(i);
+              var end = video.buffered.end(i);
+              if (start <= current + 0.25 && end >= current) {
+                return Math.max(0, end - current);
+              }
+            }
+            return 0;
+          }
+          function startWhenReady(video) {
+            if (!video || video.__linkTubeWaitTimer) return;
+            video.preload = 'auto';
+            video.setAttribute('preload', 'auto');
             video.playsInline = true;
-            var result = video.play();
-            if (result && result.catch) result.catch(function() {});
+            video.__linkTubeWaitTimer = setInterval(function() {
+              if (!window.__linkTubeVideoActive || !video.isConnected) {
+                clearInterval(video.__linkTubeWaitTimer);
+                video.__linkTubeWaitTimer = null;
+                return;
+              }
+              var durationLeft = Number.isFinite(video.duration)
+                ? Math.max(0, video.duration - (video.currentTime || 0))
+                : 5;
+              var required = Math.min(5, durationLeft || 5);
+              if (video.readyState >= 3 && bufferedAhead(video) >= required) {
+                clearInterval(video.__linkTubeWaitTimer);
+                video.__linkTubeWaitTimer = null;
+                var result = video.play();
+                if (result && result.catch) result.catch(function() {});
+              }
+            }, 200);
           }
-          // Provider iframe APIs can accept play messages without reloading
-          // the warmed player document. Unsupported providers safely ignore them.
-          var frames = document.querySelectorAll('iframe');
-          for (var j = 0; j < frames.length; j++) {
-            try {
-              frames[j].contentWindow.postMessage({ method: 'play' }, '*');
-              frames[j].contentWindow.postMessage(JSON.stringify({ type: 'play' }), '*');
-            } catch (e) {}
+          function scan() {
+            document.querySelectorAll('video').forEach(startWhenReady);
           }
-          return videos.length + frames.length;
+          scan();
+          if (!window.__linkTubeVideoObserver) {
+            window.__linkTubeVideoObserver = new MutationObserver(scan);
+            window.__linkTubeVideoObserver.observe(document.documentElement || document.body, {
+              childList: true, subtree: true
+            });
+            window.__linkTubeVideoScanTimer = setInterval(scan, 700);
+          }
+          return document.querySelectorAll('video').length;
+        })();
+    """.trimIndent()
+
+    val vimeoAutoPlayScript = """
+        (function() {
+          window.__linkTubeVimeoActive = true;
+          var player = window.linkTubeVimeoPlayer;
+          if (!player) return;
+          var deadline = Date.now() + 30000;
+          function tryPlay() {
+            if (!window.__linkTubeVimeoActive || Date.now() > deadline) return;
+            if (window.__linkTubeVimeoBufferedSeconds >= 5) {
+              player.play().catch(function() {});
+            } else {
+              setTimeout(tryPlay, 200);
+            }
+          }
+          tryPlay();
+        })();
+    """.trimIndent()
+
+    val vimeoPauseScript = """
+        (function() {
+          window.__linkTubeVimeoActive = false;
+          if (window.linkTubeVimeoPlayer) {
+            window.linkTubeVimeoPlayer.pause().catch(function() {});
+          }
         })();
     """.trimIndent()
 
@@ -514,10 +592,17 @@ private fun LinkTubeEmbeddedWebPlayer(
             // YouTube has a dedicated IFrame API command above.
             return@LaunchedEffect
         }
-        webView.evaluateJavascript(
-            if (autoPlay) html5AutoPlayScript else html5PauseScript,
-            null
-        )
+        webView.evaluateJavascript(html5PreloadScript, null)
+        when (target.platformName) {
+            "Vimeo" -> webView.evaluateJavascript(
+                if (autoPlay) vimeoAutoPlayScript else vimeoPauseScript,
+                null
+            )
+            else -> webView.evaluateJavascript(
+                if (autoPlay) html5AutoPlayScript else html5PauseScript,
+                null
+            )
+        }
     }
 
     val hideFullscreen: () -> Unit = {
@@ -678,8 +763,16 @@ private fun LinkTubeEmbeddedWebPlayer(
 
                 override fun onPageFinished(view: WebView?, pageUrl: String?) {
                     view?.visibility = View.VISIBLE
-                    if (latestAutoPlay.value && latestTarget.value.platformName != "YouTube") {
-                        view?.evaluateJavascript(html5AutoPlayScript, null)
+                    if (latestTarget.value.platformName != "YouTube") {
+                        view?.evaluateJavascript(html5PreloadScript, null)
+                        if (latestAutoPlay.value) {
+                            val script = if (latestTarget.value.platformName == "Vimeo") {
+                                vimeoAutoPlayScript
+                            } else {
+                                html5AutoPlayScript
+                            }
+                            view?.evaluateJavascript(script, null)
+                        }
                     }
                 }
 
@@ -923,6 +1016,61 @@ private fun platformPlayerHtml(playerUrl: String, title: String): String {
     """.trimIndent()
 }
 
+private fun vimeoPlayerHtml(playerUrl: String): String {
+    return """
+        <!doctype html>
+        <html>
+        <head>
+          <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+          <meta name="referrer" content="strict-origin-when-cross-origin">
+          <style>
+            html, body, iframe {
+              width: 100%; height: 100%; margin: 0; padding: 0;
+              border: 0; overflow: hidden; background: #000;
+            }
+          </style>
+        </head>
+        <body>
+          <iframe id="linktube-vimeo-player"
+            src="\${playerUrl}"
+            title="Vimeo video player"
+            loading="eager"
+            allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
+            referrerpolicy="strict-origin-when-cross-origin"
+            allowfullscreen>
+          </iframe>
+          <script src="https://player.vimeo.com/api/player.js"></script>
+          <script>
+            (function() {
+              var frame = document.getElementById('linktube-vimeo-player');
+              var player = new Vimeo.Player(frame);
+              window.linkTubeVimeoPlayer = player;
+              window.__linkTubeVimeoActive = false;
+              window.__linkTubeVimeoBufferedSeconds = 0;
+              player.on('progress', function(data) {
+                if (data && typeof data.seconds === 'number') {
+                  window.__linkTubeVimeoBufferedSeconds =
+                    Math.max(window.__linkTubeVimeoBufferedSeconds, data.seconds);
+                }
+              });
+              player.ready().then(function() {
+                console.info('LINKTUBE_VIMEO_READY');
+                Promise.all([player.getVideoWidth(), player.getVideoHeight()])
+                  .then(function(dimensions) {
+                    console.info('LINKTUBE_VIDEO_DIMENSIONS:' +
+                      dimensions[0] + 'x' + dimensions[1]);
+                  }).catch(function() {});
+              }).catch(function(error) {
+                console.error('LINKTUBE_VIMEO_ERROR:' +
+                  (error && error.message ? error.message : 'player unavailable'));
+              });
+            })();
+          </script>
+        </body>
+        </html>
+    """.trimIndent()
+}
+
 private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
     if (target.html != null) {
         webView.loadDataWithBaseURL(
@@ -1038,9 +1186,14 @@ private fun createLinkTubeVideoTarget(
     }
 
     if (host == "vimeo.com" || host.endsWith(".vimeo.com")) {
-        val id = segments.lastOrNull()?.takeIf { it.matches(Regex("\\d+")) }
+        val idIndex = segments.indexOfFirst { it.matches(Regex("\\d+")) }
+        val id = segments.getOrNull(idIndex)?.takeIf { it.matches(Regex("\\d+")) }
         if (id != null) {
-            val playerUrl = Uri.Builder()
+            // Vimeo unlisted links need their privacy hash preserved. It may be
+            // supplied as ?h=... or as the path segment immediately after the ID.
+            val privacyHash = uri.getQueryParameter("h")
+                ?: segments.getOrNull(idIndex + 1)?.takeIf { it.matches(Regex("[A-Za-z0-9]+")) }
+            val playerBuilder = Uri.Builder()
                 .scheme("https")
                 .authority("player.vimeo.com")
                 .appendPath("video")
@@ -1048,15 +1201,19 @@ private fun createLinkTubeVideoTarget(
                 .appendQueryParameter("title", "0")
                 .appendQueryParameter("byline", "0")
                 .appendQueryParameter("portrait", "0")
-                .appendQueryParameter("autoplay", if (autoPlay) "1" else "0")
+                .appendQueryParameter("autoplay", "0")
+                .appendQueryParameter("playsinline", "1")
+                .appendQueryParameter("preload", "auto")
                 .appendQueryParameter("api", "1")
-                .build()
-                .toString()
+            if (!privacyHash.isNullOrBlank()) {
+                playerBuilder.appendQueryParameter("h", privacyHash)
+            }
+            val playerUrl = playerBuilder.build().toString()
             return LinkTubeVideoTarget(
-                "vimeo:" + id,
+                "vimeo:" + id + ":" + privacyHash.orEmpty(),
                 "Vimeo",
                 sourceUrl,
-                html = platformPlayerHtml(playerUrl, "Vimeo video player"),
+                html = vimeoPlayerHtml(playerUrl),
                 baseUrl = "https://player.vimeo.com/"
             )
         }
