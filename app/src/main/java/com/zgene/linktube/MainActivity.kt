@@ -551,7 +551,8 @@ private val demoShorts = listOf(
         "Public vertical X video • external embed test", "Platform test",
         R.drawable.short_creator, R.drawable.short_creator,
         listOf("X"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://x.com/NASA/status/2112560723603632217"
+        contentUrl = "https://x.com/NASA/status/2112560723603632217",
+        aspectRatio = DEFAULT_SHORT_ASPECT_RATIO
     ),
     DemoShort(
         207, "Vimeo Test", "[EMBED TEST] Vimeo — one-minute short film",
