@@ -1038,7 +1038,7 @@ private fun vimeoPlayerHtml(playerUrl: String): String {
         </head>
         <body>
           <iframe id="linktube-vimeo-player"
-            src="${'
+            src="${'$'}{playerUrl}"
             title="Vimeo video player"
             loading="eager"
             allow="autoplay; fullscreen; picture-in-picture; encrypted-media"
