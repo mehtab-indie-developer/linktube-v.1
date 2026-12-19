@@ -383,6 +383,10 @@ private fun LinkTubeEmbeddedWebPlayer(
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
+                    // Keep Chromium's video/compositor output in its own hardware layer.
+                    // WebView 153 has a known black-rendering regression on some devices
+                    // when content is left in the shared window render node.
+                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
                     isFocusable = true
                     isFocusableInTouchMode = true
 
