@@ -335,7 +335,7 @@ private fun LinkTubeEmbeddedWebPlayer(
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val playerBounds = remember { mutableStateOf<android.graphics.Rect?>(null) }
-    val targetLoadStarted = remember(webViewGeneration.value, target.key) { mutableStateOf(false) }
+    val targetLoadStarted = remember(webViewGeneration.value, target.key, autoPlay) { mutableStateOf(false) }
 
     LaunchedEffect(autoPlay, target.key, youtubePlayerReadyState.value) {
         if (target.platformName == "YouTube" && youtubePlayerReadyState.value) {
