@@ -4804,14 +4804,6 @@ private fun ShortsPage(
             var sliderRating by remember(short.id) {
                 mutableStateOf((pageSelectedRating.takeIf { it in 1..5 } ?: 1).toFloat())
             }
-            var ratingTouched by remember(short.id) {
-                mutableStateOf(pageSelectedRating in 1..5)
-            }
-            val animatedRating by animateFloatAsState(
-                targetValue = if (ratingTouched) sliderRating else pageSelectedRating.toFloat(),
-                animationSpec = tween(160),
-                label = "short-rating-stars"
-            )
             val saved = short.contentCode in savedContentCodes
             val autoPlay = page == pagerState.currentPage && playbackAllowedPage == page
 
@@ -4823,22 +4815,16 @@ private fun ShortsPage(
                 autoPlay = autoPlay,
                 views = short.views,
                 sliderRating = sliderRating,
-                ratingTouched = ratingTouched,
-                animatedRating = animatedRating,
                 onBack = onBack,
                 onPlatformClick = onPlatformClick,
                 onToggleWatchLater = { onToggleWatchLater(short) },
                 onSaveToPlaylist = { playlistShort = short },
                 onDownload = { onDownload(short) },
-                onRatingChange = {
-                    sliderRating = it
-                    ratingTouched = true
-                },
+                onRatingChange = { sliderRating = it },
                 onRatingFinished = {
                     val finalRating = sliderRating.toInt().coerceIn(1, 5)
                     selectedRatings[short.id] = finalRating
                     sliderRating = finalRating.toFloat()
-                    ratingTouched = true
                 }
             )
         }
@@ -4870,8 +4856,6 @@ private fun YouTubeShortFeedPage(
     autoPlay: Boolean,
     views: String,
     sliderRating: Float,
-    ratingTouched: Boolean,
-    animatedRating: Float,
     onBack: () -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onToggleWatchLater: () -> Unit,
@@ -4943,7 +4927,6 @@ private fun YouTubeShortFeedPage(
             ShortsViewsRateLine(
                 views = views,
                 sliderRating = sliderRating,
-                ratingTouched = ratingTouched,
                 onRatingChange = onRatingChange,
                 onRatingFinished = onRatingFinished
             )
@@ -5081,7 +5064,6 @@ private fun ShortsTopBar(
 private fun ShortsViewsRateLine(
     views: String,
     sliderRating: Float,
-    ratingTouched: Boolean,
     onRatingChange: (Float) -> Unit,
     onRatingFinished: () -> Unit
 ) {
