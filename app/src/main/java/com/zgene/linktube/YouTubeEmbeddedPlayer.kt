@@ -58,7 +58,7 @@ import java.net.URLDecoder
 import java.util.Locale
 import kotlinx.coroutines.delay
 
-private const val VIDEO_SIZE_OBSERVER_SCRIPT = """
+private val VIDEO_SIZE_OBSERVER_SCRIPT = """
     (function() {
       if (window.__linkTubeVideoSizeObserverInstalled) return;
       window.__linkTubeVideoSizeObserverInstalled = true;
