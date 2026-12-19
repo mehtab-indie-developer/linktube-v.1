@@ -597,12 +597,12 @@ private fun LinkTubeEmbeddedWebPlayer(
             document.querySelectorAll('video').forEach(startWhenReady);
           }
           scan();
-          if (!window.__linkTubeVideoObserver) {
-            window.__linkTubeVideoObserver = new MutationObserver(scan);
-            window.__linkTubeVideoObserver.observe(document.documentElement || document.body, {
+          if (!window.__linkTubeAutoPlayObserver) {
+            window.__linkTubeAutoPlayObserver = new MutationObserver(scan);
+            window.__linkTubeAutoPlayObserver.observe(document.documentElement || document.body, {
               childList: true, subtree: true
             });
-            window.__linkTubeVideoScanTimer = setInterval(scan, 700);
+            window.__linkTubeAutoPlayScanTimer = setInterval(scan, 700);
           }
           return document.querySelectorAll('video').length;
         })();
