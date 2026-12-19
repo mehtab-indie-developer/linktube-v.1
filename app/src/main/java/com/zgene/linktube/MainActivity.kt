@@ -4668,20 +4668,27 @@ private fun ShortsPage(
     var playbackAllowedPage by remember {
         mutableStateOf(initialPage.coerceIn(0, shorts.lastIndex))
     }
+    var playbackRequestId by remember { mutableStateOf(0) }
     val context = LocalContext.current
     val hostActivity = remember(context) { context.linkTubeActivity() }
 
-    // A swipe pauses the incoming Reel until the test interstitial is dismissed.
-    // If no test ad is ready, LinkTubeAds continues immediately and loads another.
+    // Every settled swipe gets its own request ID. A delayed ad callback from an
+    // older swipe cannot accidentally start a Reel that is no longer on screen.
+    // If no test ad is ready or an ad fails, playback continues immediately.
     LaunchedEffect(pagerState.currentPage) {
         val page = pagerState.currentPage
+        playbackRequestId += 1
+        val requestId = playbackRequestId
+
         if (page == playbackAllowedPage) {
             onPageChanged(page)
         } else {
             playbackAllowedPage = -1
             val continueToReel = {
-                playbackAllowedPage = page
-                onPageChanged(page)
+                if (playbackRequestId == requestId && pagerState.currentPage == page) {
+                    playbackAllowedPage = page
+                    onPageChanged(page)
+                }
             }
             if (hostActivity != null) {
                 LinkTubeAds.showInterstitialBetweenReels(hostActivity, continueToReel)
@@ -4907,7 +4914,7 @@ private fun ShortsTopBar(
         Image(
             painter = painterResource(short.avatar),
             contentDescription = "${short.creator} channel logo",
-            modifier = Modifier.size(26.dp).clip(CircleShape)
+            modifier = Modifier.size(32.dp).clip(CircleShape)
                 .border(1.dp, Color.White, CircleShape),
             contentScale = ContentScale.Crop
         )
