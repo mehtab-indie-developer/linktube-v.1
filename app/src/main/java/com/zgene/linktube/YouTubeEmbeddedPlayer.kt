@@ -1320,7 +1320,7 @@ private fun createLinkTubeVideoTarget(
     }
 
     if (host == "vimeo.com" || host.endsWith(".vimeo.com")) {
-        val idIndex = segments.indexOfFirst { it.matches(Regex("\\d+")) }
+        val idIndex = segments.indexOfLast { it.matches(Regex("\\d+")) }
         val id = segments.getOrNull(idIndex)?.takeIf { it.matches(Regex("\\d+")) }
         if (id != null) {
             // Vimeo unlisted links need their privacy hash preserved. It may be
