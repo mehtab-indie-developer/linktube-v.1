@@ -179,8 +179,8 @@ private fun LinkTubeDirectMediaPlayer(
     val preloadLoadControl = remember(context) {
         DefaultLoadControl.Builder()
             .setBufferDurationsMs(
-                15_000, // minimum buffer to build before playback
-                30_000, // maximum buffer retained for this short
+                30_000, // prepare up to a 30-second initial segment while paused
+                60_000, // cap buffered data for each adjacent Short
                 1_000,  // minimum buffer before first playback
                 2_000   // minimum buffer after a rebuffer
             )
