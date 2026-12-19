@@ -393,7 +393,22 @@ internal fun mediaMimeType(rawUrl: String): String? {
 }
 internal fun linkTubeContentTypeForDimensions(width: Int, height: Int): String? {
     if (width <= 0 || height <= 0) return null
+    // Landscape is a regular Video. Portrait and square frames are Shorts.
     return if (width > height) "Video" else "Shorts"
+}
+
+/**
+ * Moj and Josh share pages require a portrait browser viewport. Use this only
+ * as the initial page shape; actual video dimensions detected during preview
+ * remain the source of truth for Video vs Shorts classification.
+ */
+internal fun linkTubePlayerAspectRatio(rawUrl: String?): Float {
+    val value = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return 16f / 9f
+    val host = runCatching { Uri.parse(value).host?.lowercase(Locale.ROOT) }.getOrNull()
+        ?: return 16f / 9f
+    val isMoj = host == "mojapp.in" || host.endsWith(".mojapp.in")
+    val isJosh = host == "myjosh.in" || host.endsWith(".myjosh.in")
+    return if (isMoj || isJosh) 9f / 16f else 16f / 9f
 }
 
 private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) != null
@@ -507,8 +522,13 @@ private fun LinkTubeEmbeddedWebPlayer(
                 var mediaUrl = new URL(value, location.href);
                 if (mediaUrl.protocol !== 'https:' && mediaUrl.protocol !== 'http:') continue;
                 var signature = mediaUrl.pathname + mediaUrl.search;
+                var declaredTypeNode = document.querySelector('meta[property="og:video:type"]');
+                var declaredType = declaredTypeNode && declaredTypeNode.content
+                  ? declaredTypeNode.content.trim().toLowerCase() : '';
+                var mimeTypeInQuery = /[?&](?:mime_type|type|content_type)=video%2F(?:mp4|webm)/i.test(signature);
+                var knownVideoType = declaredType === 'video/mp4' || declaredType === 'video/webm';
                 if (!/\.(mp4|webm)(?:$|[?#])/i.test(signature) &&
-                    !/[?&](?:mime_type|type|content_type)=video%2F(?:mp4|webm)/i.test(signature)) continue;
+                    !mimeTypeInQuery && !knownVideoType) continue;
                 var video = document.createElement('video');
                 video.controls = true;
                 video.playsInline = true;
@@ -735,6 +755,12 @@ private fun LinkTubeEmbeddedWebPlayer(
             settings.allowFileAccess = false
             settings.allowContentAccess = true
             settings.cacheMode = WebSettings.LOAD_DEFAULT
+            // Some public share sites reject Android WebView's explicit "wv"
+            // marker. Keep the Android/Chrome UA but present it as a normal
+            // mobile browser so the provider's responsive player can initialize.
+            settings.userAgentString = settings.userAgentString
+                .replace("; wv)", ")")
+                .replace(" Version/4.0", "")
 
             CookieManager.getInstance().setAcceptCookie(true)
             CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
