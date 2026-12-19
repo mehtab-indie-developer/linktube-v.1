@@ -2383,6 +2383,42 @@ private fun RatingStars(rating: Int?, fontSize: Int = 13) {
 }
 
 @Composable
+private fun LinkTubeSelectButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+    compact: Boolean = false
+) {
+    val shape = RoundedCornerShape(if (compact) 6.dp else 10.dp)
+    Box(
+        modifier = modifier
+            .clip(shape)
+            .background(
+                Brush.horizontalGradient(
+                    listOf(LinkBlue, Color(0xFF2879FF), LinkRed)
+                )
+            )
+            .border(1.dp, Color.White.copy(alpha = 0.95f), shape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Box(
+            modifier = Modifier
+                .align(Alignment.TopCenter)
+                .fillMaxWidth()
+                .height(1.dp)
+                .background(Color.White.copy(alpha = 0.55f))
+        )
+        Text(
+            "SELECT",
+            color = Color.White,
+            fontSize = if (compact) 9.sp else 11.sp,
+            fontWeight = FontWeight.ExtraBold,
+            letterSpacing = 0.45.sp
+        )
+    }
+}
+
+@Composable
 private fun LinkTubeCompactHomeVideoCard(
     video: DemoVideo,
     availablePlatforms: List<LinkTubePlatform>,
@@ -2577,22 +2613,11 @@ private fun LinkTubeCompactHomeVideoCard(
                             }
                     }
                     Spacer(modifier = Modifier.width(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(68.dp)
-                            .height(21.dp)
-                            .clip(RoundedCornerShape(6.dp))
-                            .background(LinkBlue)
-                            .clickable { onSelectClick(video) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Text(
-                            "SELECT",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
+                    LinkTubeSelectButton(
+                        onClick = { onSelectClick(video) },
+                        modifier = Modifier.width(68.dp).height(21.dp),
+                        compact = true
+                    )
                 }
             }
         }
@@ -2794,14 +2819,10 @@ private fun LinkTubeVideoCard(
                     modifier = Modifier.fillMaxWidth().padding(start = 65.dp, end = 12.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Button(
+                    LinkTubeSelectButton(
                         onClick = { onSelectClick(video) },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LinkBlue),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 9.dp)
-                    ) {
-                        Text("SELECT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                    }
+                        modifier = Modifier.width(88.dp).height(34.dp)
+                    )
                 }
             }
         }
