@@ -2892,6 +2892,104 @@ private fun WatchDetailAction(
     }
 }
 
+@Composable
+private fun LinkTubeRecommendedVideoRow(
+    video: DemoVideo,
+    availablePlatforms: List<LinkTubePlatform>,
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    onSelect: (DemoVideo) -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(10.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(6.dp),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Box(
+                modifier = Modifier.width(108.dp).aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color.Black)
+            ) {
+                if (youtubeVideoId(video.contentUrl) == null) {
+                    Image(
+                        painter = painterResource(video.thumbnail),
+                        contentDescription = "${video.title} thumbnail",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    AsyncImage(
+                        model = youtubeThumbnailUrl(video.contentUrl),
+                        contentDescription = "${video.title} thumbnail",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                }
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(3.dp),
+                    shape = RoundedCornerShape(3.dp),
+                    color = Color.Black.copy(alpha = 0.82f)
+                ) {
+                    Text(
+                        if (video.contentUrl.isNullOrBlank()) video.duration else video.source.uppercase(),
+                        color = Color.White,
+                        fontSize = 7.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 3.dp, vertical = 1.dp)
+                    )
+                }
+            }
+            Spacer(modifier = Modifier.width(7.dp))
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Text(
+                    video.title,
+                    color = Ink,
+                    fontSize = 10.sp,
+                    lineHeight = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Text(
+                    "${video.creator} · ${video.views} · ${video.age}",
+                    color = Muted,
+                    fontSize = 8.sp,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    RatingStars(video.topRating, fontSize = 11)
+                    video.connectedPlatforms.mapNotNull { name ->
+                        availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                    }.take(2).forEach { platform ->
+                        LinkTubeHomePlatformIcon(
+                            platform = platform,
+                            onClick = { onPlatformClick(platform) }
+                        )
+                    }
+                }
+            }
+            Spacer(modifier = Modifier.width(5.dp))
+            LinkTubeSelectButton(
+                onClick = { onSelect(video) },
+                modifier = Modifier.width(66.dp).height(30.dp),
+                compact = true
+            )
+        }
+    }
+}
+
 @androidx.media3.common.util.UnstableApi
 @Composable
 private fun LinkTubeVideoWatchScreen(
@@ -3212,13 +3310,11 @@ private fun LinkTubeVideoWatchScreen(
                     )
                 }
                 creatorVideos.take(5).forEach { related ->
-                    LinkTubeVideoCard(
+                    LinkTubeRecommendedVideoRow(
                         video = related,
                         availablePlatforms = availablePlatforms,
                         onPlatformClick = onPlatformClick,
-                        onVideoClick = onVideoClick,
-                        onSelectClick = onVideoClick,
-                        cardClickable = false
+                        onSelect = onVideoClick
                     )
                 }
             }
@@ -3234,13 +3330,11 @@ private fun LinkTubeVideoWatchScreen(
                     fontWeight = FontWeight.ExtraBold
                 )
                 otherVideos.forEach { other ->
-                    LinkTubeVideoCard(
+                    LinkTubeRecommendedVideoRow(
                         video = other,
                         availablePlatforms = availablePlatforms,
                         onPlatformClick = onPlatformClick,
-                        onVideoClick = onVideoClick,
-                        onSelectClick = onVideoClick,
-                        cardClickable = false
+                        onSelect = onVideoClick
                     )
                 }
                 Spacer(modifier = Modifier.height(4.dp))
