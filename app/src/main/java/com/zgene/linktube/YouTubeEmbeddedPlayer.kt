@@ -361,7 +361,9 @@ private fun LinkTubeEmbeddedWebPlayer(
             webViewState.value?.let { webView ->
                 runCatching { webView.stopLoading() }
                 runCatching { webView.loadUrl("about:blank") }
-                runCatching { webView.destroy() }
+                // Do not destroy a WebView every time a Compose page is recycled.
+                // Chromium/WebView renderer state is shared; destroying recycled YouTube
+                // players can leave subsequent inline players black or uninitialized.
             }
             webViewState.value = null
         }
@@ -382,10 +384,8 @@ private fun LinkTubeEmbeddedWebPlayer(
                     isVerticalScrollBarEnabled = false
                     isHorizontalScrollBarEnabled = false
                     overScrollMode = View.OVER_SCROLL_NEVER
-                    // Keep Chromium's video/compositor output in its own hardware layer.
-                    // WebView 153 has a known black-rendering regression on some devices
-                    // when content is left in the shared window render node.
-                    setLayerType(View.LAYER_TYPE_HARDWARE, null)
+                    // Keep the WebView on Android's default accelerated compositor layer.
+                    // Do not force a separate View layer; video is composited by Chromium.
                     isFocusable = true
                     isFocusableInTouchMode = true
 
