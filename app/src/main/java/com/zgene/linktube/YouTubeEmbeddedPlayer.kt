@@ -316,6 +316,7 @@ private fun LinkTubeEmbeddedWebPlayer(
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
     val playerBounds = remember { mutableStateOf<android.graphics.Rect?>(null) }
+    val targetLoadStarted = remember(webViewGeneration.value, target.key) { mutableStateOf(false) }
 
     LaunchedEffect(target.key, youtubePlayerReadyState.value, youtubePlayerState.value) {
         if (target.platformName == "YouTube") {
@@ -542,6 +543,26 @@ private fun LinkTubeEmbeddedWebPlayer(
     }
 
     DisposableEffect(webView, decorView, target.key) {
+        val layoutListener = object : View.OnLayoutChangeListener {
+            override fun onLayoutChange(
+                view: View,
+                left: Int,
+                top: Int,
+                right: Int,
+                bottom: Int,
+                oldLeft: Int,
+                oldTop: Int,
+                oldRight: Int,
+                oldBottom: Int
+            ) {
+                if (!targetLoadStarted.value && view.width > 1 && view.height > 1) {
+                    view.removeOnLayoutChangeListener(this)
+                    targetLoadStarted.value = true
+                    loadLinkTubeTarget(webView, target)
+                }
+            }
+        }
+
         if (decorView != null) {
             (webView.parent as? ViewGroup)?.removeView(webView)
             // Add the WebView as a direct Activity-window child. The Compose Box
@@ -554,12 +575,30 @@ private fun LinkTubeEmbeddedWebPlayer(
             webView.visibility =
                 if (target.platformName == "YouTube") View.INVISIBLE else View.VISIBLE
             webViewState.value = webView
-            webView.post { loadLinkTubeTarget(webView, target) }
+            webView.addOnLayoutChangeListener(layoutListener)
+            webView.post {
+                playerBounds.value?.let { bounds ->
+                    val params = webView.layoutParams
+                    if (params != null) {
+                        params.width = bounds.width()
+                        params.height = bounds.height()
+                        webView.layoutParams = params
+                    }
+                    webView.translationX = bounds.left.toFloat()
+                    webView.translationY = bounds.top.toFloat()
+                }
+                if (!targetLoadStarted.value && webView.width > 1 && webView.height > 1) {
+                    webView.removeOnLayoutChangeListener(layoutListener)
+                    targetLoadStarted.value = true
+                    loadLinkTubeTarget(webView, target)
+                }
+            }
         } else {
             loadErrorState.value = "The video player could not attach to the Android window."
         }
 
         onDispose {
+            webView.removeOnLayoutChangeListener(layoutListener)
             fullscreenView.value?.let { view ->
                 (view.parent as? ViewGroup)?.removeView(view)
             }
@@ -578,7 +617,7 @@ private fun LinkTubeEmbeddedWebPlayer(
             .background(Color.Black)
             .onGloballyPositioned { coordinates ->
                 val decor = decorView
-                if (decor != null && webView.parent === decor && !isFullscreen.value) {
+                if (decor != null) {
                     val windowPosition = coordinates.localToWindow(Offset.Zero)
                     val decorPosition = IntArray(2)
                     decor.getLocationInWindow(decorPosition)
@@ -586,18 +625,19 @@ private fun LinkTubeEmbeddedWebPlayer(
                     val top = (windowPosition.y - decorPosition[1]).toInt()
                     val width = coordinates.size.width.coerceAtLeast(1)
                     val height = coordinates.size.height.coerceAtLeast(1)
+                    val bounds = android.graphics.Rect(left, top, left + width, top + height)
+                    playerBounds.value = bounds
 
-                    val params = webView.layoutParams
-                    if (params != null) {
-                        if (params.width != width || params.height != height) {
+                    if (webView.parent === decor && !isFullscreen.value) {
+                        val params = webView.layoutParams
+                        if (params != null && (params.width != width || params.height != height)) {
                             params.width = width
                             params.height = height
                             webView.layoutParams = params
                         }
+                        webView.translationX = left.toFloat()
+                        webView.translationY = top.toFloat()
                     }
-                    webView.translationX = left.toFloat()
-                    webView.translationY = top.toFloat()
-                    playerBounds.value = android.graphics.Rect(left, top, left + width, top + height)
                 }
             }
     ) {
