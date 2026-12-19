@@ -5165,15 +5165,16 @@ private fun LinkTubeBrowser(
                                     callback.onCustomViewHidden()
                                     return
                                 }
-                                val decor = activity?.window?.decorView as? ViewGroup
-                                if (decor == null) {
+                                val hostActivity = activity
+                                val decor = hostActivity?.window?.decorView as? ViewGroup
+                                if (hostActivity == null || decor == null) {
                                     callback.onCustomViewHidden()
                                     return
                                 }
                                 (view.parent as? ViewGroup)?.removeView(view)
                                 wasWindowFullscreen.value =
-                                    (activity.window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0
-                                activity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
+                                    (hostActivity.window.attributes.flags and WindowManager.LayoutParams.FLAG_FULLSCREEN) != 0
+                                hostActivity.window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
                                 fullscreenView.value = view
                                 fullscreenCallback.value = callback
                                 this@apply.visibility = View.INVISIBLE
@@ -5252,6 +5253,7 @@ private fun LinkTubeBrowser(
                                 view: WebView?,
                                 detail: RenderProcessGoneDetail?
                             ): Boolean {
+                                mainHandler.removeCallbacks(loadTimeout)
                                 view?.let { crashedView ->
                                     runCatching {
                                         (crashedView.parent as? ViewGroup)?.removeView(crashedView)
