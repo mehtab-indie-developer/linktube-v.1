@@ -81,6 +81,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -3083,53 +3084,61 @@ private fun LinkTubeVideoWatchScreen(
             }
         }
 
-        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
+        // Keep the main YouTube player anchored while the details and recommendations scroll.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .background(Color.Black)
+                .heightIn(min = 220.dp)
+                .aspectRatio(16f / 9f)
+        ) {
             if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(video.aspectRatio),
+                    modifier = Modifier.fillMaxSize(),
                     onAspectRatioDetected = onAspectRatioDetected
                 )
             } else {
                 // Poster fallback for LinkTube-owned demo entries without a playable media URL.
-                Box(modifier = Modifier.fillMaxWidth().aspectRatio(video.aspectRatio).background(Color.Black)) {
-                Image(
-                    painter = painterResource(video.thumbnail),
-                    contentDescription = "${video.title} video poster",
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    modifier = Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.12f), Color.Transparent, Color.Black.copy(alpha = 0.55f)))
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+                    Image(
+                        painter = painterResource(video.thumbnail),
+                        contentDescription = "${video.title} video poster",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
                     )
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.Center).size(58.dp),
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.58f),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f))
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.PlayArrow, contentDescription = "Video player preview", tint = Color.White, modifier = Modifier.size(38.dp))
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.12f), Color.Transparent, Color.Black.copy(alpha = 0.55f)))
+                        )
+                    )
+                    Surface(
+                        modifier = Modifier.align(Alignment.Center).size(58.dp),
+                        shape = CircleShape,
+                        color = Color.Black.copy(alpha = 0.58f),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.7f))
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.PlayArrow, contentDescription = "Video player preview", tint = Color.White, modifier = Modifier.size(38.dp))
+                        }
                     }
-                }
-                Row(
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("▶  00:00", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(modifier = Modifier.width(9.dp))
-                    Box(modifier = Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.55f))) {
-                        Box(modifier = Modifier.fillMaxWidth(0f).fillMaxSize().background(LinkRed))
+                    Row(
+                        modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("▶  00:00", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                        Spacer(modifier = Modifier.width(9.dp))
+                        Box(modifier = Modifier.weight(1f).height(3.dp).clip(CircleShape).background(Color.White.copy(alpha = 0.55f))) {
+                            Box(modifier = Modifier.fillMaxWidth(0f).fillMaxSize().background(LinkRed))
+                        }
+                        Spacer(modifier = Modifier.width(9.dp))
+                        Text(video.duration, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                     }
-                    Spacer(modifier = Modifier.width(9.dp))
-                    Text(video.duration, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
                 }
             }
+        }
 
-
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
 
             LinkTubeRewardedAdAction(
                 videoId = video.id.toString(),
