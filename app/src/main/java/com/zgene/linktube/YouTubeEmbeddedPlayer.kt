@@ -321,15 +321,16 @@ private fun LinkTubeEmbeddedWebPlayer(
     val context = LocalContext.current
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
-    val target = remember(url, context.packageName) {
-        createLinkTubeVideoTarget(url)
+    val target = remember(url, context.packageName, autoPlay) {
+        createLinkTubeVideoTarget(url, autoPlay)
     }
     val latestTarget = rememberUpdatedState(target)
+    val latestAutoPlay = rememberUpdatedState(autoPlay)
     val webViewState = remember { mutableStateOf<WebView?>(null) }
     val webViewGeneration = remember { mutableStateOf(0) }
     val loadErrorState = remember { mutableStateOf<String?>(null) }
-    val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
-    val youtubePlayerState = remember(target.key) { mutableStateOf<Int?>(null) }
+    val youtubePlayerReadyState = remember(target.key, autoPlay) { mutableStateOf(false) }
+    val youtubePlayerState = remember(target.key, autoPlay) { mutableStateOf<Int?>(null) }
     val isFullscreen = remember { mutableStateOf(false) }
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
@@ -347,7 +348,7 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    LaunchedEffect(target.key, youtubePlayerReadyState.value, youtubePlayerState.value) {
+    LaunchedEffect(target.key, autoPlay, youtubePlayerReadyState.value, youtubePlayerState.value) {
         if (target.platformName == "YouTube") {
             if (!youtubePlayerReadyState.value) {
                 delay(18_000)
@@ -357,15 +358,48 @@ private fun LinkTubeEmbeddedWebPlayer(
                     webViewState.value?.visibility = View.INVISIBLE
                 }
             } else if (youtubePlayerState.value == null || youtubePlayerState.value == -1) {
-                delay(10_000)
+                delay(5_000)
+                if (autoPlay && youtubePlayerReadyState.value &&
+                    (youtubePlayerState.value == null || youtubePlayerState.value == -1) &&
+                    loadErrorState.value == null
+                ) {
+                    webViewState.value?.evaluateJavascript(
+                        "window.linkTubePlayer && window.linkTubePlayer.playVideo();",
+                        null
+                    )
+                    delay(3_000)
+                }
                 if (youtubePlayerReadyState.value &&
                     (youtubePlayerState.value == null || youtubePlayerState.value == -1) &&
                     loadErrorState.value == null
                 ) {
                     loadErrorState.value =
-                        "YouTube player is initialized, but playback is still UNSTARTED (state -1). Press Play to start the video."
+                        "YouTube player is initialized, but playback did not start. Press Play to retry."
                 }
             }
+        }
+    }
+
+    // Provider pages that expose an HTML5 video element get a direct play request
+    // when the current Reel becomes active. The provider still controls whether
+    // autoplay is permitted for its own embedded player.
+    val html5AutoPlayScript = """
+        (function() {
+          var videos = document.querySelectorAll('video');
+          for (var i = 0; i < videos.length; i++) {
+            var video = videos[i];
+            video.autoplay = true;
+            video.playsInline = true;
+            var result = video.play();
+            if (result && result.catch) result.catch(function() {});
+          }
+          return videos.length;
+        })();
+    """.trimIndent()
+
+    LaunchedEffect(autoPlay, target.key, webViewState.value) {
+        if (autoPlay && target.platformName != "YouTube") {
+            webViewState.value?.evaluateJavascript(html5AutoPlayScript, null)
         }
     }
 
@@ -386,7 +420,7 @@ private fun LinkTubeEmbeddedWebPlayer(
         hideFullscreen()
     }
 
-    val webView = remember(target.key, webViewGeneration.value, activity) {
+    val webView = remember(target.key, webViewGeneration.value, activity, autoPlay) {
         WebView(activity ?: context).apply {
             tag = target.key
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -518,6 +552,23 @@ private fun LinkTubeEmbeddedWebPlayer(
 
                 override fun onPageFinished(view: WebView?, pageUrl: String?) {
                     view?.visibility = View.VISIBLE
+                    if (latestAutoPlay.value && latestTarget.value.platformName != "YouTube") {
+                        view?.evaluateJavascript(
+                            """
+                            (function() {
+                              var videos = document.querySelectorAll('video');
+                              for (var i = 0; i < videos.length; i++) {
+                                var video = videos[i];
+                                video.autoplay = true;
+                                video.playsInline = true;
+                                var result = video.play();
+                                if (result && result.catch) result.catch(function() {});
+                              }
+                            })();
+                            """.trimIndent(),
+                            null
+                        )
+                    }
                 }
 
                 override fun onRenderProcessGone(
@@ -567,7 +618,7 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    DisposableEffect(webView, decorView, target.key) {
+    DisposableEffect(webView, decorView, target.key, autoPlay) {
         val layoutListener = object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
                 view: View,
@@ -780,7 +831,8 @@ private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
 }
 
 private fun createLinkTubeVideoTarget(
-    rawUrl: String
+    rawUrl: String,
+    autoPlay: Boolean = false
 ): LinkTubeVideoTarget {
     val sourceUrl = rawUrl.trim()
     val uri = runCatching { Uri.parse(sourceUrl) }.getOrNull()
@@ -833,7 +885,7 @@ private fun createLinkTubeVideoTarget(
                     height: '100%',
                     videoId: '$youtubeId',
                     playerVars: {
-                      autoplay: 0,
+                      autoplay: ${if (autoPlay) 1 else 0},
                       controls: 1,
                       playsinline: 1,
                       enablejsapi: 1,
@@ -884,6 +936,8 @@ private fun createLinkTubeVideoTarget(
                 .appendQueryParameter("title", "0")
                 .appendQueryParameter("byline", "0")
                 .appendQueryParameter("portrait", "0")
+                .appendQueryParameter("autoplay", if (autoPlay) "1" else "0")
+                .appendQueryParameter("api", "1")
                 .build()
                 .toString()
             return LinkTubeVideoTarget(
@@ -902,7 +956,7 @@ private fun createLinkTubeVideoTarget(
             ?: segments.getOrNull(2)?.takeIf { it.matches(Regex("\\d+")) }
         if (id != null) {
             val playerUrl = "https://www.tiktok.com/player/v1/" + id +
-                "?controls=1&fullscreen_button=1&autoplay=0"
+                "?controls=1&fullscreen_button=1&autoplay=" + if (autoPlay) "1" else "0"
             val html = """
                 <!doctype html>
                 <html>
@@ -963,6 +1017,7 @@ private fun createLinkTubeVideoTarget(
                 .appendPath("video.php")
                 .appendQueryParameter("href", sourceUrl)
                 .appendQueryParameter("show_text", "0")
+                .appendQueryParameter("autoplay", if (autoPlay) "true" else "false")
                 .build()
                 .toString()
             return LinkTubeVideoTarget(
@@ -982,7 +1037,7 @@ private fun createLinkTubeVideoTarget(
             .find(path)?.groupValues?.getOrNull(1)
         if (statusId != null) {
             val embedUrl = "https://platform.twitter.com/embed/Tweet.html?id=" +
-                statusId + "&theme=dark"
+                statusId + "&theme=dark" + if (autoPlay) "&autoplay=1" else ""
             return LinkTubeVideoTarget(
                 "x:" + statusId,
                 "X",
