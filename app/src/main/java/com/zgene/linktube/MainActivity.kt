@@ -4847,6 +4847,8 @@ private fun ShortsPage(
                 saved = saved,
                 downloadAvailable = !short.downloadUrl.isNullOrBlank(),
                 autoPlay = autoPlay,
+                preloadEnabled = page == pagerState.currentPage ||
+                    page == pagerState.currentPage + 1,
                 showOverlays = page == pagerState.currentPage,
                 views = short.views,
                 sliderRating = sliderRating,
@@ -4890,6 +4892,7 @@ private fun YouTubeShortFeedPage(
     saved: Boolean,
     downloadAvailable: Boolean,
     autoPlay: Boolean,
+    preloadEnabled: Boolean,
     showOverlays: Boolean,
     views: String,
     sliderRating: Float,
@@ -4919,8 +4922,9 @@ private fun YouTubeShortFeedPage(
                 tint = Color.White.copy(alpha = 0.94f),
                 modifier = Modifier.align(Alignment.Center).size(54.dp)
             )
-        } else {
-            // The measured player bounds exclude the fixed header and footer rows.
+        } else if (preloadEnabled) {
+            // Compose the current Reel and the next Reel only. The next provider
+            // player can warm up off-screen; older pages release their player.
             // FIT preserves the uploaded frame instead of zooming/cropping it.
             LinkTubeVideoPlayer(
                 url = short.contentUrl.orEmpty(),
@@ -4928,7 +4932,16 @@ private fun YouTubeShortFeedPage(
                     .padding(top = 54.dp, bottom = 46.dp),
                 autoPlay = autoPlay,
                 fillCrop = false,
-                onVerticalSwipe = onVerticalSwipe
+                onVerticalSwipe = if (showOverlays) onVerticalSwipe else null
+            )
+        } else {
+            // A thumbnail stands in for older pages whose player has been released.
+            Image(
+                painter = painterResource(short.thumbnail),
+                contentDescription = short.title,
+                modifier = Modifier.fillMaxSize()
+                    .padding(top = 54.dp, bottom = 46.dp),
+                contentScale = ContentScale.Fit
             )
         }
 
