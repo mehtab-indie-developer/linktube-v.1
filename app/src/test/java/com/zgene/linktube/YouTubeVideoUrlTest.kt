@@ -83,3 +83,39 @@ class YouTubeVideoUrlTest {
     }
 
 }
+
+
+class MediaLinkMimeTypeTest {
+    @Test
+    fun mediaMimeTypeRecognizesHlsStreams() {
+        assertEquals("application/x-mpegURL", mediaMimeType("https://cdn.example.com/live/master.m3u8?token=abc"))
+    }
+
+    @Test
+    fun mediaMimeTypeRecognizesDashStreams() {
+        assertEquals("application/dash+xml", mediaMimeType("https://cdn.example.com/live/manifest.mpd"))
+    }
+
+    @Test
+    fun mediaMimeTypeRecognizesVideoAndAudioFiles() {
+        assertEquals("video/mp4", mediaMimeType("https://cdn.example.com/clip.mp4?download=1"))
+        assertEquals("video/webm", mediaMimeType("https://cdn.example.com/clip.webm"))
+        assertEquals("audio/mpeg", mediaMimeType("https://cdn.example.com/music.mp3"))
+        assertEquals("audio/ogg", mediaMimeType("https://cdn.example.com/music.opus"))
+    }
+
+    @Test
+    fun mediaMimeTypeUsesExplicitMimeForSignedUrlsWithoutExtensions() {
+        assertEquals(
+            "video/mp4",
+            mediaMimeType("https://cdn.example.com/file?id=42&mime_type=video%2Fmp4")
+        )
+    }
+
+    @Test
+    fun mediaMimeTypeRejectsWebPagesAndInvalidSchemes() {
+        assertNull(mediaMimeType("https://example.com/watch?v=123"))
+        assertNull(mediaMimeType("file:///sdcard/video.mp4"))
+        assertNull(mediaMimeType("not a url"))
+    }
+}
