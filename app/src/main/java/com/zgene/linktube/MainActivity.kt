@@ -2535,16 +2535,16 @@ private fun LinkTubeCompactHomeVideoCard(
                 )
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(18.dp),
+                    modifier = Modifier.fillMaxWidth().height(34.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Image(
                         painter = painterResource(video.avatar),
                         contentDescription = "${video.creator} avatar",
                         modifier = Modifier
-                            .size(18.dp)
+                            .size(32.dp)
                             .clip(CircleShape)
-                            .border(1.dp, Color(0xFFE6EAF1), CircleShape),
+                            .border(1.dp, Color(0xFFE6EAF1), CircleShape), 
                         contentScale = ContentScale.Crop
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -2552,7 +2552,7 @@ private fun LinkTubeCompactHomeVideoCard(
                         text = video.creator,
                         modifier = Modifier.weight(1f),
                         color = Muted,
-                        fontSize = 9.sp,
+                        fontSize = 10.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -2562,7 +2562,7 @@ private fun LinkTubeCompactHomeVideoCard(
                             Icons.Filled.Verified,
                             contentDescription = "Verified creator",
                             tint = LinkBlue,
-                            modifier = Modifier.size(11.dp)
+                            modifier = Modifier.size(13.dp)
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                     }
@@ -2570,14 +2570,14 @@ private fun LinkTubeCompactHomeVideoCard(
                         Text(
                             text = "★".repeat(ratingValue),
                             color = Color(0xFFFFB000),
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     } ?: Text(
                         "☆☆☆☆☆",
                         color = Muted,
-                        fontSize = 8.sp,
+                        fontSize = 10.sp,
                         maxLines = 1
                     )
                     Spacer(modifier = Modifier.width(4.dp))
@@ -2593,7 +2593,7 @@ private fun LinkTubeCompactHomeVideoCard(
                 }
 
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(21.dp),
+                    modifier = Modifier.fillMaxWidth().height(25.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Row(
@@ -2633,7 +2633,7 @@ private fun LinkTubeHomePlatformIcon(
     val imageLoader = PlatformIconImageLoader.get(context)
     Box(
         modifier = Modifier
-            .size(19.dp)
+            .size(23.dp)
             .clip(CircleShape)
             .background(Color(0xFFF1F4F8))
             .clickable(onClick = onClick),
@@ -2644,7 +2644,7 @@ private fun LinkTubeHomePlatformIcon(
                 model = platform.iconUrl,
                 imageLoader = imageLoader,
                 contentDescription = "Open ${platform.name}",
-                modifier = Modifier.size(15.dp),
+                modifier = Modifier.size(19.dp),
                 contentScale = ContentScale.Fit
             )
         } else {
@@ -2652,7 +2652,7 @@ private fun LinkTubeHomePlatformIcon(
                 Icons.Filled.Language,
                 contentDescription = "Open ${platform.name}",
                 tint = platform.color,
-                modifier = Modifier.size(13.dp)
+                modifier = Modifier.size(16.dp)
             )
         }
     }
