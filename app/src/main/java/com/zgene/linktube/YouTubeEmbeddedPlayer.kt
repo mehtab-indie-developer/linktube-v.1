@@ -109,12 +109,23 @@ private data class LinkTubeVideoTarget(
 internal fun LinkTubeVideoPlayer(
     url: String,
     modifier: Modifier = Modifier,
+    autoPlay: Boolean = false,
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     if (isDirectMediaUrl(url)) {
-        LinkTubeDirectMediaPlayer(url = url, modifier = modifier, onAspectRatioDetected = onAspectRatioDetected)
+        LinkTubeDirectMediaPlayer(
+            url = url,
+            modifier = modifier,
+            autoPlay = autoPlay,
+            onAspectRatioDetected = onAspectRatioDetected
+        )
     } else {
-        LinkTubeEmbeddedWebPlayer(url = url, modifier = modifier, onAspectRatioDetected = onAspectRatioDetected)
+        LinkTubeEmbeddedWebPlayer(
+            url = url,
+            modifier = modifier,
+            autoPlay = autoPlay,
+            onAspectRatioDetected = onAspectRatioDetected
+        )
     }
 }
 
@@ -123,6 +134,7 @@ internal fun LinkTubeVideoPlayer(
 private fun LinkTubeDirectMediaPlayer(
     url: String,
     modifier: Modifier = Modifier,
+    autoPlay: Boolean = false,
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
@@ -156,7 +168,7 @@ private fun LinkTubeDirectMediaPlayer(
             .build()
             .apply {
             setMediaItem(mediaItem)
-            playWhenReady = false
+            playWhenReady = autoPlay
             addListener(object : Player.Listener {
                 override fun onPlaybackStateChanged(playbackState: Int) {
                     buffering.value = playbackState == Player.STATE_BUFFERING
@@ -343,14 +355,15 @@ private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) !=
 private fun LinkTubeEmbeddedWebPlayer(
     url: String,
     modifier: Modifier = Modifier,
+    autoPlay: Boolean = false,
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
-    val target = remember(url, context.packageName) {
-        createLinkTubeVideoTarget(url)
+    val target = remember(url, context.packageName, autoPlay) {
+        createLinkTubeVideoTarget(url, autoPlay = autoPlay)
     }
     val latestTarget = rememberUpdatedState(target)
     val webViewState = remember { mutableStateOf<WebView?>(null) }
@@ -855,7 +868,8 @@ private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
 }
 
 private fun createLinkTubeVideoTarget(
-    rawUrl: String
+    rawUrl: String,
+    autoPlay: Boolean = false
 ): LinkTubeVideoTarget {
     val sourceUrl = rawUrl.trim()
     val uri = runCatching { Uri.parse(sourceUrl) }.getOrNull()
@@ -955,7 +969,7 @@ private fun createLinkTubeVideoTarget(
                     height: '100%',
                     videoId: '$youtubeId',
                     playerVars: {
-                      autoplay: 0,
+                      autoplay: ${if (autoPlay) 1 else 0},
                       controls: 1,
                       playsinline: 1,
                       enablejsapi: 1,
@@ -1006,6 +1020,8 @@ private fun createLinkTubeVideoTarget(
                 .appendQueryParameter("title", "0")
                 .appendQueryParameter("byline", "0")
                 .appendQueryParameter("portrait", "0")
+                .appendQueryParameter("autoplay", if (autoPlay) "1" else "0")
+                .appendQueryParameter("muted", "0")
                 .build()
                 .toString()
             return LinkTubeVideoTarget(
@@ -1024,7 +1040,7 @@ private fun createLinkTubeVideoTarget(
             ?: segments.getOrNull(2)?.takeIf { it.matches(Regex("\\d+")) }
         if (id != null) {
             val playerUrl = "https://www.tiktok.com/player/v1/" + id +
-                "?controls=1&fullscreen_button=1&autoplay=0"
+                "?controls=1&fullscreen_button=1&autoplay=${if (autoPlay) 1 else 0}"
             val html = """
                 <!doctype html>
                 <html>
@@ -1081,6 +1097,7 @@ private fun createLinkTubeVideoTarget(
                 .appendPath("video.php")
                 .appendQueryParameter("href", sourceUrl)
                 .appendQueryParameter("show_text", "0")
+                .appendQueryParameter("autoplay", if (autoPlay) "true" else "false")
                 .build()
                 .toString()
             return LinkTubeVideoTarget(

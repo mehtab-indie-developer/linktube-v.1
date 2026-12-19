@@ -168,6 +168,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -4733,6 +4734,12 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
 }
 
 
+internal fun isShortPagePlaybackActive(
+    page: Int,
+    settledPage: Int,
+    isScrollInProgress: Boolean
+): Boolean = !isScrollInProgress && page == settledPage
+
 @androidx.media3.common.util.UnstableApi
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -4763,8 +4770,12 @@ private fun ShortsPage(
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
     var playlistShort by remember { mutableStateOf<DemoShort?>(null) }
 
-    LaunchedEffect(pagerState.currentPage) {
-        onPageChanged(pagerState.currentPage)
+    LaunchedEffect(pagerState) {
+        snapshotFlow { pagerState.isScrollInProgress }.collect { scrolling ->
+            if (!scrolling) {
+                onPageChanged(pagerState.settledPage)
+            }
+        }
     }
 
     Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -4774,6 +4785,11 @@ private fun ShortsPage(
             beyondViewportPageCount = 0
         ) { page ->
             val short = shorts[page]
+            val isActiveShortPage = isShortPagePlaybackActive(
+                page = page,
+                settledPage = pagerState.settledPage,
+                isScrollInProgress = pagerState.isScrollInProgress
+            )
             val pageSelectedRating = selectedRatings[short.id] ?: 0
             var sliderRating by remember(short.id) {
                 mutableStateOf((pageSelectedRating.takeIf { it in 1..5 } ?: 1).toFloat())
@@ -4962,6 +4978,7 @@ private fun ShortsPage(
             } else {
                 YouTubeShortFeedPage(
                     short = short,
+                    isActive = isActiveShortPage,
                     pageNumber = page + 1,
                     totalPages = shorts.size,
                     sliderRating = sliderRating,
@@ -5010,6 +5027,7 @@ private fun ShortsPage(
 @Composable
 private fun YouTubeShortFeedPage(
     short: DemoShort,
+    isActive: Boolean,
     pageNumber: Int,
     totalPages: Int,
     sliderRating: Float,
@@ -5040,11 +5058,21 @@ private fun YouTubeShortFeedPage(
             } else {
                 Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
             }
-            LinkTubeVideoPlayer(
-                url = short.contentUrl.orEmpty(),
-                modifier = playerModifier,
-                onAspectRatioDetected = onAspectRatioDetected
-            )
+            if (isActive) {
+                LinkTubeVideoPlayer(
+                    url = short.contentUrl.orEmpty(),
+                    modifier = playerModifier,
+                    autoPlay = true,
+                    onAspectRatioDetected = onAspectRatioDetected
+                )
+            } else {
+                LinkTubeVideoThumbnail(
+                    rawUrl = short.contentUrl,
+                    platformName = short.connectedPlatforms.firstOrNull() ?: "Video",
+                    contentDescription = short.title,
+                    modifier = playerModifier
+                )
+            }
         }
         Row(
             modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
