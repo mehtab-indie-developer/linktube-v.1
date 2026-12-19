@@ -2407,18 +2407,20 @@ private fun LinkTubeCompactHomeVideoCard(
                         )
                         Spacer(modifier = Modifier.width(3.dp))
                     }
-                    val cardTopRating = video.topRating
-                    if (cardTopRating == null) {
-                        Text("☆☆☆☆☆", color = Muted, fontSize = 8.sp, maxLines = 1)
-                    } else {
+                    video.topRating?.let { ratingValue ->
                         Text(
-                            text = "★".repeat(cardTopRating),
+                            text = "★".repeat(ratingValue),
                             color = Color(0xFFFFB000),
                             fontSize = 9.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
-                    }
+                    } ?: Text(
+                        "☆☆☆☆☆",
+                        color = Muted,
+                        fontSize = 8.sp,
+                        maxLines = 1
+                    )
                     Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = video.views,
