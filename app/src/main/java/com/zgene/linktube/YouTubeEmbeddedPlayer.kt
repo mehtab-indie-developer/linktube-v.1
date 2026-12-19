@@ -152,6 +152,7 @@ private fun LinkTubeDirectMediaPlayer(
                     .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
                     setBackgroundColor(android.graphics.Color.BLACK)
                     setDefaultArtwork(viewContext.getDrawable(R.drawable.linktube_mark))
+                    useArtwork = true
                     useController = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
