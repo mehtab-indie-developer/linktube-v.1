@@ -100,9 +100,9 @@ private fun LinkTubeDirectMediaPlayer(
     val playbackError = remember(url) { mutableStateOf<String?>(null) }
 
     val exoPlayer = remember(url, context) {
-        ExoPlayer.Builder(context).build().apply {
-            setHandleAudioBecomingNoisy(true)
-            setAudioAttributes(
+        ExoPlayer.Builder(context)
+            .setHandleAudioBecomingNoisy(true)
+            .setAudioAttributes(
                 AudioAttributes.Builder()
                     .setUsage(C.USAGE_MEDIA)
                     .setContentType(
@@ -115,6 +115,8 @@ private fun LinkTubeDirectMediaPlayer(
                     .build(),
                 true
             )
+            .build()
+            .apply {
             setMediaItem(mediaItem)
             playWhenReady = false
             addListener(object : Player.Listener {
