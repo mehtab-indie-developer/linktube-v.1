@@ -1130,22 +1130,12 @@ private fun LinkTubeRoot() {
                     drawerContainerColor = LinkTubeAppTheme.surface
                 ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Image(
-                                painter = painterResource(R.drawable.linktube_logo),
-                                contentDescription = "LinkTube logo",
-                                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)),
-                                contentScale = ContentScale.Crop
-                            )
-                            Spacer(Modifier.width(9.dp))
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("Link", color = LinkBlue, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                                Text("Tube", color = LinkRed, fontSize = 22.sp, fontWeight = FontWeight.Black)
-                            }
-                        }
+                        Image(
+                            painter = painterResource(R.drawable.linktube_official_logo),
+                            contentDescription = "Official LinkTube logo",
+                            modifier = Modifier.size(58.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
+                            contentScale = ContentScale.Fit
+                        )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
                         listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
@@ -1996,22 +1986,12 @@ private fun LinkTubeHeader(
                     modifier = Modifier.size(27.dp)
                 )
             }
-            Row(
-                modifier = Modifier.padding(start = 2.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Image(
-                    painter = painterResource(R.drawable.linktube_logo),
-                    contentDescription = "LinkTube logo",
-                    modifier = Modifier.size(35.dp).clip(RoundedCornerShape(9.dp)),
-                    contentScale = ContentScale.Crop
-                )
-                Spacer(Modifier.width(7.dp))
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Link", color = LinkBlue, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                    Text("Tube", color = LinkRed, fontSize = 20.sp, fontWeight = FontWeight.Black)
-                }
-            }
+            Image(
+                painter = painterResource(R.drawable.linktube_official_logo),
+                contentDescription = "Official LinkTube logo",
+                modifier = Modifier.size(54.dp),
+                contentScale = ContentScale.Fit
+            )
             Spacer(modifier = Modifier.weight(1f))
             HeaderAction(Icons.Filled.Search, "Search", onSearch)
             Box {
@@ -2706,7 +2686,7 @@ private fun LinkTubeWatchPage(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
+        Surface(color = LinkTubeAppTheme.surfaceElevated, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -2715,9 +2695,9 @@ private fun LinkTubeWatchPage(
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
                 }
                 Image(
-                    painter = painterResource(R.drawable.linktube_wordmark),
-                    contentDescription = "LinkTube",
-                    modifier = Modifier.width(132.dp).height(34.dp),
+                    painter = painterResource(R.drawable.linktube_official_logo),
+                    contentDescription = "Official LinkTube logo",
+                    modifier = Modifier.size(50.dp),
                     contentScale = ContentScale.Fit
                 )
                 Spacer(modifier = Modifier.weight(1f))
@@ -2780,7 +2760,7 @@ private fun LinkTubeWatchPage(
         ) {
             if (playlistPosition != null && playlistSize > 0) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface).padding(horizontal = 14.dp, vertical = 9.dp)
+                    modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated).padding(horizontal = 14.dp, vertical = 9.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("PLAYING FROM PLAYLIST", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
@@ -2819,7 +2799,7 @@ private fun LinkTubeWatchPage(
 
             // Video title and compact view/date details.
             Column(
-                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface).padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
@@ -2847,7 +2827,7 @@ private fun LinkTubeWatchPage(
                 availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface)
+                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2885,7 +2865,7 @@ private fun LinkTubeWatchPage(
 
             // One compact action row: Rate, Download, Watch Later, Playlist, Share.
             Row(
-                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface)
+                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated)
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -2928,7 +2908,8 @@ private fun LinkTubeWatchPage(
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 5.dp)
                         .clip(RoundedCornerShape(10.dp))
-                        .background(Color(0xFFF0F2F6))
+                        .background(LinkTubeAppTheme.surfaceMuted)
+                        .border(1.dp, LinkTubeAppTheme.outline, RoundedCornerShape(10.dp))
                         .clickable { descriptionExpanded = !descriptionExpanded }
                         .padding(12.dp),
                     verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -2973,7 +2954,7 @@ private fun LinkTubeWatchPage(
 
             if (otherVideos.isNotEmpty()) {
                 if (creatorVideos.isNotEmpty()) {
-                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE7EAF0)))
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(LinkTubeAppTheme.outline))
                 }
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
