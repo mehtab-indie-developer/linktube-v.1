@@ -5,6 +5,8 @@ import android.content.Context
 import android.media.AudioAttributes
 import android.media.AudioFormat
 import android.media.AudioTrack
+import android.media.MediaCodec
+import android.media.MediaCodecInfo
 import android.media.MediaExtractor
 import android.media.MediaFormat
 import android.media.MediaMuxer
@@ -12,50 +14,89 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Slider
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.BufferedInputStream
-import java.io.ByteArrayOutputStream
+import java.io.BufferedOutputStream
 import java.io.File
 import java.io.FileInputStream
 import java.io.FileOutputStream
+import java.io.InputStream
 import java.io.OutputStream
+import java.io.RandomAccessFile
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
+import java.util.Locale
+import java.util.UUID
+import kotlin.math.ceil
+import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
+
+private val AudioToolBackground = Color(0xFF080D19)
+private val AudioToolPanel = Color(0xFF121D30)
+private val AudioToolBlue = Color(0xFF075CE5)
+private val AudioToolText = Color(0xFFF5F7FC)
+private val AudioToolMuted = Color(0xFF9AABC5)
+private const val PCM_DECODE_LIMIT_BYTES = 300L * 1024L * 1024L
+private const val MIX_OUTPUT_SAMPLE_RATE = 44_100
+private const val MIX_MAX_DURATION_SECONDS = 600
+private const val CODEC_TIMEOUT_US = 10_000L
+
+private data class PcmAudioFile(
+    val file: File,
+    val sampleRate: Int,
+    val channels: Int,
+    val frames: Long
+)
 
 private data class RemixTrack(
     val uri: Uri,
     val name: String,
-    var offsetSeconds: Float = 0f,
-    var trimStartSeconds: Float = 0f,
-    var trimEndSeconds: Float = 0f,
-    var volume: Float = 1f
+    val durationSeconds: Float = 0f,
+    val offsetSeconds: Float = 0f,
+    val trimStartSeconds: Float = 0f,
+    val trimEndSeconds: Float = 0f,
+    val volume: Float = 1f
 )
 
 @Composable
@@ -64,247 +105,962 @@ internal fun LinkTubeConverterScreen() {
     val activity = remember(context) { context.linkTubeActivity() }
     val scope = rememberCoroutineScope()
     var selected by remember { mutableStateOf<Uri?>(null) }
-    var status by remember { mutableStateOf("Select a video. LinkTube will extract its existing audio track into an M4A file.") }
+    var selectedName by remember { mutableStateOf("No video selected") }
+    var status by remember { mutableStateOf("Select a video. LinkTube will extract and encode its audio as an M4A file.") }
     var busy by remember { mutableStateOf(false) }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
         selected = uri
-        if (uri != null) runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-        status = if (uri == null) "No video selected." else "Video selected. Ready to extract audio."
+        if (uri != null) {
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            selectedName = queryDisplayName(context, uri)
+            status = "Video selected. Ready to extract audio."
+        } else {
+            selectedName = "No video selected"
+            status = "No video selected."
+        }
     }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Extract the audio track without changing its original audio quality where the source codec permits.", fontSize = 13.sp)
-        Button(onClick = { picker.launch(arrayOf("video/*")) }, modifier = Modifier.fillMaxWidth()) { Text("SELECT VIDEO") }
-        Text(selected?.lastPathSegment ?: "No video selected", fontSize = 12.sp)
+
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(color = AudioToolPanel, shape = RoundedCornerShape(18.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Surface(color = Color(0xFF17345B), shape = RoundedCornerShape(50), modifier = Modifier.padding(4.dp)) {
+                    Text("♫", color = Color(0xFF78BEFF), fontSize = 30.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                }
+                Text("VIDEO TO AUDIO", color = AudioToolText, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+                Text("Extract and convert the video's audio track.", color = AudioToolMuted, fontSize = 11.sp)
+            }
+        }
+        Text("SELECT VIDEO", color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Surface(
+            color = AudioToolPanel,
+            shape = RoundedCornerShape(12.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C405D))
+        ) {
+            Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Text(selectedName, color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
+                Button(
+                    onClick = { picker.launch(arrayOf("video/*")) },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(10.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18385F))
+                ) { Text("SELECT VIDEO", fontWeight = FontWeight.Bold) }
+            }
+        }
+        Text("OUTPUT FORMAT", color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+        Surface(
+            color = Color(0xFF14243B),
+            shape = RoundedCornerShape(12.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF347BC7))
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("M4A Audio · AAC", color = AudioToolText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                    Text("Encoded audio · up to 192 kbps", color = AudioToolMuted, fontSize = 10.sp)
+                }
+                Text("SELECTED", color = Color(0xFF67B8FF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            }
+        }
         Button(
             enabled = selected != null && !busy,
             onClick = {
+                val source = selected ?: return@Button
                 val host = activity
-                if (host == null) { status = "Unable to show the rewarded ad."; return@Button }
-                val started = LinkTubeAds.showRewarded(host, onRewardEarned = { _, _ ->
-                    busy = true
-                    status = "Extracting audio…"
-                    scope.launch {
-                        val result = withContext(Dispatchers.IO) { extractAudioToM4a(context, selected!!) }
-                        busy = false
-                        status = result.fold({ "Audio saved: $it" }, { "Conversion failed: ${it.message ?: "unsupported video"}" })
+                if (host == null) {
+                    status = "Unable to show the rewarded ad."
+                    return@Button
+                }
+                status = "Preparing conversion…"
+                val started = LinkTubeAds.showRewarded(
+                    host,
+                    onRewardEarned = { _, _ ->
+                        busy = true
+                        status = "Decoding the video audio and encoding AAC…"
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                convertVideoAudioToM4a(context, source)
+                            }
+                            busy = false
+                            status = result.fold(
+                                { "Conversion completed. Saved: $it" },
+                                { "Conversion failed: ${it.message ?: "unsupported media"}" }
+                            )
+                        }
+                    },
+                    onDismissedWithoutReward = {
+                        status = "Reward not completed. Conversion was not started."
                     }
-                }, onDismissedWithoutReward = { status = "Reward not completed. Conversion was not started." })
-                if (!started) status = "Rewarded ad is loading. Tap Convert again when ready."
+                )
+                if (!started) status = "Rewarded ad is loading. Tap WATCH TO CONVERT again when it is ready."
             },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (busy) "CONVERTING…" else "▶ Watch Ad & Convert") }
-        Text("Complete the rewarded ad to convert and save your audio. Output format: M4A (AAC).", fontSize = 11.sp)
-        Text(status, fontSize = 12.sp)
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AudioToolBlue)
+        ) {
+            Text(if (busy) "CONVERTING…" else "▶  WATCH TO CONVERT", fontWeight = FontWeight.ExtraBold)
+        }
+        Surface(color = AudioToolPanel, shape = RoundedCornerShape(12.dp)) {
+            Text(
+                status,
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                color = AudioToolMuted,
+                fontSize = 11.sp
+            )
+        }
+        Text(
+            "The converter uses Android's media decoders and an AAC encoder. Encrypted tracks and videos without an audio track cannot be converted.",
+            color = AudioToolMuted,
+            fontSize = 10.sp
+        )
     }
 }
 
-private fun extractAudioToM4a(context: Context, source: Uri): Result<String> = runCatching {
-    val extractor = MediaExtractor()
-    val temp = File(context.cacheDir, "linktube_audio_${System.currentTimeMillis()}.m4a")
+private fun convertVideoAudioToM4a(context: Context, source: Uri): Result<String> = runCatching {
+    val rawPcm = File(context.cacheDir, "linktube_convert_${UUID.randomUUID()}.pcm")
+    val output = File(context.cacheDir, "linktube_convert_${UUID.randomUUID()}.m4a")
     try {
-        context.contentResolver.openFileDescriptor(source, "r")?.use { extractor.setDataSource(it.fileDescriptor) }
-            ?: error("Cannot open selected video")
+        val decoded = decodeAudioToPcmFile(context, source, rawPcm)
+        require(decoded.channels in 1..2) {
+            "This video uses multichannel audio. Select a mono or stereo video."
+        }
+        encodePcmFileToM4a(decoded, output)
+        val name = "LinkTube_Audio_${System.currentTimeMillis()}.m4a"
+        saveAudioToolFile(context, output, name, "audio/mp4")
+        name
+    } finally {
+        rawPcm.delete()
+        output.delete()
+    }
+}
+
+/**
+ * Decodes the first audio track exposed by MediaExtractor to interleaved PCM16.
+ * The temporary PCM file keeps long videos from being held entirely in RAM.
+ */
+private fun decodeAudioToPcmFile(context: Context, source: Uri, outputFile: File): PcmAudioFile {
+    val extractor = MediaExtractor()
+    var decoder: MediaCodec? = null
+    var outputStream: BufferedOutputStream? = null
+    var outputSampleRate = 0
+    var outputChannels = 0
+    var pcmEncoding = AudioFormat.ENCODING_PCM_16BIT
+    var totalBytes = 0L
+    try {
+        extractor.setDataSource(context, source, null)
         var audioTrack = -1
-        var audioFormat: MediaFormat? = null
-        for (i in 0 until extractor.trackCount) {
-            val format = extractor.getTrackFormat(i)
-            if (format.getString(MediaFormat.KEY_MIME)?.startsWith("audio/") == true) {
-                audioTrack = i
-                audioFormat = format
+        var inputMime: String? = null
+        for (index in 0 until extractor.trackCount) {
+            val format = extractor.getTrackFormat(index)
+            val mime = format.getString(MediaFormat.KEY_MIME).orEmpty()
+            if (mime.startsWith("audio/")) {
+                audioTrack = index
+                inputMime = mime
                 break
             }
         }
-        require(audioTrack >= 0 && audioFormat != null) { "No audio track was found in this video" }
+        require(audioTrack >= 0 && !inputMime.isNullOrBlank()) { "No audio track was found in the selected file." }
         extractor.selectTrack(audioTrack)
-        val muxer = MediaMuxer(temp.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
-        try {
-            val outputTrack = muxer.addTrack(audioFormat!!)
-            muxer.start()
-            val buffer = ByteBuffer.allocate(1024 * 1024)
-            val info = android.media.MediaCodec.BufferInfo()
-            while (true) {
-                buffer.clear()
-                val size = extractor.readSampleData(buffer, 0)
-                if (size < 0) break
-                info.offset = 0
-                info.size = size
-                info.presentationTimeUs = extractor.sampleTime
-                val sampleFlags = extractor.sampleFlags
-                require((sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) {
-                    "Encrypted audio samples cannot be copied into an M4A file"
+        val inputFormat = extractor.getTrackFormat(audioTrack)
+        val fallbackRate = inputFormat.safeInt(MediaFormat.KEY_SAMPLE_RATE, 44_100)
+        val fallbackChannels = inputFormat.safeInt(MediaFormat.KEY_CHANNEL_COUNT, 2)
+        decoder = MediaCodec.createDecoderByType(inputMime!!)
+        decoder.configure(inputFormat, null, null, 0)
+        decoder.start()
+        outputSampleRate = fallbackRate
+        outputChannels = fallbackChannels
+        outputStream = BufferedOutputStream(FileOutputStream(outputFile))
+        val info = MediaCodec.BufferInfo()
+        var inputEnded = false
+        var outputEnded = false
+        var iterations = 0
+
+        while (!outputEnded && iterations < 200_000) {
+            iterations++
+
+            if (!inputEnded) {
+                val inputIndex = decoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                if (inputIndex >= 0) {
+                    val inputBuffer = decoder.getInputBuffer(inputIndex)
+                        ?: error("Decoder input buffer was unavailable.")
+                    inputBuffer.clear()
+                    val sampleSize = extractor.readSampleData(inputBuffer, 0)
+                    if (sampleSize < 0) {
+                        decoder.queueInputBuffer(
+                            inputIndex, 0, 0, 0L, MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                        )
+                        inputEnded = true
+                    } else {
+                        val sampleFlags = extractor.sampleFlags
+                        require((sampleFlags and MediaExtractor.SAMPLE_FLAG_ENCRYPTED) == 0) {
+                            "Encrypted audio cannot be converted."
+                        }
+                        val timeUs = extractor.sampleTime.coerceAtLeast(0L)
+                        decoder.queueInputBuffer(inputIndex, 0, sampleSize, timeUs, 0)
+                        extractor.advance()
+                    }
                 }
-                info.flags = if ((sampleFlags and MediaExtractor.SAMPLE_FLAG_SYNC) != 0) {
-                    android.media.MediaCodec.BUFFER_FLAG_KEY_FRAME
-                } else {
-                    0
-                }
-                if (Build.VERSION.SDK_INT >= 26 &&
-                    (sampleFlags and MediaExtractor.SAMPLE_FLAG_PARTIAL_FRAME) != 0
-                ) {
-                    info.flags = info.flags or android.media.MediaCodec.BUFFER_FLAG_PARTIAL_FRAME
-                }
-                muxer.writeSampleData(outputTrack, buffer, info)
-                if (!extractor.advance()) break
             }
-            muxer.stop()
-        } finally { muxer.release() }
-    } finally { extractor.release() }
-    val name = "LinkTube_Audio_${System.currentTimeMillis()}.m4a"
-    saveIntoDownloads(context, temp, name, "audio/mp4")
-    temp.delete()
-    name
+
+            val outputIndex = decoder.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
+            when {
+                outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                    val actual = decoder.outputFormat
+                    outputSampleRate = actual.safeInt(MediaFormat.KEY_SAMPLE_RATE, outputSampleRate)
+                    outputChannels = actual.safeInt(MediaFormat.KEY_CHANNEL_COUNT, outputChannels)
+                    pcmEncoding = actual.safeInt(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+                    require(outputSampleRate in 8_000..192_000) { "The audio sample rate is not supported." }
+                    require(outputChannels in 1..8) { "The audio channel layout is not supported." }
+                }
+                outputIndex >= 0 -> {
+                    if (info.size > 0) {
+                        val buffer = decoder.getOutputBuffer(outputIndex)
+                            ?: error("Decoder output buffer was unavailable.")
+                        val duplicate = buffer.duplicate()
+                        duplicate.position(info.offset)
+                        duplicate.limit(info.offset + info.size)
+                        val encodedPcm = ByteArray(info.size)
+                        duplicate.get(encodedPcm)
+                        val pcm16 = convertDecodedPcmTo16Bit(encodedPcm, pcmEncoding)
+                        totalBytes += pcm16.size
+                        require(totalBytes <= PCM_DECODE_LIMIT_BYTES) {
+                            "This audio track is too large to process on this device (limit 300 MB of decoded PCM)."
+                        }
+                        outputStream.write(pcm16)
+                    }
+                    val end = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                    decoder.releaseOutputBuffer(outputIndex, false)
+                    if (end) outputEnded = true
+                }
+            }
+        }
+        require(outputEnded) { "Audio decoding did not finish. Try another supported video file." }
+        outputStream.flush()
+        require(totalBytes > 0L) { "The selected video contains no decodable audio samples." }
+        require(totalBytes % (outputChannels * 2L) == 0L) { "The decoded audio data is incomplete." }
+        return PcmAudioFile(
+            file = outputFile,
+            sampleRate = outputSampleRate,
+            channels = outputChannels,
+            frames = totalBytes / (outputChannels * 2L)
+        )
+    } finally {
+        runCatching { outputStream?.close() }
+        runCatching { decoder?.stop() }
+        runCatching { decoder?.release() }
+        extractor.release()
+    }
 }
 
+private fun convertDecodedPcmTo16Bit(data: ByteArray, encoding: Int): ByteArray {
+    return when (encoding) {
+        AudioFormat.ENCODING_PCM_16BIT -> data.copyOf(data.size - data.size % 2)
+        AudioFormat.ENCODING_PCM_8BIT -> {
+            val result = ByteArray(data.size * 2)
+            val out = ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN)
+            data.forEach { value ->
+                val unsigned = value.toInt() and 0xFF
+                out.putShort(((unsigned - 128) shl 8).toShort())
+            }
+            result
+        }
+        AudioFormat.ENCODING_PCM_FLOAT -> {
+            val count = data.size / 4
+            val input = ByteBuffer.wrap(data).order(ByteOrder.LITTLE_ENDIAN)
+            val result = ByteArray(count * 2)
+            val out = ByteBuffer.wrap(result).order(ByteOrder.LITTLE_ENDIAN)
+            repeat(count) {
+                val sample = input.float.takeIf { it.isFinite() } ?: 0f
+                out.putShort((sample.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
+            }
+            result
+        }
+        else -> error("Android decoded this track to an unsupported PCM sample format ($encoding).")
+    }
+}
+
+private fun encodePcmFileToM4a(source: PcmAudioFile, destination: File) {
+    require(source.channels in 1..2) { "AAC export currently supports mono or stereo audio." }
+    val format = MediaFormat.createAudioFormat(
+        MediaFormat.MIMETYPE_AUDIO_AAC,
+        source.sampleRate,
+        source.channels
+    ).apply {
+        setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+        setInteger(MediaFormat.KEY_BIT_RATE, if (source.channels == 1) 128_000 else 192_000)
+        setInteger(MediaFormat.KEY_MAX_INPUT_SIZE, 64 * 1024)
+        setInteger(MediaFormat.KEY_PCM_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+    }
+    val encoder = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC)
+    val muxer = MediaMuxer(destination.absolutePath, MediaMuxer.OutputFormat.MUXER_OUTPUT_MPEG_4)
+    var muxerStarted = false
+    var outputTrack = -1
+    try {
+        encoder.configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+        encoder.start()
+        RandomAccessFile(source.file, "r").use { pcm ->
+            val frameBytes = source.channels * 2
+            val inputChunk = ByteArray(64 * 1024)
+            var remaining = pcm.length()
+            var consumedFrames = 0L
+            var inputEnded = false
+            var outputEnded = false
+            val info = MediaCodec.BufferInfo()
+            var iterations = 0
+
+            while (!outputEnded && iterations < 200_000) {
+                iterations++
+
+                if (!inputEnded) {
+                    val inputIndex = encoder.dequeueInputBuffer(CODEC_TIMEOUT_US)
+                    if (inputIndex >= 0) {
+                        val inputBuffer = encoder.getInputBuffer(inputIndex)
+                            ?: error("AAC encoder input buffer was unavailable.")
+                        inputBuffer.clear()
+                        if (remaining > 0L) {
+                            var byteCount = min(remaining, inputBuffer.remaining().toLong()).toInt()
+                            byteCount -= byteCount % frameBytes
+                            require(byteCount > 0) { "AAC encoder input buffer is too small." }
+                            pcm.readFully(inputChunk, 0, byteCount)
+                            inputBuffer.put(inputChunk, 0, byteCount)
+                            val ptsUs = consumedFrames * 1_000_000L / source.sampleRate
+                            consumedFrames += byteCount / frameBytes
+                            remaining -= byteCount
+                            encoder.queueInputBuffer(inputIndex, 0, byteCount, ptsUs, 0)
+                        } else {
+                            val ptsUs = consumedFrames * 1_000_000L / source.sampleRate
+                            encoder.queueInputBuffer(
+                                inputIndex, 0, 0, ptsUs, MediaCodec.BUFFER_FLAG_END_OF_STREAM
+                            )
+                            inputEnded = true
+                        }
+                    }
+                }
+
+                val outputIndex = encoder.dequeueOutputBuffer(info, CODEC_TIMEOUT_US)
+                when {
+                    outputIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED -> {
+                        require(!muxerStarted) { "AAC output format changed more than once." }
+                        outputTrack = muxer.addTrack(encoder.outputFormat)
+                        muxer.start()
+                        muxerStarted = true
+                    }
+                    outputIndex >= 0 -> {
+                        val buffer = encoder.getOutputBuffer(outputIndex)
+                        if ((info.flags and MediaCodec.BUFFER_FLAG_CODEC_CONFIG) != 0) {
+                            info.size = 0
+                        }
+                        if (info.size > 0) {
+                            require(muxerStarted && outputTrack >= 0) { "AAC encoder did not provide an output format." }
+                            val encoded = buffer ?: error("AAC encoder output buffer was unavailable.")
+                            encoded.position(info.offset)
+                            encoded.limit(info.offset + info.size)
+                            muxer.writeSampleData(outputTrack, encoded, info)
+                        }
+                        val end = (info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0
+                        encoder.releaseOutputBuffer(outputIndex, false)
+                        if (end) outputEnded = true
+                    }
+                }
+            }
+            require(outputEnded && muxerStarted) { "AAC encoding did not complete." }
+        }
+        muxer.stop()
+    } finally {
+        runCatching { encoder.stop() }
+        encoder.release()
+        if (muxerStarted) runCatching { muxer.release() } else runCatching { muxer.release() }
+    }
+}
+
+/**
+ * Remix accepts common Android-decodable audio inputs (AAC/M4A, MP3, WAV, Ogg/Opus,
+ * FLAC and other codecs supported by the device). Each is decoded to temporary PCM,
+ * then mixed in short blocks to avoid allocating a full-length multi-track mix in RAM.
+ */
 @Composable
 internal fun LinkTubeRemixScreen() {
     val context = LocalContext.current
     val activity = remember(context) { context.linkTubeActivity() }
     val scope = rememberCoroutineScope()
     val tracks = remember { mutableStateListOf<RemixTrack>() }
-    var status by remember { mutableStateOf("Add WAV audio tracks. Each track will overlap on the shared timeline.") }
+    var status by remember { mutableStateOf("Add audio files. Arrange their start times, trim sections and volume, then preview the combined mix.") }
     var busy by remember { mutableStateOf(false) }
+    var previewing by remember { mutableStateOf(false) }
+    var previewJob by remember { mutableStateOf<Job?>(null) }
+    var activeAudioTrack by remember { mutableStateOf<AudioTrack?>(null) }
+
+    fun stopPreview() {
+        previewJob?.cancel()
+        previewJob = null
+        activeAudioTrack?.let { player ->
+            runCatching { player.pause() }
+            runCatching { player.flush() }
+            runCatching { player.stop() }
+            runCatching { player.release() }
+        }
+        activeAudioTrack = null
+        previewing = false
+    }
+
+    DisposableEffect(Unit) {
+        onDispose { stopPreview() }
+    }
+
     val picker = rememberLauncherForActivityResult(ActivityResultContracts.OpenMultipleDocuments()) { uris ->
         uris.forEach { uri ->
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION) }
-            tracks.add(RemixTrack(uri, uri.lastPathSegment?.substringAfterLast('/') ?: "Audio ${tracks.size + 1}"))
-        }
-        if (uris.isNotEmpty()) status = "${tracks.size} track(s) added. WAV/PCM files are supported for mixing in this version."
-    }
-    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("Add multiple WAV tracks. Adjust each track's start position, trim points and volume. Tracks are mixed simultaneously.", fontSize = 13.sp)
-        Button(onClick = { picker.launch(arrayOf("audio/wav", "audio/x-wav")) }, modifier = Modifier.fillMaxWidth()) { Text("ADD AUDIO TRACKS") }
-        if (tracks.isEmpty()) Text("No tracks added yet.", fontSize = 12.sp)
-        tracks.forEachIndexed { index, track ->
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp), modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp)) {
-                Row(horizontalArrangement = Arrangement.SpaceBetween, modifier = Modifier.fillMaxWidth()) {
-                    Text("${index + 1}. ${track.name}", fontSize = 13.sp)
-                    Button(onClick = { tracks.removeAt(index) }) { Text("REMOVE") }
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION
+                )
+            }
+            val track = RemixTrack(uri = uri, name = queryDisplayName(context, uri))
+            tracks.add(track)
+            scope.launch {
+                val duration = withContext(Dispatchers.IO) { probeAudioDurationSeconds(context, uri) }
+                val index = tracks.indexOfFirst { it.uri == uri }
+                if (index >= 0 && duration != null) {
+                    tracks[index] = tracks[index].copy(durationSeconds = duration)
                 }
-                Text("Start position: ${track.offsetSeconds.toInt()} sec", fontSize = 11.sp)
-                Slider(value = track.offsetSeconds, onValueChange = { tracks[index] = track.copy(offsetSeconds = it) }, valueRange = 0f..180f)
-                Text("Trim start: ${track.trimStartSeconds.toInt()} sec", fontSize = 11.sp)
-                Slider(value = track.trimStartSeconds, onValueChange = { tracks[index] = track.copy(trimStartSeconds = it.coerceAtMost(track.trimEndSeconds.takeIf { end -> end > 0f } ?: 180f)) }, valueRange = 0f..180f)
-                Text("Trim end: ${if (track.trimEndSeconds <= 0f) "Full track" else "${track.trimEndSeconds.toInt()} sec"}", fontSize = 11.sp)
-                Slider(value = track.trimEndSeconds, onValueChange = { tracks[index] = track.copy(trimEndSeconds = it.coerceAtLeast(track.trimStartSeconds)) }, valueRange = 0f..180f)
-                Text("Volume: ${(track.volume * 100).toInt()}%", fontSize = 11.sp)
-                Slider(value = track.volume, onValueChange = { tracks[index] = track.copy(volume = it) }, valueRange = 0f..1f)
             }
         }
+        if (uris.isNotEmpty()) status = "${tracks.size} audio track(s) added. Android will decode supported audio formats for mixing."
+    }
+
+    Column(
+        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        Surface(color = AudioToolPanel, shape = RoundedCornerShape(18.dp)) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(15.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("♫", color = Color(0xFF68B8FF), fontSize = 30.sp)
+                Text("CREATE YOUR MIX", color = AudioToolText, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Layer multiple audio sources on one timeline.", color = AudioToolMuted, fontSize = 11.sp)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text("AUDIO SOURCES", color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("${tracks.size} tracks", color = AudioToolMuted, fontSize = 10.sp)
+        }
+        Button(
+            onClick = { picker.launch(arrayOf("audio/*")) },
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18385F))
+        ) { Text("+  ADD AUDIO TRACKS", fontWeight = FontWeight.Bold) }
+
+        if (tracks.isEmpty()) {
+            Surface(color = AudioToolPanel, shape = RoundedCornerShape(12.dp)) {
+                Text("No tracks added yet.", modifier = Modifier.padding(14.dp), color = AudioToolMuted, fontSize = 12.sp)
+            }
+        }
+
+        tracks.forEachIndexed { index, track ->
+            val duration = track.durationSeconds.coerceIn(1f, MIX_MAX_DURATION_SECONDS.toFloat())
+            Surface(
+                color = AudioToolPanel,
+                shape = RoundedCornerShape(12.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C405D))
+            ) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(11.dp),
+                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("Track ${index + 1}", color = Color(0xFF76BFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text(track.name, color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text(
+                                if (track.durationSeconds > 0f) "Duration · ${formatSeconds(track.durationSeconds)}" else "Reading duration…",
+                                color = AudioToolMuted,
+                                fontSize = 10.sp
+                            )
+                        }
+                        Button(
+                            onClick = { stopPreview(); tracks.removeAt(index) },
+                            shape = RoundedCornerShape(8.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2430)),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)
+                        ) { Text("REMOVE", fontSize = 9.sp) }
+                    }
+                    RemixSlider(
+                        label = "Timeline start",
+                        value = track.offsetSeconds,
+                        valueRange = 0f..MIX_MAX_DURATION_SECONDS.toFloat(),
+                        onValueChange = { tracks[index] = track.copy(offsetSeconds = it) }
+                    )
+                    RemixSlider(
+                        label = "Trim start",
+                        value = track.trimStartSeconds,
+                        valueRange = 0f..duration,
+                        onValueChange = {
+                            tracks[index] = track.copy(
+                                trimStartSeconds = it.coerceAtMost(
+                                    track.trimEndSeconds.takeIf { end -> end > 0f } ?: duration
+                                )
+                            )
+                        }
+                    )
+                    RemixSlider(
+                        label = if (track.trimEndSeconds <= 0f) "Trim end · full track" else "Trim end",
+                        value = track.trimEndSeconds,
+                        valueRange = 0f..duration,
+                        onValueChange = {
+                            tracks[index] = track.copy(
+                                trimEndSeconds = if (it < 0.5f) 0f else it.coerceAtLeast(track.trimStartSeconds)
+                            )
+                        }
+                    )
+                    RemixSlider(
+                        label = "Volume · ${(track.volume * 100).toInt()}%",
+                        value = track.volume,
+                        valueRange = 0f..1f,
+                        onValueChange = { tracks[index] = track.copy(volume = it) }
+                    )
+                }
+            }
+        }
+
         Button(
             enabled = tracks.isNotEmpty() && !busy,
             onClick = {
-                val host = activity
-                if (host == null) { status = "Unable to show the rewarded ad."; return@Button }
-                val snapshot = tracks.map { it.copy() }
-                val started = LinkTubeAds.showRewarded(host, onRewardEarned = { _, _ ->
+                if (previewing) {
+                    stopPreview()
+                    status = "Preview stopped."
+                } else {
+                    val snapshot = tracks.map { it.copy() }
                     busy = true
-                    status = "Mixing tracks…"
+                    status = "Preparing the mix preview…"
                     scope.launch {
-                        val result = withContext(Dispatchers.IO) { mixWavTracks(context, snapshot) }
+                        val mixedFile = withContext(Dispatchers.IO) {
+                            runCatching { renderRemixToWav(context, snapshot) }
+                        }
                         busy = false
-                        status = result.fold({ "Mix exported: $it" }, { "Export failed: ${it.message ?: "unsupported WAV format"}" })
+                        mixedFile.fold(
+                            onSuccess = { file ->
+                                status = "Preview playing. Your original files are unchanged."
+                                previewing = true
+                                previewJob = scope.launch(Dispatchers.IO) {
+                                    try {
+                                        playWavPreview(context, file) { player -> activeAudioTrack = player }
+                                    } catch (error: Throwable) {
+                                        withContext(Dispatchers.Main) {
+                                            status = "Preview failed: ${error.message ?: "audio playback error"}"
+                                        }
+                                    } finally {
+                                        withContext(Dispatchers.Main) {
+                                            activeAudioTrack = null
+                                            previewing = false
+                                            previewJob = null
+                                        }
+                                        file.delete()
+                                    }
+                                }
+                            },
+                            onFailure = { status = "Could not create preview: ${it.message ?: "unsupported audio"}" }
+                        )
                     }
-                }, onDismissedWithoutReward = { status = "Reward not completed. Export was not started." })
-                if (!started) status = "Rewarded ad is loading. Tap Export again when ready."
+                }
             },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text(if (busy) "MIXING…" else "▶ Watch Ad & Export") }
-        Text("Complete the rewarded ad to export your simultaneous mix as a WAV file.", fontSize = 11.sp)
-        Text(status, fontSize = 12.sp)
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(10.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18385F))
+        ) {
+            Text(if (previewing) "■  STOP PREVIEW" else if (busy) "PREPARING…" else "▶  PREVIEW MIX", fontWeight = FontWeight.Bold)
+        }
+
+        Button(
+            enabled = tracks.isNotEmpty() && !busy,
+            onClick = {
+                stopPreview()
+                val host = activity
+                if (host == null) {
+                    status = "Unable to show the rewarded ad."
+                    return@Button
+                }
+                val snapshot = tracks.map { it.copy() }
+                val started = LinkTubeAds.showRewarded(
+                    host,
+                    onRewardEarned = { _, _ ->
+                        busy = true
+                        status = "Decoding tracks and exporting the WAV mix…"
+                        scope.launch {
+                            val result = withContext(Dispatchers.IO) {
+                                exportRemixToDownloads(context, snapshot)
+                            }
+                            busy = false
+                            status = result.fold(
+                                { "Mix exported successfully: $it" },
+                                { "Export failed: ${it.message ?: "unsupported audio"}" }
+                            )
+                        }
+                    },
+                    onDismissedWithoutReward = {
+                        status = "Reward not completed. Remix export was not started."
+                    }
+                )
+                if (!started) status = "Rewarded ad is loading. Tap WATCH TO REMIX again when it is ready."
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = AudioToolBlue)
+        ) {
+            Text(if (busy) "MIXING…" else "▶  WATCH TO REMIX", fontWeight = FontWeight.ExtraBold)
+        }
+
+        Surface(color = AudioToolPanel, shape = RoundedCornerShape(12.dp)) {
+            Text(status, modifier = Modifier.fillMaxWidth().padding(12.dp), color = AudioToolMuted, fontSize = 11.sp)
+        }
+        Text(
+            "Inputs: audio formats supported by this Android device. Mix output: stereo WAV, 44.1 kHz, 16-bit PCM. Each track can have its own start time, trim and volume.",
+            color = AudioToolMuted,
+            fontSize = 10.sp
+        )
+        Text("Export location: Downloads/LinkTube", color = AudioToolMuted, fontSize = 10.sp)
     }
 }
 
-private data class PcmWav(val sampleRate: Int, val channels: Int, val samples: ShortArray)
+@Composable
+private fun RemixSlider(
+    label: String,
+    value: Float,
+    valueRange: ClosedFloatingPointRange<Float>,
+    onValueChange: (Float) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(0.dp)) {
+        Text(label, color = AudioToolMuted, fontSize = 10.sp)
+        Slider(
+            value = value.coerceIn(valueRange.start, valueRange.endInclusive),
+            onValueChange = onValueChange,
+            valueRange = valueRange
+        )
+    }
+}
 
-private fun mixWavTracks(context: Context, tracks: List<RemixTrack>): Result<String> = runCatching {
-    require(tracks.isNotEmpty()) { "Add at least one track" }
-    val decoded = tracks.map { track ->
-        val input = context.contentResolver.openInputStream(track.uri) ?: error("Cannot open ${track.name}")
-        input.use { parsePcmWav(it.readBytes()) }
-    }
-    val rate = decoded.first().sampleRate
-    val channels = decoded.first().channels
-    require(decoded.all { it.sampleRate == rate && it.channels == channels }) { "All WAV tracks must use the same sample rate and channel count" }
-    require(channels in 1..2) { "Only mono and stereo WAV files are supported" }
-    val frames = decoded.indices.maxOf { i ->
-        val trimStart = (tracks[i].trimStartSeconds.coerceAtLeast(0f) * rate).toInt()
-        val totalFrames = decoded[i].samples.size / channels
-        val trimEnd = if (tracks[i].trimEndSeconds > 0f) (tracks[i].trimEndSeconds * rate).toInt().coerceAtMost(totalFrames) else totalFrames
-        val available = max(0, trimEnd - trimStart)
-        (tracks[i].offsetSeconds.coerceAtLeast(0f) * rate).toInt() + available
-    }
-    require(frames > 0 && frames.toLong() * channels <= 80_000_000L) { "Mix is empty or too long" }
-    val mixed = FloatArray(frames * channels)
-    decoded.forEachIndexed { i, wav ->
-        val t = tracks[i]
-        val totalFrames = wav.samples.size / channels
-        val start = (t.trimStartSeconds.coerceAtLeast(0f) * rate).toInt().coerceAtMost(totalFrames)
-        val end = if (t.trimEndSeconds > 0f) (t.trimEndSeconds * rate).toInt().coerceAtMost(totalFrames) else totalFrames
-        val destStart = (t.offsetSeconds.coerceAtLeast(0f) * rate).toInt()
-        val count = min(max(0, end - start), frames - destStart)
-        for (frame in 0 until count) for (ch in 0 until channels) {
-            val src = wav.samples[(start + frame) * channels + ch].toInt() / 32768f
-            mixed[(destStart + frame) * channels + ch] += src * t.volume.coerceIn(0f, 1f)
+private fun renderRemixToWav(context: Context, tracks: List<RemixTrack>): File {
+    require(tracks.isNotEmpty()) { "Add at least one audio track." }
+    val pcmFiles = mutableListOf<Pair<RemixTrack, PcmAudioFile>>()
+    val destination = File(context.cacheDir, "linktube_remix_${UUID.randomUUID()}.wav")
+    try {
+        tracks.forEach { track ->
+            val raw = File(context.cacheDir, "linktube_track_${UUID.randomUUID()}.pcm")
+            val decoded = decodeAudioToPcmFile(context, track.uri, raw)
+            require(decoded.frames > 0L) { "${track.name} contains no audio." }
+            pcmFiles.add(track to decoded)
         }
+
+        data class MixRange(
+            val track: RemixTrack,
+            val pcm: PcmAudioFile,
+            val trimStart: Long,
+            val trimEnd: Long,
+            val offset: Long,
+            val outputFrames: Long
+        )
+
+        val ranges = pcmFiles.map { (track, pcm) ->
+            val endSeconds = if (track.trimEndSeconds > 0f) {
+                min(track.trimEndSeconds.toDouble(), pcm.frames.toDouble() / pcm.sampleRate)
+            } else {
+                pcm.frames.toDouble() / pcm.sampleRate
+            }
+            val startSeconds = track.trimStartSeconds.toDouble().coerceIn(0.0, endSeconds)
+            val trimStart = (startSeconds * pcm.sampleRate).toLong().coerceIn(0L, pcm.frames)
+            val trimEnd = (endSeconds * pcm.sampleRate).toLong().coerceIn(trimStart, pcm.frames)
+            require(trimEnd > trimStart) { "${track.name}: trim range is empty." }
+            val outputFrames = ceil((trimEnd - trimStart).toDouble() * MIX_OUTPUT_SAMPLE_RATE / pcm.sampleRate).toLong()
+            val offset = (track.offsetSeconds.coerceAtLeast(0f) * MIX_OUTPUT_SAMPLE_RATE).toLong()
+            MixRange(track, pcm, trimStart, trimEnd, offset, outputFrames)
+        }
+        val totalFrames = ranges.maxOf { it.offset + it.outputFrames }
+        require(totalFrames > 0L) { "The mix is empty." }
+        require(totalFrames <= MIX_OUTPUT_SAMPLE_RATE.toLong() * MIX_MAX_DURATION_SECONDS) {
+            "The combined mix exceeds the 10-minute export limit."
+        }
+        val dataBytes = totalFrames * 2L * 2L
+        require(dataBytes <= Int.MAX_VALUE.toLong()) { "The WAV output is too large." }
+
+        val randomFiles = ranges.map { RandomAccessFile(it.pcm.file, "r") }
+        try {
+            BufferedOutputStream(FileOutputStream(destination)).use { output ->
+                writeWavHeader(output, MIX_OUTPUT_SAMPLE_RATE, 2, dataBytes.toInt())
+                val blockFrames = 2048
+                var blockStart = 0L
+                while (blockStart < totalFrames) {
+                    val count = min(blockFrames.toLong(), totalFrames - blockStart).toInt()
+                    val mix = FloatArray(count * 2)
+
+                    ranges.forEachIndexed { rangeIndex, range ->
+                        val blockEnd = blockStart + count
+                        val destinationStart = max(blockStart, range.offset)
+                        val destinationEnd = min(blockEnd, range.offset + range.outputFrames)
+                        if (destinationEnd > destinationStart && range.track.volume > 0f) {
+                            val firstOutputFrame = destinationStart - range.offset
+                            val lastOutputFrame = destinationEnd - range.offset - 1L
+                            val ratio = range.pcm.sampleRate.toDouble() / MIX_OUTPUT_SAMPLE_RATE
+                            val firstSource = (range.trimStart + firstOutputFrame * ratio).toLong()
+                                .coerceIn(range.trimStart, range.trimEnd - 1L)
+                            val lastSource = ceil(range.trimStart + lastOutputFrame * ratio).toLong()
+                                .coerceIn(firstSource, range.trimEnd - 1L)
+                            val readStart = firstSource
+                            val readFrames = (lastSource - readStart + 1L).toInt()
+                            val byteCount = readFrames * range.pcm.channels * 2
+                            val sourceBytes = ByteArray(byteCount)
+                            val file = randomFiles[rangeIndex]
+                            file.seek(readStart * range.pcm.channels * 2L)
+                            file.readFully(sourceBytes)
+                            val sourceSamples = ByteBuffer.wrap(sourceBytes).order(ByteOrder.LITTLE_ENDIAN)
+
+                            fun sampleAt(frame: Long, channel: Int): Float {
+                                val local = (frame - readStart).toInt()
+                                val sourceChannel = if (range.pcm.channels == 1) 0 else channel.coerceAtMost(range.pcm.channels - 1)
+                                return sourceSamples.getShort((local * range.pcm.channels + sourceChannel) * 2).toInt() / 32768f
+                            }
+
+                            var outputFrame = destinationStart
+                            while (outputFrame < destinationEnd) {
+                                val relativeOutput = outputFrame - range.offset
+                                val sourcePosition = range.trimStart + relativeOutput * ratio
+                                val low = floor(sourcePosition).toLong().coerceIn(range.trimStart, range.trimEnd - 1L)
+                                val high = min(low + 1L, range.trimEnd - 1L)
+                                val fraction = (sourcePosition - low).toFloat().coerceIn(0f, 1f)
+                                val left = sampleAt(low, 0) * (1f - fraction) + sampleAt(high, 0) * fraction
+                                val right = sampleAt(low, 1) * (1f - fraction) + sampleAt(high, 1) * fraction
+                                val outputIndex = ((outputFrame - blockStart) * 2L).toInt()
+                                mix[outputIndex] += left * range.track.volume
+                                mix[outputIndex + 1] += right * range.track.volume
+                                outputFrame++
+                            }
+                        }
+                    }
+
+                    val outputBytes = ByteBuffer.allocate(count * 4).order(ByteOrder.LITTLE_ENDIAN)
+                    for (sample in mix) {
+                        outputBytes.putShort((sample.coerceIn(-1f, 1f) * 32767f).toInt().toShort())
+                    }
+                    output.write(outputBytes.array())
+                    blockStart += count
+                }
+                output.flush()
+            }
+        } finally {
+            randomFiles.forEach { runCatching { it.close() } }
+        }
+        return destination
+    } catch (error: Throwable) {
+        destination.delete()
+        throw error
+    } finally {
+        pcmFiles.forEach { (_, pcm) -> pcm.file.delete() }
     }
-    val pcm = ShortArray(mixed.size) { i -> (mixed[i].coerceIn(-1f, 1f) * 32767f).toInt().toShort() }
-    val temp = File(context.cacheDir, "linktube_mix_${System.currentTimeMillis()}.wav")
-    FileOutputStream(temp).use { writeWav(it, pcm, rate, channels) }
+}
+
+private fun exportRemixToDownloads(context: Context, tracks: List<RemixTrack>): Result<String> = runCatching {
+    val mixed = renderRemixToWav(context, tracks)
     val name = "LinkTube_Remix_${System.currentTimeMillis()}.wav"
-    saveIntoDownloads(context, temp, name, "audio/wav")
-    temp.delete()
+    try {
+        saveAudioToolFile(context, mixed, name, "audio/wav")
+    } finally {
+        mixed.delete()
+    }
     name
 }
 
-private fun parsePcmWav(bytes: ByteArray): PcmWav {
-    require(bytes.size >= 44 && String(bytes, 0, 4) == "RIFF" && String(bytes, 8, 4) == "WAVE") { "Not a WAV file" }
-    val buffer = ByteBuffer.wrap(bytes).order(ByteOrder.LITTLE_ENDIAN)
-    var offset = 12
-    var channels = 0
-    var rate = 0
-    var bits = 0
-    var format = 0
-    var dataOffset = -1
-    var dataSize = 0
-    while (offset + 8 <= bytes.size) {
-        val id = String(bytes, offset, 4)
-        val size = buffer.getInt(offset + 4).coerceAtLeast(0)
-        val body = offset + 8
-        if (body + size > bytes.size) break
-        when (id) {
-            "fmt " -> {
-                format = buffer.getShort(body).toInt() and 0xffff
-                channels = buffer.getShort(body + 2).toInt() and 0xffff
-                rate = buffer.getInt(body + 4)
-                bits = buffer.getShort(body + 14).toInt() and 0xffff
+private suspend fun playWavPreview(
+    context: Context,
+    file: File,
+    onTrackReady: (AudioTrack) -> Unit
+) {
+    val info = readWavHeader(file)
+    val channelMask = if (info.channels == 1) AudioFormat.CHANNEL_OUT_MONO else AudioFormat.CHANNEL_OUT_STEREO
+    val minBuffer = AudioTrack.getMinBufferSize(
+        info.sampleRate,
+        channelMask,
+        AudioFormat.ENCODING_PCM_16BIT
+    ).coerceAtLeast(16 * 1024)
+    val player = AudioTrack.Builder()
+        .setAudioAttributes(
+            AudioAttributes.Builder()
+                .setUsage(AudioAttributes.USAGE_MEDIA)
+                .setContentType(AudioAttributes.CONTENT_TYPE_MUSIC)
+                .build()
+        )
+        .setAudioFormat(
+            AudioFormat.Builder()
+                .setEncoding(AudioFormat.ENCODING_PCM_16BIT)
+                .setSampleRate(info.sampleRate)
+                .setChannelMask(channelMask)
+                .build()
+        )
+        .setBufferSizeInBytes(minBuffer * 2)
+        .setTransferMode(AudioTrack.MODE_STREAM)
+        .build()
+    onTrackReady(player)
+    try {
+        player.play()
+        BufferedInputStream(FileInputStream(file)).use { input ->
+            input.skipFully(info.dataOffset.toLong())
+            val block = ByteArray(16 * 1024)
+            while (currentCoroutineContext().isActive) {
+                val read = input.read(block)
+                if (read < 0) break
+                val aligned = read - read % (info.channels * 2)
+                var offset = 0
+                while (offset < aligned && currentCoroutineContext().isActive) {
+                    val written = player.write(block, offset, aligned - offset, AudioTrack.WRITE_BLOCKING)
+                    if (written < 0) error("Audio preview stopped unexpectedly (code $written).")
+                    offset += written
+                }
             }
-            "data" -> { dataOffset = body; dataSize = size; break }
         }
-        offset = body + size + (size and 1)
+        while (
+            currentCoroutineContext().isActive &&
+            player.playbackHeadPosition.toLong() < info.frames
+        ) {
+            delay(80)
+        }
+    } finally {
+        runCatching { player.pause() }
+        runCatching { player.flush() }
+        runCatching { player.stop() }
+        runCatching { player.release() }
     }
-    require(format == 1 && bits == 16 && channels in 1..2 && rate > 0 && dataOffset >= 0) { "Use 16-bit PCM WAV (mono or stereo)" }
-    val count = dataSize / 2
-    val samples = ShortArray(count) { buffer.getShort(dataOffset + it * 2) }
-    return PcmWav(rate, channels, samples)
 }
 
-private fun writeWav(out: OutputStream, samples: ShortArray, rate: Int, channels: Int) {
-    val dataSize = samples.size * 2
-    fun writeInt(value: Int) { out.write(byteArrayOf(value.toByte(), (value shr 8).toByte(), (value shr 16).toByte(), (value shr 24).toByte())) }
-    fun writeShort(value: Int) { out.write(byteArrayOf(value.toByte(), (value shr 8).toByte())) }
-    out.write("RIFF".toByteArray()); writeInt(36 + dataSize); out.write("WAVE".toByteArray())
-    out.write("fmt ".toByteArray()); writeInt(16); writeShort(1); writeShort(channels)
-    writeInt(rate); writeInt(rate * channels * 2); writeShort(channels * 2); writeShort(16)
-    out.write("data".toByteArray()); writeInt(dataSize)
-    val buffer = ByteBuffer.allocate(8192).order(ByteOrder.LITTLE_ENDIAN)
-    samples.forEach { sample ->
-        if (buffer.remaining() < 2) { out.write(buffer.array(), 0, buffer.position()); buffer.clear() }
-        buffer.putShort(sample)
+private data class WavHeaderInfo(
+    val sampleRate: Int,
+    val channels: Int,
+    val frames: Long,
+    val dataOffset: Int
+)
+
+private fun readWavHeader(file: File): WavHeaderInfo {
+    RandomAccessFile(file, "r").use { input ->
+        require(input.length() >= 44L) { "The mix file is not a valid WAV." }
+        val header = ByteArray(44)
+        input.readFully(header)
+        val buffer = ByteBuffer.wrap(header).order(ByteOrder.LITTLE_ENDIAN)
+        require(String(header, 0, 4) == "RIFF" && String(header, 8, 4) == "WAVE") { "The mix file is not a WAV." }
+        val channels = buffer.getShort(22).toInt() and 0xFFFF
+        val sampleRate = buffer.getInt(24)
+        val bits = buffer.getShort(34).toInt() and 0xFFFF
+        val dataSize = buffer.getInt(40).toLong() and 0xFFFFFFFFL
+        require(channels in 1..2 && bits == 16 && sampleRate > 0) { "Unsupported WAV preview format." }
+        return WavHeaderInfo(sampleRate, channels, dataSize / (channels * 2L), 44)
     }
-    if (buffer.position() > 0) out.write(buffer.array(), 0, buffer.position())
 }
 
-private fun saveIntoDownloads(context: Context, source: File, displayName: String, mime: String) {
+private fun writeWavHeader(out: OutputStream, sampleRate: Int, channels: Int, dataSize: Int) {
+    fun writeInt(value: Int) {
+        out.write(byteArrayOf(
+            value.toByte(),
+            (value shr 8).toByte(),
+            (value shr 16).toByte(),
+            (value shr 24).toByte()
+        ))
+    }
+    fun writeShort(value: Int) {
+        out.write(byteArrayOf(value.toByte(), (value shr 8).toByte()))
+    }
+    out.write("RIFF".toByteArray())
+    writeInt(36 + dataSize)
+    out.write("WAVE".toByteArray())
+    out.write("fmt ".toByteArray())
+    writeInt(16)
+    writeShort(1)
+    writeShort(channels)
+    writeInt(sampleRate)
+    writeInt(sampleRate * channels * 2)
+    writeShort(channels * 2)
+    writeShort(16)
+    out.write("data".toByteArray())
+    writeInt(dataSize)
+}
+
+private data class DecodedAudioDuration(val seconds: Float)
+
+private fun probeAudioDurationSeconds(context: Context, uri: Uri): Float? = runCatching {
+    val extractor = MediaExtractor()
+    try {
+        extractor.setDataSource(context, uri, null)
+        for (index in 0 until extractor.trackCount) {
+            val format = extractor.getTrackFormat(index)
+            if (format.getString(MediaFormat.KEY_MIME).orEmpty().startsWith("audio/")) {
+                val durationUs = format.safeLong(MediaFormat.KEY_DURATION, 0L)
+                if (durationUs > 0L) return@runCatching (durationUs / 1_000_000f).coerceAtMost(3600f)
+            }
+        }
+        null
+    } finally {
+        extractor.release()
+    }
+}.getOrNull()
+
+private fun queryDisplayName(context: Context, uri: Uri): String {
+    val name = runCatching {
+        context.contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { cursor ->
+            if (cursor.moveToFirst()) {
+                val index = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+                if (index >= 0) cursor.getString(index) else null
+            } else null
+        }
+    }.getOrNull()
+    return name?.takeIf { it.isNotBlank() } ?: uri.lastPathSegment?.substringAfterLast('/') ?: "Audio file"
+}
+
+private fun formatSeconds(value: Float): String {
+    val seconds = value.toInt().coerceAtLeast(0)
+    return String.format(Locale.US, "%02d:%02d", seconds / 60, seconds % 60)
+}
+
+private fun MediaFormat.safeInt(key: String, fallback: Int): Int =
+    runCatching { getInteger(key) }.getOrDefault(fallback)
+
+private fun MediaFormat.safeLong(key: String, fallback: Long): Long =
+    runCatching { getLong(key) }.getOrDefault(fallback)
+
+private fun InputStream.skipFully(count: Long) {
+    var remaining = count
+    while (remaining > 0L) {
+        val skipped = skip(remaining)
+        if (skipped <= 0L) {
+            if (read() < 0) break
+            remaining--
+        } else {
+            remaining -= skipped
+        }
+    }
+}
+
+private fun saveAudioToolFile(context: Context, source: File, displayName: String, mime: String) {
     if (Build.VERSION.SDK_INT >= 29) {
         val values = ContentValues().apply {
             put(MediaStore.MediaColumns.DISPLAY_NAME, displayName)
@@ -312,20 +1068,20 @@ private fun saveIntoDownloads(context: Context, source: File, displayName: Strin
             put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS + "/LinkTube")
         }
         val uri = context.contentResolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, values)
-            ?: error("Cannot create output file")
+            ?: error("Could not create the output file in Downloads/LinkTube.")
         try {
             context.contentResolver.openOutputStream(uri)?.use { output ->
-                FileInputStream(source).use { it.copyTo(output) }
-            } ?: error("Cannot write output file")
+                FileInputStream(source).use { input -> input.copyTo(output) }
+            } ?: error("Could not write the output file.")
         } catch (error: Throwable) {
             context.contentResolver.delete(uri, null, null)
             throw error
         }
     } else {
         val folder = File(context.getExternalFilesDir(Environment.DIRECTORY_MUSIC), "LinkTube")
-        if (!folder.exists() && !folder.mkdirs()) error("Cannot create LinkTube output folder")
+        if (!folder.exists() && !folder.mkdirs()) error("Could not create LinkTube's output folder.")
         File(folder, displayName).outputStream().use { output ->
-            FileInputStream(source).use { it.copyTo(output) }
+            FileInputStream(source).use { input -> input.copyTo(output) }
         }
     }
 }
