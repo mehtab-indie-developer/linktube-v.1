@@ -1964,7 +1964,7 @@ private fun LinkTubeHeader(
     onMenu: () -> Unit,
     isShorts: Boolean = false
 ) {
-    Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
+    Surface(color = LinkTubeAppTheme.surfaceElevated, shadowElevation = 2.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -1979,12 +1979,22 @@ private fun LinkTubeHeader(
                     modifier = Modifier.size(27.dp)
                 )
             }
-            Image(
-                painter = painterResource(R.drawable.linktube_wordmark),
-                contentDescription = "LinkTube",
-                modifier = Modifier.width(158.dp).height(42.dp),
-                contentScale = ContentScale.Fit
-            )
+            Row(
+                modifier = Modifier.padding(start = 2.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Image(
+                    painter = painterResource(R.drawable.linktube_logo),
+                    contentDescription = "LinkTube logo",
+                    modifier = Modifier.size(35.dp).clip(RoundedCornerShape(9.dp)),
+                    contentScale = ContentScale.Crop
+                )
+                Spacer(Modifier.width(7.dp))
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Link", color = LinkBlue, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                    Text("Tube", color = LinkRed, fontSize = 20.sp, fontWeight = FontWeight.Black)
+                }
+            }
             Spacer(modifier = Modifier.weight(1f))
             HeaderAction(Icons.Filled.Search, "Search", onSearch)
             Box {
@@ -2045,7 +2055,12 @@ private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
                     .clip(RoundedCornerShape(20.dp))
                     .background(
                         if (active) Brush.horizontalGradient(listOf(LinkRed, LinkBlue))
-                        else Brush.horizontalGradient(listOf(Color(0xFFF0F2F7), Color(0xFFEAEDF4)))
+                        else Brush.horizontalGradient(listOf(LinkTubeAppTheme.surfaceMuted, LinkTubeAppTheme.surfaceMuted))
+                    )
+                    .border(
+                        width = 1.dp,
+                        color = if (active) Color.Transparent else LinkTubeAppTheme.outline,
+                        shape = RoundedCornerShape(20.dp)
                     )
                     .clickable { onSelect(category) }
                     .padding(horizontal = 15.dp),
@@ -2195,12 +2210,13 @@ private fun LinkTubeHomeVideoCard(
     )
     Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(25.dp),
-        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (LinkTubeAppTheme.isDark) 0.dp else 3.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(7.dp),
+            modifier = Modifier.fillMaxWidth().padding(9.dp),
             verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
@@ -2208,12 +2224,12 @@ private fun LinkTubeHomeVideoCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).background(Color(0xFFE3EDFF), CircleShape),
+                    modifier = Modifier.size(40.dp).background(LinkTubeAppTheme.selectedSurface, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
-                        color = Color(0xFF0753B6),
+                        color = LinkBlue,
                         fontSize = 23.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
@@ -2223,7 +2239,7 @@ private fun LinkTubeHomeVideoCard(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             video.creator,
-                            color = Color(0xFF151B33),
+                            color = LinkTubeAppTheme.text,
                             fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
@@ -2241,7 +2257,7 @@ private fun LinkTubeHomeVideoCard(
                     }
                     Text(
                         displayTitle,
-                        color = Color(0xFF596174),
+                        color = LinkTubeAppTheme.mutedText,
                         fontSize = 13.sp,
                         fontWeight = FontWeight.SemiBold,
                         maxLines = 1,
@@ -2266,14 +2282,14 @@ private fun LinkTubeHomeVideoCard(
                             Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
                         Spacer(Modifier.width(4.dp))
-                        Text("YouTube", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("YouTube", color = LinkTubeAppTheme.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Text("★★★★★", color = Color(0xFFFFA800), fontSize = 15.sp, lineHeight = 16.sp)
                 }
             }
             Text(
                 displayTitle,
-                color = Color(0xFF151B33),
+                color = LinkTubeAppTheme.text,
                 fontSize = 18.sp,
                 lineHeight = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -2362,15 +2378,15 @@ private fun LinkTubeHomeVideoCard(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
-                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFB9C1D3)))
+                Box(Modifier.weight(1f).height(1.dp).background(LinkTubeAppTheme.outline))
                 Text(
                     "High Quality • YouTube Video",
-                    color = Color(0xFF7B8499),
+                    color = LinkTubeAppTheme.mutedText,
                     fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1
                 )
-                Box(Modifier.weight(1f).height(1.dp).background(Color(0xFFB9C1D3)))
+                Box(Modifier.weight(1f).height(1.dp).background(LinkTubeAppTheme.outline))
             }
         }
     }
@@ -2391,8 +2407,9 @@ private fun LinkTubeVideoCard(
     Card(
         modifier = if (cardClickable) Modifier.fillMaxWidth().clickable { onVideoClick(video) } else Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
+        elevation = CardDefaults.cardElevation(defaultElevation = if (LinkTubeAppTheme.isDark) 0.dp else 2.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
         Column {
             Box(
@@ -2563,7 +2580,8 @@ private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit)
         modifier = Modifier
             .size(27.dp)
             .clip(CircleShape)
-            .background(Color(0xFFF1F4F8))
+            .background(LinkTubeAppTheme.surfaceMuted)
+            .border(1.dp, LinkTubeAppTheme.outline, CircleShape)
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
