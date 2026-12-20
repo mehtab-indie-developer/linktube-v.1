@@ -2936,30 +2936,30 @@ private fun LinkTubeWatchPage(
             }
         }
 
-        BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+        // YouTube-style responsive player: always fills the available screen width
+        // inside a standard 16:9 frame. The provider/native player fits the source
+        // video inside this frame, preserving its original ratio without stretching.
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
-            val containerRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else video.aspectRatio
-            val fittedPlayerModifier = if (video.aspectRatio >= containerRatio) {
-                Modifier.fillMaxWidth().aspectRatio(video.aspectRatio)
-            } else {
-                Modifier.fillMaxHeight().aspectRatio(video.aspectRatio)
-            }
             if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
-                    modifier = fittedPlayerModifier,
+                    modifier = Modifier.fillMaxSize(),
                     autoPlay = autoPlaySelectedVideo,
                     onAspectRatioDetected = onAspectRatioDetected
                 )
             } else {
-                Box(modifier = fittedPlayerModifier.background(Color.Black)) {
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                     Image(
                         painter = painterResource(video.thumbnail),
                         contentDescription = "${video.title} video poster",
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
+                        contentScale = ContentScale.Fit
                     )
                     Box(
                         modifier = Modifier.fillMaxSize().background(
