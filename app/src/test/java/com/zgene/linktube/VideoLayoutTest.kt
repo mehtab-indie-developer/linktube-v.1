@@ -8,22 +8,46 @@ import org.junit.Test
 
 class VideoLayoutTest {
     @Test
-    fun identifiesPortraitLinksByTheirVideoRoute() {
-        assertEquals(DEFAULT_SHORT_ASPECT_RATIO, videoAspectRatioHint("https://www.youtube.com/shorts/abc123"), 0.001f)
-        assertEquals(DEFAULT_SHORT_ASPECT_RATIO, videoAspectRatioHint("https://www.instagram.com/reel/abc123/"), 0.001f)
-        assertEquals(DEFAULT_SHORT_ASPECT_RATIO, videoAspectRatioHint("https://www.facebook.com/reel/12345/"), 0.001f)
-        assertEquals(DEFAULT_SHORT_ASPECT_RATIO, videoAspectRatioHint("https://www.tiktok.com/@creator/video/12345"), 0.001f)
-        assertEquals(DEFAULT_SHORT_ASPECT_RATIO, videoAspectRatioHint("https://mojapp.in/@creator/video/12345"), 0.001f)
-        assertEquals(DEFAULT_SHORT_ASPECT_RATIO, videoAspectRatioHint("https://share.myjosh.in/video/12345"), 0.001f)
+    fun identifiesPortraitYouTubeShortsOnly() {
+        assertEquals(
+            DEFAULT_SHORT_ASPECT_RATIO,
+            videoAspectRatioHint("https://www.youtube.com/shorts/aqz-KE-bpKQ"),
+            0.001f
+        )
+        assertEquals(
+            DEFAULT_VIDEO_ASPECT_RATIO,
+            videoAspectRatioHint("https://youtu.be/aqz-KE-bpKQ"),
+            0.001f
+        )
     }
 
     @Test
-    fun keepsRegularAndUnknownVideoLinksLandscapeByDefault() {
-        assertEquals(DEFAULT_VIDEO_ASPECT_RATIO, videoAspectRatioHint("https://youtu.be/YE7VzlLtp-4"), 0.001f)
-        assertEquals(DEFAULT_VIDEO_ASPECT_RATIO, videoAspectRatioHint("https://www.facebook.com/creator/videos/12345"), 0.001f)
-        assertEquals(DEFAULT_VIDEO_ASPECT_RATIO, videoAspectRatioHint("https://vimeo.com/76979871"), 0.001f)
-        assertEquals(DEFAULT_VIDEO_ASPECT_RATIO, videoAspectRatioHint("https://www.reddit.com/r/example/comments/abc/post/"), 0.001f)
-        assertEquals(DEFAULT_VIDEO_ASPECT_RATIO, videoAspectRatioHint("https://www.twitch.tv/videos/12345"), 0.001f)
+    fun treatsAllNonYouTubeLinksAsUnsupportedLandscapeDefaults() {
+        assertEquals(
+            DEFAULT_VIDEO_ASPECT_RATIO,
+            videoAspectRatioHint("https://www.instagram.com/reel/abc123/"),
+            0.001f
+        )
+        assertEquals(
+            DEFAULT_VIDEO_ASPECT_RATIO,
+            videoAspectRatioHint("https://www.facebook.com/reel/12345/"),
+            0.001f
+        )
+        assertEquals(
+            DEFAULT_VIDEO_ASPECT_RATIO,
+            videoAspectRatioHint("https://www.tiktok.com/@creator/video/12345"),
+            0.001f
+        )
+        assertEquals(
+            DEFAULT_VIDEO_ASPECT_RATIO,
+            videoAspectRatioHint("https://mojapp.in/@creator/video/12345"),
+            0.001f
+        )
+        assertEquals(
+            DEFAULT_VIDEO_ASPECT_RATIO,
+            videoAspectRatioHint("https://vimeo.com/76979871"),
+            0.001f
+        )
         assertEquals(DEFAULT_VIDEO_ASPECT_RATIO, videoAspectRatioHint("not a url"), 0.001f)
         assertEquals(DEFAULT_VIDEO_ASPECT_RATIO, videoAspectRatioHint(null), 0.001f)
     }
