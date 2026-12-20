@@ -1123,12 +1123,22 @@ private fun LinkTubeRoot() {
                     drawerContainerColor = LinkTubeAppTheme.surface
                 ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
-                        Image(
-                            painter = painterResource(R.drawable.linktube_wordmark),
-                            contentDescription = "LinkTube",
-                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp).height(48.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Image(
+                                painter = painterResource(R.drawable.linktube_logo),
+                                contentDescription = "LinkTube logo",
+                                modifier = Modifier.size(38.dp).clip(RoundedCornerShape(9.dp)),
+                                contentScale = ContentScale.Crop
+                            )
+                            Spacer(Modifier.width(9.dp))
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("Link", color = LinkBlue, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                                Text("Tube", color = LinkRed, fontSize = 22.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
                         listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
@@ -3750,7 +3760,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
             Triple("Features", Icons.Filled.Apps, "Open")
         }
     )
-    NavigationBar(containerColor = LinkTubeAppTheme.surface, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
+    NavigationBar(containerColor = LinkTubeAppTheme.surface, tonalElevation = 0.dp, windowInsets = WindowInsets.navigationBars) {
         items.forEach { (label, icon, route) ->
             NavigationBarItem(
                 selected = selected == route,
@@ -3767,7 +3777,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
                 colors = NavigationBarItemDefaults.colors(
                     selectedIconColor = LinkBlue,
                     selectedTextColor = LinkBlue,
-                    indicatorColor = Color(0xFFEAF0FF),
+                    indicatorColor = if (LinkTubeAppTheme.isDark) Color(0xFF214A79) else Color(0xFFEAF0FF),
                     unselectedIconColor = Muted,
                     unselectedTextColor = Muted
                 )
