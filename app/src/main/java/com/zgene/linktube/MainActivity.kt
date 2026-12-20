@@ -1129,7 +1129,7 @@ private fun LinkTubeRoot() {
                 ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
                         LinkTubeOfficialLogo(
-                            modifier = Modifier.size(58.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
+                            modifier = Modifier.width(154.dp).height(48.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
                         listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
@@ -1790,14 +1790,14 @@ internal fun LinkTubeOfficialLogo(
                 outlineProvider = ViewOutlineProvider.BACKGROUND
                 clipToOutline = true
 
-                val logoDrawable = context.getDrawable(R.drawable.linktube_mark)
+                val logoDrawable = context.getDrawable(R.drawable.linktube_official_logo)
                 if (logoDrawable != null) {
                     setImageDrawable(logoDrawable)
                     (logoDrawable as? android.graphics.drawable.Animatable)?.start()
                 }
             }
         },
-        modifier = modifier
+        modifier = modifier.clip(RoundedCornerShape(cornerRadiusDp.dp))
     )
 }
 
@@ -1823,7 +1823,8 @@ private fun LinkTubeIntro() {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
             LinkTubeOfficialLogo(
                 modifier = Modifier
-                    .size(236.dp)
+                    .width(276.dp)
+                    .height(104.dp)
                     .graphicsLayer {
                         scaleX = logoScale.value
                         scaleY = logoScale.value
@@ -1871,7 +1872,7 @@ private fun LinkTubeHeader(
                     modifier = Modifier.size(27.dp)
                 )
             }
-            LinkTubeOfficialLogo(modifier = Modifier.size(54.dp))
+            LinkTubeOfficialLogo(modifier = Modifier.width(126.dp).height(44.dp))
             Spacer(modifier = Modifier.weight(1f))
             HeaderAction(Icons.Filled.Search, "Search", onSearch)
             Box {
@@ -2574,7 +2575,7 @@ private fun LinkTubeWatchPage(
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
                 }
-                LinkTubeOfficialLogo(modifier = Modifier.size(50.dp))
+                LinkTubeOfficialLogo(modifier = Modifier.width(126.dp).height(42.dp))
                 Spacer(modifier = Modifier.weight(1f))
                 Text("WATCH", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
