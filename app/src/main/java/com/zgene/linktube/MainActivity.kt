@@ -5,6 +5,8 @@ import android.app.DownloadManager
 import android.os.Environment
 import android.widget.Toast
 import android.widget.ImageView
+import android.graphics.drawable.GradientDrawable
+import android.view.ViewOutlineProvider
 import android.content.Intent
 import android.net.Uri
 import android.net.ConnectivityManager
@@ -1758,12 +1760,26 @@ private fun LinkTubeRoot() {
 }
 
 @Composable
-private fun LinkTubeOfficialLogo(modifier: Modifier = Modifier) {
+private fun LinkTubeOfficialLogo(
+    modifier: Modifier = Modifier,
+    cornerRadiusDp: Float = 13f
+) {
     AndroidView(
         factory = { context ->
             ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "Official LinkTube logo"
+
+                // Round only the rendered image boundary. Keep the original LinkTube artwork intact.
+                val radiusPx = cornerRadiusDp * resources.displayMetrics.density
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.RECTANGLE
+                    setColor(android.graphics.Color.TRANSPARENT)
+                    cornerRadius = radiusPx
+                }
+                outlineProvider = ViewOutlineProvider.BACKGROUND
+                clipToOutline = true
+
                 val logoDrawable = context.getDrawable(R.drawable.linktube_mark)
                 if (logoDrawable != null) {
                     setImageDrawable(logoDrawable)
@@ -1801,7 +1817,8 @@ private fun LinkTubeIntro() {
                     .graphicsLayer {
                         scaleX = logoScale.value
                         scaleY = logoScale.value
-                    }
+                    },
+                cornerRadiusDp = 25f
             )
             Spacer(modifier = Modifier.height(14.dp))
             AnimatedVisibility(
