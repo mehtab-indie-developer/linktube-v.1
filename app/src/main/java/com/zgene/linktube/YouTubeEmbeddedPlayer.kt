@@ -89,39 +89,113 @@ private fun attachVerticalSwipeNavigation(view: View, onVerticalSwipe: (Int) -> 
     var downX = 0f
     var downY = 0f
     var consumedSwipe = false
-    val touchSlop = (ViewConfiguration.get(view.context).scaledTouchSlop * 1.5f).coerceAtLeast(24f)
+    var doubleTapCandidate = false
+    var previousTapTime = 0L
+    var previousTapX = 0f
+    var previousTapY = 0f
+    val configuration = ViewConfiguration.get(view.context)
+    val touchSlop = (configuration.scaledTouchSlop * 1.5f).coerceAtLeast(24f)
+    val swipeThreshold = (touchSlop * 2f).coerceAtLeast(48f)
+    val doubleTapSlop = configuration.scaledDoubleTapSlop.toFloat()
+    val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong()
 
-    view.setOnTouchListener { _, event ->
+    view.setOnTouchListener { target, event ->
         when (event.actionMasked) {
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
                 consumedSwipe = false
-                false
+                val elapsed = event.eventTime - previousTapTime
+                val dx = event.x - previousTapX
+                val dy = event.y - previousTapY
+                doubleTapCandidate = previousTapTime > 0L &&
+                    elapsed in 1L..doubleTapTimeout &&
+                    dx * dx + dy * dy <= doubleTapSlop * doubleTapSlop
+                if (doubleTapCandidate) previousTapTime = 0L
+                true
             }
             MotionEvent.ACTION_MOVE -> {
-                if (consumedSwipe) {
-                    true
-                } else {
-                    val deltaX = event.x - downX
-                    val deltaY = event.y - downY
-                    if (abs(deltaY) > touchSlop && abs(deltaY) > abs(deltaX) * 1.2f) {
-                        consumedSwipe = true
-                        onVerticalSwipe(if (deltaY < 0f) 1 else -1)
-                        true
-                    } else {
-                        false
-                    }
+                val deltaX = event.x - downX
+                val deltaY = event.y - downY
+                if (!consumedSwipe &&
+                    abs(deltaY) > swipeThreshold &&
+                    abs(deltaY) > abs(deltaX) * 1.2f
+                ) {
+                    consumedSwipe = true
+                    doubleTapCandidate = false
+                    previousTapTime = 0L
+                    onVerticalSwipe(if (deltaY < 0f) 1 else -1)
                 }
+                true
             }
-            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
-                val handled = consumedSwipe
+            MotionEvent.ACTION_UP -> {
+                if (doubleTapCandidate && !consumedSwipe) {
+                    showShortsDoubleTapHeart(target)
+                    previousTapTime = 0L
+                } else if (!consumedSwipe) {
+                    previousTapTime = event.eventTime
+                    previousTapX = event.x
+                    previousTapY = event.y
+                }
                 consumedSwipe = false
-                handled
+                doubleTapCandidate = false
+                true
             }
-            else -> consumedSwipe
+            MotionEvent.ACTION_CANCEL -> {
+                consumedSwipe = false
+                doubleTapCandidate = false
+                true
+            }
+            else -> true
         }
     }
+}
+
+private fun showShortsDoubleTapHeart(playerView: View) {
+    val decor = playerView.parent as? ViewGroup ?: return
+    val density = playerView.resources.displayMetrics.density
+    val heartSize = (112f * density).toInt()
+    val playerLocation = IntArray(2)
+    val decorLocation = IntArray(2)
+    playerView.getLocationOnScreen(playerLocation)
+    decor.getLocationOnScreen(decorLocation)
+
+    val heart = android.widget.TextView(playerView.context).apply {
+        text = "♥"
+        setTextColor(android.graphics.Color.rgb(255, 49, 88))
+        textSize = 76f
+        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        gravity = android.view.Gravity.CENTER
+        setShadowLayer(18f * density, 0f, 4f * density, android.graphics.Color.BLACK)
+        alpha = 0f
+        scaleX = 0.45f
+        scaleY = 0.45f
+        elevation = 24f * density
+        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+    val params = android.widget.FrameLayout.LayoutParams(heartSize, heartSize).apply {
+        leftMargin = playerLocation[0] - decorLocation[0] + (playerView.width - heartSize) / 2
+        topMargin = playerLocation[1] - decorLocation[1] + (playerView.height - heartSize) / 2
+    }
+    decor.addView(heart, params)
+    heart.bringToFront()
+    heart.animate()
+        .alpha(1f)
+        .scaleX(1f)
+        .scaleY(1f)
+        .setDuration(110L)
+        .withEndAction {
+            heart.animate()
+                .alpha(0f)
+                .scaleX(1.45f)
+                .scaleY(1.45f)
+                .setDuration(430L)
+                .withEndAction {
+                    (heart.parent as? ViewGroup)?.removeView(heart)
+                }
+                .start()
+        }
+        .start()
 }
 
 private data class LinkTubeVideoTarget(
