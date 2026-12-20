@@ -110,23 +110,11 @@ private data class CreatePlatform(
 )
 
 private val videoSources = listOf(
-    CreatePlatform("YouTube", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033"),
-    CreatePlatform("Instagram", listOf("instagram.com"), "IG", "https://cdn.simpleicons.org/instagram/E4405F"),
-    CreatePlatform("Facebook", listOf("facebook.com", "fb.watch"), "f", "https://cdn.simpleicons.org/facebook/0866FF"),
-    CreatePlatform("TikTok", listOf("tiktok.com"), "TT", "https://cdn.simpleicons.org/tiktok/111111"),
-    CreatePlatform("X", listOf("x.com", "twitter.com"), "X", "https://cdn.simpleicons.org/x/111111"),
-    CreatePlatform("Vimeo", listOf("vimeo.com"), "V", "https://cdn.simpleicons.org/vimeo/1AB7EA"),
-    CreatePlatform("Reddit", listOf("reddit.com", "redd.it"), "R", "https://cdn.simpleicons.org/reddit/FF4500"),
-    CreatePlatform("Twitch", listOf("twitch.tv"), "T", "https://cdn.simpleicons.org/twitch/9146FF")
+    CreatePlatform("YouTube", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033")
 )
 
 private val reelSources = listOf(
-    CreatePlatform("YouTube Shorts", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033"),
-    CreatePlatform("Instagram Reels", listOf("instagram.com"), "IG", "https://cdn.simpleicons.org/instagram/E4405F"),
-    CreatePlatform("Facebook Reels", listOf("facebook.com", "fb.watch"), "f", "https://cdn.simpleicons.org/facebook/0866FF"),
-    CreatePlatform("TikTok", listOf("tiktok.com"), "TT", "https://cdn.simpleicons.org/tiktok/111111"),
-    CreatePlatform("Moj", listOf("mojapp.in"), "M", "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w256-h256"),
-    CreatePlatform("Josh", listOf("myjosh.in", "josh.com"), "J", "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w256-h256")
+    CreatePlatform("YouTube Shorts", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033")
 )
 
 private data class CreatorFollowLink(
