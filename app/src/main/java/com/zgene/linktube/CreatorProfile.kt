@@ -96,7 +96,6 @@ import coil.compose.AsyncImage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.storage.from
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
@@ -357,7 +356,7 @@ private suspend fun uploadLinkTubeProfileAvatar(
 
     val path = "$userId/profile-avatar.$extension"
     val bucket = client.storage.from("avatars")
-    bucket.upload(path, bytes, upsert = true)
+    bucket.upload(path, bytes) { upsert = true }
     return bucket.publicUrl(path)
 }
 
