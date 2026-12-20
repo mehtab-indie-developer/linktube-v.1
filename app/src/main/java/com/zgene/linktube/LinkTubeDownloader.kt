@@ -50,7 +50,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -516,7 +516,7 @@ private fun LinkTubeBlackHoleAnimation() {
             val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
             val outer = androidx.compose.ui.geometry.Size(size.width * 0.70f, size.height * 0.55f)
             val topLeft = androidx.compose.ui.geometry.Offset(c.x - outer.width / 2f, c.y - outer.height / 2f)
-            androidx.compose.ui.graphics.drawscope.rotate(rotation, pivot = c) {
+            rotate(rotation, pivot = c) {
                 drawOval(
                     brush = Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF236DCA), Color(0xFFFFC37B), Color(0xFFE95A30), Color.Transparent), center = c),
                     topLeft = topLeft,
@@ -533,7 +533,7 @@ private fun LinkTubeBlackHoleAnimation() {
                     style = Stroke(width = 4.dp.toPx())
                 )
             }
-            androidx.compose.ui.graphics.drawscope.rotate(counterRotation, pivot = c) {
+            rotate(counterRotation, pivot = c) {
                 val inner = androidx.compose.ui.geometry.Size(size.width * 0.48f, size.height * 0.34f)
                 drawOval(
                     brush = Brush.sweepGradient(listOf(Color.Transparent, Color(0xFF5AB8FF), Color(0xFFFFE0AC), Color(0xFFFF6F3D), Color.Transparent), center = c),
