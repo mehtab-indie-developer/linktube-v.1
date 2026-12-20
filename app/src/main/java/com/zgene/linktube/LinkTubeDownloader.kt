@@ -67,11 +67,11 @@ import java.net.HttpURLConnection
 import java.net.URL
 import java.util.Locale
 
-private val DownloaderBackground = Color(0xFFF7F8FC)
-private val DownloaderPanel = Color.White
+private val DownloaderBackground get() = LinkTubeAppTheme.background
+private val DownloaderPanel get() = LinkTubeAppTheme.surface
 private val DownloaderBlue = Color(0xFF075CE5)
-private val DownloaderText = Color(0xFF111827)
-private val DownloaderMuted = Color(0xFF687386)
+private val DownloaderText get() = LinkTubeAppTheme.text
+private val DownloaderMuted get() = LinkTubeAppTheme.mutedText
 
 private data class LinkTubeMediaCandidate(
     val url: String,
@@ -404,11 +404,11 @@ internal fun LinkTubeDownloaderScreen() {
             Text("AVAILABLE DOWNLOADS", color = DownloaderText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
             candidates.forEachIndexed { index, candidate ->
                 Surface(
-                    color = if (selectedUrl == candidate.url) Color(0xFFEAF1FF) else DownloaderPanel,
+                    color = if (selectedUrl == candidate.url) LinkTubeAppTheme.selectedSurface else DownloaderPanel,
                     shape = RoundedCornerShape(12.dp),
                     border = androidx.compose.foundation.BorderStroke(
                         1.dp,
-                        if (selectedUrl == candidate.url) Color(0xFF2674E8) else Color(0xFFE4E9F1)
+                        if (selectedUrl == candidate.url) Color(0xFF2674E8) else LinkTubeAppTheme.outline
                     )
                 ) {
                     Row(
@@ -448,7 +448,7 @@ internal fun LinkTubeDownloaderScreen() {
                     progress = { downloadProgress },
                     modifier = Modifier.fillMaxWidth(),
                     color = Color(0xFF38A1FF),
-                    trackColor = Color(0xFFE4E9F1)
+                    trackColor = LinkTubeAppTheme.outline
                 )
                 Text("${(downloadProgress * 100).toInt()}%  ·  ${pageStatus}", color = DownloaderMuted, fontSize = 11.sp)
             }
