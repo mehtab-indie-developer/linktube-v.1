@@ -507,9 +507,9 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    LaunchedEffect(gestureOverlay, isFullscreen.value, playerBounds.value) {
+    LaunchedEffect(gestureOverlay, isFullscreen.value, playerBounds.value, loadErrorState.value) {
         gestureOverlay?.visibility = when {
-            isFullscreen.value -> View.GONE
+            isFullscreen.value || loadErrorState.value != null -> View.GONE
             playerBounds.value == null -> View.INVISIBLE
             else -> View.VISIBLE
         }
