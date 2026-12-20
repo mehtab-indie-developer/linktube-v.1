@@ -56,6 +56,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.drawscope.withTransform
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.keyframes
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
@@ -1692,7 +1693,8 @@ private fun LinkTubeRoot() {
                                                 video = visible.first(),
                                                 availablePlatforms = availablePlatforms,
                                                 onPlatformClick = openPlatform,
-                                                onSelectClick = selectHomeVideo
+                                                onSelectClick = selectHomeVideo,
+                                                animateYouTubeLogo = true
                                             )
                                         }
                                     }
@@ -1714,7 +1716,8 @@ private fun LinkTubeRoot() {
                                             video = video,
                                             availablePlatforms = availablePlatforms,
                                             onPlatformClick = openPlatform,
-                                            onSelectClick = selectHomeVideo
+                                            onSelectClick = selectHomeVideo,
+                                            animateYouTubeLogo = true
                                         )
                                         if ((index + 1) % 3 == 0) {
                                             LinkTubeNativeAdCard()
@@ -2512,7 +2515,8 @@ private fun LinkTubeCurrentVideoCard(
     video: DemoVideo,
     availablePlatforms: List<LinkTubePlatform>,
     onPlatformClick: (LinkTubePlatform) -> Unit,
-    onSelectClick: (DemoVideo) -> Unit
+    onSelectClick: (DemoVideo) -> Unit,
+    animateYouTubeLogo: Boolean = false
 ) {
     val selectReflectionTransition = rememberInfiniteTransition()
     val selectReflectionProgress by selectReflectionTransition.animateFloat(
@@ -2591,13 +2595,20 @@ private fun LinkTubeCurrentVideoCard(
                         verticalAlignment = Alignment.CenterVertically,
                         horizontalArrangement = Arrangement.spacedBy(4.dp)
                     ) {
-                        AsyncImage(
-                            model = youtubePlatform.iconUrl,
-                            imageLoader = imageLoader,
-                            contentDescription = "YouTube logo",
-                            modifier = Modifier.size(29.dp),
-                            contentScale = ContentScale.Fit
-                        )
+                        if (animateYouTubeLogo) {
+                            LinkTubeHomeYouTubeLogo(
+                                iconUrl = youtubePlatform.iconUrl,
+                                imageLoader = imageLoader
+                            )
+                        } else {
+                            AsyncImage(
+                                model = youtubePlatform.iconUrl,
+                                imageLoader = imageLoader,
+                                contentDescription = "YouTube logo",
+                                modifier = Modifier.size(29.dp),
+                                contentScale = ContentScale.Fit
+                            )
+                        }
                         Text(
                             "YouTube",
                             color = Color(0xFF202124),
@@ -2722,6 +2733,41 @@ private fun LinkTubeCurrentVideoCard(
         }
     }
 }
+@Composable
+private fun LinkTubeHomeYouTubeLogo(
+    iconUrl: String,
+    imageLoader: ImageLoader
+) {
+    val bounceTransition = rememberInfiniteTransition(label = "home-youtube-logo-bounce")
+    val bounceOffset by bounceTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 0f,
+        animationSpec = infiniteRepeatable(
+            animation = keyframes {
+                durationMillis = 5_000
+                0f at 0
+                (-11f) at 110
+                0f at 235
+                (-5f) at 340
+                0f at 485
+                0f at 5_000
+            },
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "home-youtube-logo-bounce-offset"
+    )
+
+    AsyncImage(
+        model = iconUrl,
+        imageLoader = imageLoader,
+        contentDescription = "YouTube logo",
+        modifier = Modifier
+            .size(29.dp)
+            .graphicsLayer { translationY = bounceOffset },
+        contentScale = ContentScale.Fit
+    )
+}
+
 @Composable
 private fun LinkTubeHomePlatformIcon(
     platform: LinkTubePlatform,
