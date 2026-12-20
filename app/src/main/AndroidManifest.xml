@@ -26,6 +26,7 @@
             android:label="@string/app_name"
             android:launchMode="singleTop"
             android:hardwareAccelerated="true"
+            android:configChanges="orientation|screenSize|smallestScreenSize|keyboardHidden"
             android:theme="@style/Theme.Linktube">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
