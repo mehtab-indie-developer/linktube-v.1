@@ -2738,24 +2738,42 @@ private fun LinkTubeHomeYouTubeLogo(
     iconUrl: String,
     imageLoader: ImageLoader
 ) {
-    val bounceTransition = rememberInfiniteTransition(label = "home-youtube-logo-bounce")
-    val bounceOffset by bounceTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 0f,
-        animationSpec = infiniteRepeatable(
-            animation = keyframes {
-                durationMillis = 5_000
-                0f at 0
-                (-11f) at 110
-                0f at 235
-                (-5f) at 340
-                0f at 485
-                0f at 5_000
-            },
-            repeatMode = RepeatMode.Restart
-        ),
-        label = "home-youtube-logo-bounce-offset"
-    )
+    val bounce = remember { Animatable(0f) }
+
+    LaunchedEffect(bounce) {
+        while (true) {
+            // Pause for five seconds, then perform one visible two-stage bounce.
+            delay(5_000L)
+            bounce.animateTo(
+                targetValue = -26f,
+                animationSpec = tween(
+                    durationMillis = 170,
+                    easing = FastOutSlowInEasing
+                )
+            )
+            bounce.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = 220,
+                    easing = FastOutSlowInEasing
+                )
+            )
+            bounce.animateTo(
+                targetValue = -11f,
+                animationSpec = tween(
+                    durationMillis = 130,
+                    easing = FastOutSlowInEasing
+                )
+            )
+            bounce.animateTo(
+                targetValue = 0f,
+                animationSpec = tween(
+                    durationMillis = 180,
+                    easing = FastOutSlowInEasing
+                )
+            )
+        }
+    }
 
     AsyncImage(
         model = iconUrl,
@@ -2763,7 +2781,7 @@ private fun LinkTubeHomeYouTubeLogo(
         contentDescription = "YouTube logo",
         modifier = Modifier
             .size(29.dp)
-            .graphicsLayer { translationY = bounceOffset },
+            .graphicsLayer { translationY = bounce.value },
         contentScale = ContentScale.Fit
     )
 }
