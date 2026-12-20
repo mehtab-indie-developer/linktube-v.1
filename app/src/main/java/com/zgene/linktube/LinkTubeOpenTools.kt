@@ -87,16 +87,6 @@ private fun OpenToolCard(title: String, description: String, icon: ImageVector, 
     }
 }
 
-private fun OutputAdNotice(buttonText: String, detail: String) {
-    Column(Modifier.fillMaxWidth()) {
-        Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = OpenBlue, disabledContentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
-            Text(buttonText, fontWeight = FontWeight.Bold)
-        }
-        Text(detail, color = OpenMuted, fontSize = 11.sp, modifier = Modifier.padding(top = 8.dp))
-        Text("Output processing is being built. This button is not active yet.", color = OpenRed, fontSize = 11.sp)
-    }
-}
-
 @Composable
 private fun DownloaderToolInfo() {
     LinkTubeDownloaderScreen()
