@@ -283,6 +283,74 @@ internal object LinkTubeAds {
         }
         return showResult.isSuccess
     }
+
+    /**
+     * Reward-gated video selection. A selected video is unlocked only after
+     * AdMob has both granted the reward and dismissed the full-screen ad.
+     * Closing the ad early or a show failure never unlocks the video.
+     */
+    fun showRewardedAndWaitForDismissal(
+        activity: Activity,
+        onCompleted: () -> Unit,
+        onDismissedWithoutReward: () -> Unit = {}
+    ): Boolean {
+        val ad = rewardedAd
+        if (ad == null) {
+            loadRewarded(activity.applicationContext)
+            Toast.makeText(activity, "Rewarded ad is still loading. Please try again.", Toast.LENGTH_SHORT).show()
+            return false
+        }
+
+        rewardedAd = null
+        isRewardedAdReady = false
+
+        var earnedReward: Pair<Int, String>? = null
+        var adDismissed = false
+        var callbackHandled = false
+
+        fun finishIfReady() {
+            if (callbackHandled || !adDismissed) return
+            callbackHandled = true
+            if (earnedReward != null) {
+                onCompleted()
+            } else {
+                onDismissedWithoutReward()
+            }
+        }
+
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                adDismissed = true
+                finishIfReady()
+                loadRewarded(activity.applicationContext)
+            }
+
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                if (!callbackHandled) {
+                    callbackHandled = true
+                    onDismissedWithoutReward()
+                }
+                loadRewarded(activity.applicationContext)
+            }
+        }
+
+        val showResult = runCatching {
+            ad.show(activity) { rewardItem ->
+                earnedReward = rewardItem.amount to rewardItem.type
+                finishIfReady()
+            }
+        }
+
+        showResult.onFailure {
+            if (!callbackHandled) {
+                callbackHandled = true
+                onDismissedWithoutReward()
+            }
+            loadRewarded(activity.applicationContext)
+        }
+
+        return showResult.isSuccess
+    }
 }
 
 @Composable
