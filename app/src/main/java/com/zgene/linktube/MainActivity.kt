@@ -1847,7 +1847,7 @@ private fun LinkTubeRoot() {
                 }
 
                 // Floating platform launcher stays above bottom navigation on the Home experience.
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor") {
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
@@ -1855,85 +1855,28 @@ private fun LinkTubeRoot() {
                                 .padding(end = 14.dp, bottom = 14.dp),
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
-                            AnimatedVisibility(
-                                visible = platformPanelOpen,
-                                enter = slideInVertically(
-                                    initialOffsetY = { it },
-                                    animationSpec = tween(260)
-                                ) + fadeIn(tween(220)) + scaleIn(initialScale = 0.94f),
-                                exit = slideOutVertically(
-                                    targetOffsetY = { it },
-                                    animationSpec = tween(200)
-                                ) + fadeOut(tween(160)) + scaleOut(targetScale = 0.96f)
-                            ) {
-                                PlatformPanel(
-                                    platforms = platforms + customPlatforms,
-                                    onPlatform = { platform ->
-                                        platformPanelOpen = false
-                                        openPlatform(platform)
-                                    },
-                                    onAddPlatform = { name, url, iconUrl ->
-                                        val normalizedUrl = normalizeWebAddress(url)
-                                        if (name.isNotBlank() && normalizedUrl != null) {
-                                            customPlatforms.add(
-                                                LinkTubePlatform(
-                                                    name.trim(),
-                                                    Color(0xFF64748B),
-                                                    normalizedUrl,
-                                                    iconUrl ?: ""
-                                                )
-                                            )
-                                            val saved = JSONArray()
-                                            customPlatforms.forEach { item ->
-                                                saved.put(
-                                                    JSONObject()
-                                                        .put("name", item.name)
-                                                        .put("url", item.url)
-                                                        .put("iconUrl", item.iconUrl)
-                                                )
-                                            }
-                                            platformPrefs.edit().putString("items", saved.toString()).apply()
-                                        }
-                                    },
-                                    onOpenWeb = {
-                                        platformPanelOpen = false
-                                        browserPlatform = null
-                                        browserStartUrl = "https://www.google.com"
-                                        activeTab = "Open Web"
-                                    }
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.height(8.dp))
-
                             Surface(
-                                modifier = Modifier
-                                    .size(58.dp)
-                                    .clickable { platformPanelOpen = !platformPanelOpen },
+                                modifier = Modifier.size(58.dp).clickable {
+                                    platformPanelOpen = false
+                                    openPlatform(platforms.first())
+                                },
                                 shape = CircleShape,
-                                color = Color.Transparent,
+                                color = Color.White,
                                 shadowElevation = 12.dp
                             ) {
                                 Box(
-                                    modifier = Modifier
-                                        .fillMaxSize()
-                                        .background(Brush.linearGradient(listOf(LinkRed, LinkBlue))),
+                                    modifier = Modifier.fillMaxSize().padding(7.dp),
                                     contentAlignment = Alignment.Center
                                 ) {
-                                    Icon(
-                                        imageVector = Icons.Filled.Apps,
-                                        contentDescription = "Show all platforms",
-                                        tint = Color.White,
-                                        modifier = Modifier.size(27.dp)
+                                    AsyncImage(
+                                        model = platforms.first().iconUrl,
+                                        imageLoader = platformIconLoader,
+                                        contentDescription = "Open YouTube in desktop mode",
+                                        modifier = Modifier.fillMaxSize(),
+                                        contentScale = ContentScale.Fit
                                     )
                                 }
                             }
-                            Text(
-                                text = "Platforms",
-                                color = Ink,
-                                fontSize = 10.sp,
-                                fontWeight = FontWeight.Bold
-                            )
                         }
                     }
                 }
