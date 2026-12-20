@@ -58,6 +58,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
@@ -73,6 +74,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -92,6 +94,8 @@ import coil.ImageLoader
 import coil.decode.SvgDecoder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
+import io.github.jan.supabase.SupabaseClient
+import kotlinx.coroutines.launch
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -138,7 +142,12 @@ private data class CreatorFollowLink(
 @Composable
 internal fun LinkTubeCreateScreen(
     online: Boolean,
-    onBack: () -> Unit
+    client: SupabaseClient?,
+    userId: String?,
+    creatorProfile: LinkTubeProfile?,
+    profileLinks: List<LinkTubeSocialLink>,
+    onBack: () -> Unit,
+    onPublished: () -> Unit
 ) {
     val context = LocalContext.current
     val brandImageLoader = remember(context) {
@@ -146,47 +155,17 @@ internal fun LinkTubeCreateScreen(
             .components { add(SvgDecoder.Factory()) }
             .build()
     }
-    val sessionPrefs = remember {
-        context.getSharedPreferences("linktube_account_session", Context.MODE_PRIVATE)
-    }
-    val profilePrefs = remember {
-        context.getSharedPreferences("linktube_creator_profile", Context.MODE_PRIVATE)
-    }
     val clipboardPrefs = remember {
         context.getSharedPreferences("linktube_create_clipboard", Context.MODE_PRIVATE)
     }
-    val uploadPrefs = remember {
-        context.getSharedPreferences("linktube_creator_uploads", Context.MODE_PRIVATE)
-    }
-
-    // Auth/session bridge: login code should write these values after a successful sign-in.
-    // The current app branch has no auth provider yet, so an absent session is never shown as logged in.
-    val isLoggedIn = remember {
-        sessionPrefs.getBoolean("is_logged_in", false) &&
-            !sessionPrefs.getString("user_id", null).isNullOrBlank()
-    }
-    val channelName = remember {
-        sessionPrefs.getString("channel_name", null)
-            ?: profilePrefs.getString("channel_name", null)
-            ?: ""
-    }
-    val avatarUrl = remember {
-        sessionPrefs.getString("avatar_url", null)
-            ?: profilePrefs.getString("avatar_url", null)
-            ?: ""
-    }
-    val followLinks = remember {
-        val raw = profilePrefs.getString("follow_links", "[]") ?: "[]"
-        val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
-        buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val name = item.optString("name").trim()
-                val url = normalizeWebAddress(item.optString("url")) ?: continue
-                val icon = item.optString("iconUrl").takeIf { it.isNotBlank() && it != "null" } ?: ""
-                if (name.isNotBlank()) add(CreatorFollowLink(name, url, icon))
-            }
-        }
+    val isLoggedIn = client != null && !userId.isNullOrBlank()
+    val channelName = creatorProfile?.channelName.orEmpty()
+    val avatarUrl = creatorProfile?.avatarUrl.orEmpty()
+    val followLinks = remember(profileLinks) {
+        profileLinks
+            .filter { it.isVisible }
+            .sortedBy { it.sortOrder }
+            .map { CreatorFollowLink(it.platform, it.url, "") }
     }
 
     var contentType by remember { mutableStateOf("Video") }
@@ -205,6 +184,8 @@ internal fun LinkTubeCreateScreen(
     var clipboardTarget by remember { mutableStateOf("source") }
     var validationMessage by remember { mutableStateOf("") }
     var successMessage by remember { mutableStateOf("") }
+    var savingSubmission by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
 
     val clipboardHistory = remember {
         mutableStateListOf<String>().apply {
@@ -250,25 +231,36 @@ internal fun LinkTubeCreateScreen(
     }
 
     fun persistSubmission() {
-        val saved = runCatching {
-            JSONArray(uploadPrefs.getString("items", "[]") ?: "[]")
-        }.getOrElse { JSONArray() }
-        saved.put(
-            JSONObject()
-                .put("id", System.currentTimeMillis().toString())
-                .put("type", contentType)
-                .put("title", title.trim())
-                .put("description", description.trim())
-                .put("source_platform", sourcePlatform)
-                .put("source_url", sourceUrl.trim())
-                .put("featured_platform", featuredPlatform)
-                .put("featured_url", featuredUrl.trim())
-                .put("show_follow_links", showFollowLinks)
-                .put("created_at", System.currentTimeMillis())
-                .put("status", "pending_account_sync")
-        )
-        uploadPrefs.edit().putString("items", saved.toString()).apply()
-        successMessage = "Saved on this device. Cloud publishing is waiting for account/backend connection."
+        val activeClient = client
+        val activeUserId = userId
+        if (activeClient == null || activeUserId.isNullOrBlank()) {
+            validationMessage = "Sign in to your LinkTube account before publishing."
+            return
+        }
+        savingSubmission = true
+        validationMessage = ""
+        successMessage = ""
+        scope.launch {
+            try {
+                LinkTubeCreatorContentStore.publish(
+                    client = activeClient,
+                    creatorId = activeUserId,
+                    contentType = contentType,
+                    title = title.trim(),
+                    description = description.trim(),
+                    sourcePlatform = sourcePlatform,
+                    sourceUrl = sourceUrl.trim(),
+                    mediaUrl = featuredUrl.trim()
+                )
+                successMessage = "Published and saved to your LinkTube Creator Studio."
+                onPublished()
+            } catch (error: Exception) {
+                validationMessage = error.message?.take(220)
+                    ?: "Could not save this upload. Check your connection and try again."
+            } finally {
+                savingSubmission = false
+            }
+        }
     }
 
     fun changeContentType(newType: String) {
@@ -578,7 +570,7 @@ internal fun LinkTubeCreateScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    "Sign in is required to publish. Your account is not connected in this app build, so the Create button will not pretend to publish.",
+                                    "Sign in is required to publish. Your upload will be saved to your LinkTube account and Creator Studio.",
                                     modifier = Modifier.padding(12.dp),
                                     color = Color(0xFF9F1239),
                                     fontSize = 12.sp
@@ -603,22 +595,31 @@ internal fun LinkTubeCreateScreen(
                                     validationMessage = "Accept the creator guidelines before creating."
                                 } else {
                                     persistSubmission()
-                                    validationMessage = ""
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             enabled = title.isNotBlank() && descriptionLines <= 50 &&
                                 sourceValid && featuredValid && playbackVerified &&
-                                guidelinesAccepted && isLoggedIn,
+                                guidelinesAccepted && isLoggedIn && !savingSubmission,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
                                 containerColor = CreateRed,
                                 disabledContainerColor = Color(0xFFCBD5E1)
                             )
                         ) {
-                            Icon(Icons.Filled.CloudUpload, null)
-                            Spacer(Modifier.width(8.dp))
-                            Text("Create $contentType", fontWeight = FontWeight.ExtraBold)
+                            if (savingSubmission) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(18.dp),
+                                    color = Color.White,
+                                    strokeWidth = 2.dp
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text("Saving to your account…", fontWeight = FontWeight.ExtraBold)
+                            } else {
+                                Icon(Icons.Filled.CloudUpload, null)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Create $contentType", fontWeight = FontWeight.ExtraBold)
+                            }
                         }
                         Text(
                             "One featured player link only. Follow icons are separate profile links.",
