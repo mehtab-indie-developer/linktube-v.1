@@ -2740,37 +2740,25 @@ private fun LinkTubeHomeYouTubeLogo(
 ) {
     val bounce = remember { Animatable(0f) }
 
-    LaunchedEffect(bounce) {
+    LaunchedEffect(Unit) {
         while (true) {
-            // Pause for five seconds, then perform one visible two-stage bounce.
+            // Keep the logo still for five seconds, then perform one visible bounce.
             delay(5_000L)
             bounce.animateTo(
-                targetValue = -26f,
-                animationSpec = tween(
-                    durationMillis = 170,
-                    easing = FastOutSlowInEasing
-                )
+                targetValue = -24f,
+                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
             )
             bounce.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = 220,
-                    easing = FastOutSlowInEasing
-                )
+                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
             )
             bounce.animateTo(
-                targetValue = -11f,
-                animationSpec = tween(
-                    durationMillis = 130,
-                    easing = FastOutSlowInEasing
-                )
+                targetValue = -9f,
+                animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing)
             )
             bounce.animateTo(
                 targetValue = 0f,
-                animationSpec = tween(
-                    durationMillis = 180,
-                    easing = FastOutSlowInEasing
-                )
+                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
             )
         }
     }
@@ -2781,7 +2769,11 @@ private fun LinkTubeHomeYouTubeLogo(
         contentDescription = "YouTube logo",
         modifier = Modifier
             .size(29.dp)
-            .graphicsLayer { translationY = bounce.value },
+            .graphicsLayer {
+                translationY = bounce.value
+                scaleX = if (bounce.value < -5f) 1.06f else 1f
+                scaleY = if (bounce.value < -5f) 0.96f else 1f
+            },
         contentScale = ContentScale.Fit
     )
 }
@@ -2894,8 +2886,8 @@ private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit)
 @androidx.media3.common.util.UnstableApi
 /**
  * The single production Watch-page renderer.
- * The app bar and player are intentionally outside the scroll container.
- * Only details, actions, description, and selectable videos scroll.
+ * The complete page, including header and full-width player, scrolls vertically.
+ * The player is intentionally not sticky or fixed in this version.
  */
 @Composable
 private fun LinkTubeWatchPage(
@@ -2933,8 +2925,12 @@ private fun LinkTubeWatchPage(
         watchScrollState.scrollTo(0)
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        // The header and main player stay fixed. Only the content below them scrolls.
+    Column(modifier = Modifier.fillMaxSize().background(PageBackgrou        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(watchScrollState)
+        ) {
         Surface(color = Color.White, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
@@ -3000,12 +2996,6 @@ private fun LinkTubeWatchPage(
             }
         }
 
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(watchScrollState)
-        ) {
             if (playlistPosition != null && playlistSize > 0) {
                 Column(
                     modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 9.dp)
@@ -3190,7 +3180,14 @@ private fun LinkTubeWatchPage(
             ) {
                 Text("More from this creator", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 if (creatorVideos.isEmpty()) {
-                    Text("No other videos from this creator yet.", color = Muted, fontSize = 11.sp)
+                    LinkTubeWatchDemoCard(
+                        title = "Creator video preview 1",
+                        detail = "Demo layout • YouTube upload"
+                    )
+                    LinkTubeWatchDemoCard(
+                        title = "Creator video preview 2",
+                        detail = "Demo layout • YouTube upload"
+                    )
                 } else {
                     creatorVideos.take(2).forEach { related ->
                         LinkTubeWatchSelectCard(
@@ -3212,7 +3209,14 @@ private fun LinkTubeWatchPage(
             ) {
                 Text("All Library", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 if (otherVideos.isEmpty()) {
-                    Text("More LinkTube videos will appear here as creators publish supported YouTube links.", color = Muted, fontSize = 11.sp)
+                    LinkTubeWatchDemoCard(
+                        title = "Library video preview 1",
+                        detail = "Demo layout • YouTube upload"
+                    )
+                    LinkTubeWatchDemoCard(
+                        title = "Library video preview 2",
+                        detail = "Demo layout • YouTube upload"
+                    )
                 } else {
                     otherVideos.forEach { item ->
                         LinkTubeWatchSelectCard(
@@ -3326,6 +3330,57 @@ private fun LinkTubeWatchAction(
             maxLines = 1,
             softWrap = false
         )
+    }
+}
+
+@Composable
+private fun LinkTubeWatchDemoCard(
+    title: String,
+    detail: String
+) {
+    Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .aspectRatio(16f / 9f)
+                .clip(RoundedCornerShape(9.dp))
+                .background(Color(0xFF202B3B)),
+            contentAlignment = Alignment.Center
+        ) {
+            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
+                Text("DEMO THUMBNAIL", color = Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(detail, color = Muted, fontSize = 9.sp, maxLines = 1)
+            }
+            Text("YouTube", color = Color(0xFFE62117), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+        }
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            Surface(
+                shape = RoundedCornerShape(8.dp),
+                color = Color(0xFFE9EEF7),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD4DDEB))
+            ) {
+                Text(
+                    "SELECT",
+                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
+                    color = Color(0xFF7A879B),
+                    fontSize = 10.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+        }
+        Text("Layout preview only — waiting for a real upload.", color = Muted, fontSize = 9.sp)
     }
 }
 
