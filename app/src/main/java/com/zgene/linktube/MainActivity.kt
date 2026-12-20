@@ -1697,7 +1697,7 @@ private fun LinkTubeRoot() {
                                         openPlatform(platforms.first())
                                     },
                                 shape = CircleShape,
-                                color = Color.White,
+                                color = LinkTubeAppTheme.surface,
                                 shadowElevation = 12.dp
                             ) {
                                 Box(
@@ -2741,7 +2741,7 @@ private fun LinkTubeWatchPage(
         ) {
             if (playlistPosition != null && playlistSize > 0) {
                 Column(
-                    modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 9.dp)
+                    modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface).padding(horizontal = 14.dp, vertical = 9.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("PLAYING FROM PLAYLIST", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
@@ -2780,7 +2780,7 @@ private fun LinkTubeWatchPage(
 
             // Video title and compact view/date details.
             Column(
-                modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 12.dp),
+                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface).padding(horizontal = 14.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
@@ -2808,7 +2808,7 @@ private fun LinkTubeWatchPage(
                 availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color.White)
+                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
@@ -2846,7 +2846,7 @@ private fun LinkTubeWatchPage(
 
             // One compact action row: Rate, Download, Watch Later, Playlist, Share.
             Row(
-                modifier = Modifier.fillMaxWidth().background(Color.White)
+                modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface)
                     .padding(horizontal = 8.dp, vertical = 8.dp),
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -3289,7 +3289,7 @@ private fun LinkTubeCreatorEarningsDashboard(
         }
 
         Row(
-            modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 12.dp, vertical = 10.dp),
+            modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface).padding(horizontal = 12.dp, vertical = 10.dp),
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -4661,7 +4661,7 @@ private fun LinkTubeBrowser(
         }
     }
 
-    Box(modifier = Modifier.fillMaxSize().background(Color.White)) {
+    Box(modifier = Modifier.fillMaxSize().background(LinkTubeAppTheme.surface)) {
         key(webViewGeneration) {
             AndroidView(
                 modifier = Modifier.fillMaxSize(),
@@ -4872,7 +4872,7 @@ private fun LinkTubeBrowser(
             Surface(
                 modifier = Modifier.align(Alignment.Center).padding(22.dp),
                 shape = RoundedCornerShape(16.dp),
-                color = Color.White,
+                color = LinkTubeAppTheme.surface,
                 shadowElevation = 4.dp
             ) {
                 Column(
@@ -4973,7 +4973,7 @@ private fun LinkTubePassScreen(
             .background(PageBackground)
     ) {
         Surface(
-            color = Color.White,
+            color = LinkTubeAppTheme.surface,
             shadowElevation = 2.dp
         ) {
             Row(
@@ -5044,7 +5044,7 @@ private fun LinkTubePassScreen(
                     .fillMaxWidth()
                     .clickable { selectedPass = "LinkTube Pass" },
                 shape = RoundedCornerShape(22.dp),
-                color = Color.White,
+                color = LinkTubeAppTheme.surface,
                 shadowElevation = if (selectedPass == "LinkTube Pass") 4.dp else 1.dp
             ) {
                 Column(
@@ -5117,7 +5117,7 @@ private fun LinkTubePassScreen(
                     .fillMaxWidth()
                     .clickable { selectedPass = "Creator Pass" },
                 shape = RoundedCornerShape(22.dp),
-                color = Color.White,
+                color = LinkTubeAppTheme.surface,
                 shadowElevation = if (selectedPass == "Creator Pass") 4.dp else 1.dp
             ) {
                 Column(
