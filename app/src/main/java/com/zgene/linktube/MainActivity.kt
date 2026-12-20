@@ -159,6 +159,8 @@ import androidx.compose.material3.SliderDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.ui.window.Popup
+import androidx.compose.ui.window.PopupProperties
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.DisposableEffect
@@ -3708,7 +3710,7 @@ private fun LinkTubeCreatorEarningsDashboard(
                             EarningsContentCard(
                                 title = short.title,
                                 creator = short.creator,
-                                views = short.views,
+                                views = shortsViewsLabel(short.views),
                                 rating = demoRatingLabel(short.ratingVotes),
                                 estimatedEarnings = demoAmounts.getOrElse(index) { "Not available" },
                                 thumbnail = short.thumbnail,
@@ -4690,11 +4692,18 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
 
 internal fun isShortPagePlaybackActive(
     page: Int,
-    settledPage: Int,
-    isScrollInProgress: Boolean
-): Boolean {
-    if (isScrollInProgress) return false
-    return page == settledPage
+    currentPage: Int
+): Boolean = page == currentPage
+
+internal fun shortsViewsLabel(rawViews: String): String {
+    val value = rawViews.trim()
+    val withViews = Regex("""(?i)^([0-9]+(?:[.,][0-9]+)?\s*[KMB]?)\s*views?$""")
+        .matchEntire(value)
+    if (withViews != null) return "${withViews.groupValues[1]} views"
+
+    val numberOnly = Regex("""(?i)^([0-9]+(?:[.,][0-9]+)?\s*[KMB]?)$""")
+        .matchEntire(value)
+    return numberOnly?.let { "${it.groupValues[1]} views" } ?: "Views —"
 }
 
 @androidx.media3.common.util.UnstableApi
@@ -4725,6 +4734,13 @@ private fun ShortsPage(
         pageCount = { shorts.size }
     )
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
+    val pagerScope = rememberCoroutineScope()
+    val moveToAdjacentShort: (Int) -> Unit = { direction ->
+        val targetPage = (pagerState.currentPage + direction).coerceIn(0, shorts.lastIndex)
+        if (targetPage != pagerState.currentPage) {
+            pagerScope.launch { pagerState.animateScrollToPage(targetPage) }
+        }
+    }
     var playlistShort by remember { mutableStateOf<DemoShort?>(null) }
 
     LaunchedEffect(pagerState) {
@@ -4740,13 +4756,12 @@ private fun ShortsPage(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
-            beyondViewportPageCount = 0
+            beyondViewportPageCount = 1
         ) { page ->
             val short = shorts[page]
             val isActiveShortPage = isShortPagePlaybackActive(
                 page = page,
-                settledPage = pagerState.settledPage,
-                isScrollInProgress = pagerState.isScrollInProgress
+                currentPage = pagerState.currentPage
             )
             val pageSelectedRating = selectedRatings[short.id] ?: 0
             var sliderRating by remember(short.id) {
@@ -4832,6 +4847,7 @@ private fun ShortsPage(
                     onSaveToPlaylist = { playlistShort = short },
                     onDownload = { onDownload(short) },
                     onPlatformClick = onPlatformClick,
+                    onVerticalSwipe = moveToAdjacentShort,
                     onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
                 )
             }
@@ -5000,6 +5016,7 @@ private fun YouTubeShortFeedPage(
     onSaveToPlaylist: () -> Unit,
     onDownload: () -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
+    onVerticalSwipe: (Int) -> Unit = {},
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     Box(
@@ -5023,7 +5040,8 @@ private fun YouTubeShortFeedPage(
                         url = short.contentUrl.orEmpty(),
                         modifier = Modifier.fillMaxSize(),
                         autoPlay = true,
-                        onAspectRatioDetected = onAspectRatioDetected
+                        onAspectRatioDetected = onAspectRatioDetected,
+                        onVerticalSwipe = onVerticalSwipe
                     )
                 } else {
                     LinkTubeVideoThumbnail(
@@ -5034,22 +5052,49 @@ private fun YouTubeShortFeedPage(
                     )
                 }
 
-                ShortsActionMenu(
-                    modifier = Modifier.align(Alignment.TopCenter),
-                    avatar = short.avatar,
-                    saved = saved,
-                    onDownload = onDownload,
-                    onSave = onSaveToPlaylist,
-                    onWatchLater = onToggleWatchLater
-                )
+            }
 
-                ShortsBottomLine(
-                    modifier = Modifier.align(Alignment.BottomCenter),
-                    views = short.views,
-                    rating = sliderRating,
-                    onRatingChange = onRatingChange,
-                    onRatingFinished = onRatingFinished
+            // The embedded WebView is attached to the Activity window to preserve
+            // YouTube's inline video surface. Popup windows keep LinkTube controls
+            // above that WebView so the creator logo, menu and view count stay visible.
+            Popup(
+                alignment = Alignment.TopCenter,
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
                 )
+            ) {
+                Box(Modifier.width(maxWidth).height(58.dp).padding(horizontal = 12.dp, vertical = 7.dp)) {
+                    ShortsActionMenu(
+                        modifier = Modifier.fillMaxWidth(),
+                        avatar = short.avatar,
+                        saved = saved,
+                        onDownload = onDownload,
+                        onSave = onSaveToPlaylist,
+                        onWatchLater = onToggleWatchLater
+                    )
+                }
+            }
+
+            Popup(
+                alignment = Alignment.BottomCenter,
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
+                )
+            ) {
+                Box(Modifier.width(maxWidth).height(54.dp), contentAlignment = Alignment.BottomCenter) {
+                    ShortsBottomLine(
+                        modifier = Modifier.fillMaxWidth(),
+                        views = shortsViewsLabel(short.views),
+                        rating = sliderRating,
+                        onRatingChange = onRatingChange,
+                        onRatingFinished = onRatingFinished
+                    )
+                }
+            }
             }
         }
     }
