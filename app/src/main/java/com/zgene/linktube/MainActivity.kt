@@ -808,6 +808,8 @@ private fun LinkTubeRoot() {
         (savedShortSamples + portraitVideos).distinctBy { it.contentCode }
     }
     var selectedWatchVideo by remember { mutableStateOf<DemoVideo?>(null) }
+    var autoPlaySelectedWatchVideo by remember { mutableStateOf(false) }
+    var videoSelectionAdActive by remember { mutableStateOf(false) }
     var playlistQueueIds by remember { mutableStateOf<List<Int>>(emptyList()) }
     var playlistQueueIndex by remember { mutableStateOf(-1) }
     var selectedShortIndex by remember { mutableStateOf(0) }
@@ -1543,12 +1545,14 @@ private fun LinkTubeRoot() {
                     if (watchVideo != null) {
                         LinkTubeVideoWatchScreen(
                             video = watchVideo,
+                            autoPlaySelectedVideo = autoPlaySelectedWatchVideo,
                             creatorVideos = creatorVideosFor(watchVideo),
                             otherVideos = videoItems.filter { it.creator != watchVideo.creator && !it.isShortForm },
                             availablePlatforms = availablePlatforms,
                             subscribed = watchVideo.creator in subscribedCreators,
                             onBack = {
                                 selectedWatchVideo = null
+                                autoPlaySelectedWatchVideo = false
                                 playlistQueueIds = emptyList()
                                 playlistQueueIndex = -1
                                 activeTab = watchReturnTab
@@ -1577,26 +1581,37 @@ private fun LinkTubeRoot() {
                                 context.startActivity(Intent.createChooser(shareIntent, "Share video"))
                             },
                             onVideoClick = { nextVideo ->
-                                val adHost = linkTubeActivity
-                                if (adHost == null) {
-                                    Toast.makeText(context, "Unable to open the rewarded ad.", Toast.LENGTH_SHORT).show()
-                                } else {
-                                    LinkTubeAds.showRewardedAndWaitForDismissal(
-                                        activity = adHost,
-                                        onCompleted = {
-                                            // Keep the current Watch page open; only replace its fixed player.
-                                            playlistQueueIds = emptyList()
-                                            playlistQueueIndex = -1
-                                            selectedWatchVideo = nextVideo
-                                        },
-                                        onDismissedWithoutReward = {
-                                            Toast.makeText(
-                                                context,
-                                                "Complete the rewarded ad to unlock this video.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-                                        }
-                                    )
+                                when {
+                                    nextVideo.id == watchVideo.id -> Unit
+                                    videoSelectionAdActive -> {
+                                        Toast.makeText(context, "A video unlock is already in progress.", Toast.LENGTH_SHORT).show()
+                                    }
+                                    linkTubeActivity == null -> {
+                                        Toast.makeText(context, "Unable to open the rewarded ad.", Toast.LENGTH_SHORT).show()
+                                    }
+                                    else -> {
+                                        videoSelectionAdActive = true
+                                        val adStarted = LinkTubeAds.showRewardedAndWaitForDismissal(
+                                            activity = linkTubeActivity,
+                                            onCompleted = {
+                                                // Keep this Watch page open and autoplay the newly selected video.
+                                                videoSelectionAdActive = false
+                                                playlistQueueIds = emptyList()
+                                                playlistQueueIndex = -1
+                                                autoPlaySelectedWatchVideo = true
+                                                selectedWatchVideo = nextVideo
+                                            },
+                                            onDismissedWithoutReward = {
+                                                videoSelectionAdActive = false
+                                                Toast.makeText(
+                                                    context,
+                                                    "Complete the rewarded ad to unlock this video.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            }
+                                        )
+                                        if (!adStarted) videoSelectionAdActive = false
+                                    }
                                 }
                             },
                             onPlatformClick = openPlatform,
@@ -3180,6 +3195,7 @@ private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit)
 @Composable
 private fun LinkTubeVideoWatchScreen(
     video: DemoVideo,
+    autoPlaySelectedVideo: Boolean = false,
     creatorVideos: List<DemoVideo>,
     otherVideos: List<DemoVideo>,
     availablePlatforms: List<LinkTubePlatform>,
@@ -3233,15 +3249,26 @@ private fun LinkTubeVideoWatchScreen(
             }
         }
 
-            if (!video.contentUrl.isNullOrBlank()) {
-                LinkTubeVideoPlayer(
-                    url = video.contentUrl.orEmpty(),
-                    modifier = Modifier.fillMaxWidth().aspectRatio(video.aspectRatio),
-                    onAspectRatioDetected = onAspectRatioDetected
-                )
-            } else {
-                // Poster fallback for LinkTube-owned demo entries without a playable media URL.
-                Box(modifier = Modifier.fillMaxWidth().aspectRatio(video.aspectRatio).background(Color.Black)) {
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
+                contentAlignment = Alignment.Center
+            ) {
+                val containerRatio = maxWidth / maxHeight
+                val fittedPlayerModifier = if (video.aspectRatio >= containerRatio) {
+                    Modifier.fillMaxWidth().aspectRatio(video.aspectRatio)
+                } else {
+                    Modifier.fillMaxHeight().aspectRatio(video.aspectRatio)
+                }
+                if (!video.contentUrl.isNullOrBlank()) {
+                    LinkTubeVideoPlayer(
+                        url = video.contentUrl.orEmpty(),
+                        modifier = fittedPlayerModifier,
+                        autoPlay = autoPlaySelectedVideo,
+                        onAspectRatioDetected = onAspectRatioDetected
+                    )
+                } else {
+                    // Poster fallback for LinkTube-owned demo entries without a playable media URL.
+                    Box(modifier = fittedPlayerModifier.background(Color.Black)) {
                 Image(
                     painter = painterResource(video.thumbnail),
                     contentDescription = "${video.title} video poster",
