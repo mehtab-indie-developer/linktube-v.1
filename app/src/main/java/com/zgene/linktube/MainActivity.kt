@@ -2348,7 +2348,7 @@ private fun LinkTubeHomeVideoCard(
                     val x = (size.width + w) * shineX - w
                     drawRect(
                         Brush.linearGradient(
-                            listOf(Color.Transparent, Color.White.copy(alpha = 0.4f), Color.Transparent),
+                            listOf(Color.Transparent, LinkRed.copy(alpha = 0.58f), Color.Transparent),
                             start = Offset(x, 0f),
                             end = Offset(x + w, size.height)
                         ),
