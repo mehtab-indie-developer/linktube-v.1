@@ -191,7 +191,7 @@ internal fun LinkTubeSettingsScreen(onBack: () -> Unit) {
                             Row(Modifier.fillMaxWidth().padding(vertical = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Column(Modifier.weight(1f).padding(end = 8.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                                     Text(option.title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
-                                    Text(option.description, color = muted, fontSize = 10.sp, lineHeight = 14.sp)
+                                    Text(option.description, color = muted, fontSize = 10.sp)
                                 }
                                 Switch(checked = enabled, onCheckedChange = {
                                     enabled = it
