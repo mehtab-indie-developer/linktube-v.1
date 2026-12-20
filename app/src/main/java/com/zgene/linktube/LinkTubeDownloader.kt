@@ -100,7 +100,6 @@ private data class LinkTubeDownloadSnapshot(
 @Composable
 internal fun LinkTubeDownloaderScreen() {
     val context = LocalContext.current
-    val activity = remember(context) { context.linkTubeActivity() }
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
     var pageStatus by remember { mutableStateOf("Paste a direct media URL or check a page that exposes a downloadable HTML5 video source.") }
@@ -384,39 +383,27 @@ internal fun LinkTubeDownloaderScreen() {
                     }
                 }
             }
-            Button(
-                enabled = selectedCandidate != null && activeDownloadId == null,
-                onClick = {
-                    val candidate = selectedCandidate ?: return@Button
-                    val host = activity
-                    if (host == null) {
-                        pageStatus = "Unable to start the download from this screen."
-                    } else {
-                        pageStatus = "Preparing rewarded download…"
-                        val started = LinkTubeAds.showRewarded(
-                            host,
-                            onRewardEarned = { _, _ ->
-                                val id = enqueueLinkTubeDownload(context, candidate) { message -> pageStatus = message }
-                                if (id != null) {
-                                    activeDownloadId = id
-                                    downloadProgress = 0f
-                                    downloadLabel = candidate.displayName ?: candidate.qualityLabel
-                                    pageStatus = "Download added to Android's download queue."
-                                }
-                            },
-                            onDismissedWithoutReward = {
-                                pageStatus = "Reward not completed. Download was not started."
-                            }
-                        )
-                        if (!started) pageStatus = "Rewarded ad is loading. Tap WATCH TO DOWNLOAD again when it is ready."
-                    }
-                },
-                modifier = Modifier.fillMaxWidth().height(50.dp),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
-            ) {
-                Text("▶  WATCH TO DOWNLOAD", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-            }
+        }
+
+        Button(
+            enabled = selectedCandidate != null && activeDownloadId == null,
+            onClick = {
+                val candidate = selectedCandidate ?: return@Button
+                val id = enqueueLinkTubeDownload(context, candidate) { message ->
+                    pageStatus = message
+                }
+                if (id != null) {
+                    activeDownloadId = id
+                    downloadProgress = 0f
+                    downloadLabel = candidate.displayName ?: candidate.qualityLabel
+                    pageStatus = "Download added to Android's download queue."
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(50.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
+        ) {
+            Text("⬇  DOWNLOAD VIDEO", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
 
         if (activeDownloadId != null || downloadProgress >= 1f) {
