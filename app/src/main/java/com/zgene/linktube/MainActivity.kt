@@ -1538,7 +1538,6 @@ private fun LinkTubeRoot() {
                             OfflineNotice()
                         }
 
-
                         when (activeTab) {
                             "Home" -> {
                                 LinkTubeCategories(
@@ -1737,7 +1736,6 @@ private fun LinkTubeRoot() {
         ) {
             LinkTubeIntro()
         }
-
 
         if (showAccountDialog) {
             LinkTubeAccountDialog(
@@ -2032,7 +2030,6 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
     }
 }
 
-
 @Composable
 private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
     val categories = listOf("All", "Platform Tests", "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology")
@@ -2066,7 +2063,6 @@ private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
     }
 }
 
-@Composable
 private fun FeaturedVideoCard(
     video: DemoVideo,
     liked: Boolean,
@@ -3198,9 +3194,6 @@ private fun LinkTubeVideoWatchScreen(
     }
 }
 
-
-
-@Composable
 private fun LinkTubeYouTubeAdPlacementTestPreview(
     progress: Float,
     modifier: Modifier = Modifier
@@ -3805,7 +3798,6 @@ private fun LinkTubeCreatorEarningsDashboard(
     }
 }
 
-@Composable
 private fun LinkTubePlaylistsScreen(
     playlists: List<DemoPlaylist>,
     videos: List<DemoVideo>,
@@ -4207,7 +4199,6 @@ private fun LinkTubePlaylistsScreen(
     }
 }
 
-
 @Composable
 private fun LinkTubeSearchScreen(
     query: String,
@@ -4347,7 +4338,6 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
         }
     }
 }
-
 
 internal fun isShortPagePlaybackActive(
     page: Int,
@@ -4493,7 +4483,6 @@ private fun ShortsPage(
         )
     }
 }
-
 
 @Composable
 private fun ShortsActionMenu(
@@ -5589,7 +5578,6 @@ private fun LinkTubeHomePreview() {
         LinkTubeRoot()
     }
 }
-
 
 @Composable
 private fun LinkTubePassScreen(
