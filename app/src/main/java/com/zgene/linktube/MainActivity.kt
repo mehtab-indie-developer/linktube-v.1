@@ -2996,6 +2996,51 @@ private fun LinkTubeHomePlatformIcon(
 }
 
 @Composable
+private fun LinkTubeAnimatedSelectButton(
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val reflectionTransition = rememberInfiniteTransition()
+    val reflectionProgress by reflectionTransition.animateFloat(
+        initialValue = -0.35f,
+        targetValue = 1.35f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1750, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        )
+    )
+
+    Box(
+        modifier = modifier
+            .height(34.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Brush.horizontalGradient(listOf(Color(0xFF124C9E), Color(0xFF287FE0))))
+            .border(0.8.dp, Color(0xFF9CCFFF), RoundedCornerShape(8.dp))
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val shineWidth = size.width * 0.30f
+            val shineLeft = (size.width + shineWidth) * reflectionProgress - shineWidth
+            drawRect(
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = 0.48f),
+                        Color.White.copy(alpha = 0.16f),
+                        Color.Transparent
+                    ),
+                    start = Offset(shineLeft, 0f),
+                    end = Offset(shineLeft + shineWidth, size.height)
+                ),
+                size = size
+            )
+        }
+        Text("SELECT  →", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+    }
+}
+
+@Composable
 private fun LinkTubeVideoCard(
     video: DemoVideo,
     availablePlatforms: List<LinkTubePlatform>,
@@ -3156,14 +3201,10 @@ private fun LinkTubeVideoCard(
                     modifier = Modifier.fillMaxWidth().padding(start = 65.dp, end = 12.dp, bottom = 12.dp),
                     horizontalArrangement = Arrangement.End
                 ) {
-                    Button(
+                    LinkTubeAnimatedSelectButton(
                         onClick = { onSelectClick(video) },
-                        shape = RoundedCornerShape(10.dp),
-                        colors = ButtonDefaults.buttonColors(containerColor = LinkBlue),
-                        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 9.dp)
-                    ) {
-                        Text("SELECT", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
-                    }
+                        modifier = Modifier.width(148.dp)
+                    )
                 }
             }
         }
@@ -3421,19 +3462,22 @@ private fun LinkTubeVideoWatchScreen(
                 }
             }
 
+            val creatorPlatformLinks = video.connectedPlatforms.mapNotNull { name ->
+                availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+            }
             Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 12.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Image(
                         painter = painterResource(video.avatar),
                         contentDescription = "${video.creator} avatar",
-                        modifier = Modifier.size(46.dp).clip(CircleShape)
+                        modifier = Modifier.size(42.dp).clip(CircleShape)
                             .border(2.dp, LinkBlue.copy(alpha = 0.35f), CircleShape),
                         contentScale = ContentScale.Crop
                     )
-                    Spacer(modifier = Modifier.width(10.dp))
+                    Spacer(modifier = Modifier.width(9.dp))
                     Column(modifier = Modifier.weight(1f)) {
                         Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(video.creator, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(video.creator, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             if (video.creator == "LinkTube Creators") {
                                 Spacer(modifier = Modifier.width(4.dp))
                                 Icon(Icons.Filled.Verified, contentDescription = "Verified creator", tint = LinkBlue, modifier = Modifier.size(15.dp))
@@ -3445,23 +3489,20 @@ private fun LinkTubeVideoWatchScreen(
                         onClick = onSubscribe,
                         shape = RoundedCornerShape(22.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = if (subscribed) LinkBlue else LinkRed),
-                        contentPadding = PaddingValues(horizontal = 17.dp, vertical = 9.dp)
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp)
                     ) {
-                        Text(if (subscribed) "Subscribed" else "Subscribe", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(if (subscribed) "Subscribed" else "Subscribe", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                }
-            }
-
-            val creatorPlatformLinks = video.connectedPlatforms.mapNotNull { name ->
-                availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-            }
-            if (creatorPlatformLinks.isNotEmpty()) {
-                Column(modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 9.dp)) {
-                    Text("Creator's connected platforms", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
-                    Spacer(modifier = Modifier.height(8.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                        creatorPlatformLinks.forEach { platform ->
-                            CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
+                    if (creatorPlatformLinks.isNotEmpty()) {
+                        Spacer(modifier = Modifier.width(7.dp))
+                        Row(
+                            modifier = Modifier.width(96.dp).horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            creatorPlatformLinks.forEach { platform ->
+                                CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
+                            }
                         }
                     }
                 }
