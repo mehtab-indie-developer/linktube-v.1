@@ -4390,7 +4390,15 @@ private fun ShortsPage(
         initialPage = initialPage.coerceIn(0, shorts.lastIndex),
         pageCount = { shorts.size }
     )
-    val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
+    val pagerScope = rememberCoroutineScope()
+    val moveToAdjacentShort: (Int) -> Unit = { direction ->
+        if (!pagerState.isScrollInProgress) {
+            val targetPage = (pagerState.currentPage + direction).coerceIn(0, shorts.lastIndex)
+            if (targetPage != pagerState.currentPage) {
+                pagerScope.launch { pagerState.animateScrollToPage(targetPage) }
+            }
+        }
+    }
     var playlistShort by remember { mutableStateOf<DemoShort?>(null) }
 
     LaunchedEffect(pagerState) {
@@ -4407,22 +4415,12 @@ private fun ShortsPage(
             state = pagerState,
             modifier = Modifier.weight(1f),
             beyondViewportPageCount = 1,
-            userScrollEnabled = true
+            userScrollEnabled = false
         ) { page ->
             val short = shorts[page]
             val isActiveShortPage = isShortPagePlaybackActive(
                 page = page,
                 currentPage = pagerState.currentPage
-            )
-            val pageSelectedRating = selectedRatings[short.id] ?: 0
-            var sliderRating by remember(short.id) {
-                mutableStateOf((pageSelectedRating.takeIf { it in 1..5 } ?: 1).toFloat())
-            }
-            var ratingTouched by remember(short.id) { mutableStateOf(pageSelectedRating in 1..5) }
-            val animatedRating by animateFloatAsState(
-                targetValue = if (ratingTouched) sliderRating else pageSelectedRating.toFloat(),
-                animationSpec = tween(160),
-                label = "short-rating-stars"
             )
             if (short.contentUrl.isNullOrBlank()) {
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
@@ -4443,9 +4441,13 @@ private fun ShortsPage(
                             )
                         )
                     )
+                    ShortsGestureOverlay(
+                        modifier = Modifier.fillMaxSize(),
+                        enabled = true,
+                        onVerticalSwipe = moveToAdjacentShort
+                    )
                     ShortsActionMenu(
                         modifier = Modifier.align(Alignment.TopCenter),
-                        avatar = short.avatar,
                         saved = short.contentCode in savedContentCodes,
                         onDownload = { onDownload(short) },
                         onSave = { playlistShort = short },
@@ -4457,47 +4459,20 @@ private fun ShortsPage(
                         tint = Color.White.copy(alpha = 0.92f),
                         modifier = Modifier.align(Alignment.Center).size(54.dp)
                     )
-                    ShortsBottomLine(
-                        modifier = Modifier.align(Alignment.BottomCenter),
-                        views = shortsViewsLabel(short.views),
-                        rating = sliderRating,
-                        onRatingChange = {
-                            sliderRating = it
-                            ratingTouched = true
-                        },
-                        onRatingFinished = {
-                            val finalRating = sliderRating.toInt().coerceIn(1, 5)
-                            selectedRatings[short.id] = finalRating
-                            sliderRating = finalRating.toFloat()
-                            ratingTouched = true
-                        }
+                    ShortsViewsOnly(
+                        modifier = Modifier.align(Alignment.BottomStart),
+                        views = shortsViewsLabel(short.views)
                     )
                 }
             } else {
                 YouTubeShortFeedPage(
                     short = short,
                     isActive = isActiveShortPage,
-                    pageNumber = page + 1,
-                    totalPages = shorts.size,
-                    sliderRating = sliderRating,
-                    ratingTouched = ratingTouched,
-                    animatedRating = animatedRating,
-                    availablePlatforms = availablePlatforms,
                     saved = short.contentCode in savedContentCodes,
-                    onRatingChange = {
-                        sliderRating = it
-                        ratingTouched = true
-                    },
-                    onRatingFinished = {
-                        val finalRating = sliderRating.toInt().coerceIn(1, 5)
-                        selectedRatings[short.id] = finalRating
-                        sliderRating = finalRating.toFloat()
-                        ratingTouched = true
-                    },
+                    onVerticalSwipe = moveToAdjacentShort,
                     onToggleWatchLater = { onToggleWatchLater(short) },
                     onSaveToPlaylist = { playlistShort = short },
                     onDownload = { onDownload(short) },
-                    onPlatformClick = onPlatformClick,
                     onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
                 )
             }
@@ -4523,7 +4498,6 @@ private fun ShortsPage(
 @Composable
 private fun ShortsActionMenu(
     modifier: Modifier = Modifier,
-    avatar: Int,
     saved: Boolean,
     onDownload: () -> Unit,
     onSave: () -> Unit,
@@ -4536,16 +4510,6 @@ private fun ShortsActionMenu(
             .padding(start = 12.dp, end = 12.dp, top = 12.dp)
             .height(46.dp)
     ) {
-        Image(
-            painter = painterResource(avatar),
-            contentDescription = "Creator logo",
-            modifier = Modifier.align(Alignment.CenterStart)
-                .size(42.dp)
-                .clip(CircleShape)
-                .border(2.dp, Color.White, CircleShape),
-            contentScale = ContentScale.Crop
-        )
-
         Box(modifier = Modifier.align(Alignment.CenterEnd)) {
             Surface(
                 modifier = Modifier.size(42.dp).clickable { menuExpanded = true },
@@ -4604,67 +4568,35 @@ private fun ShortsActionMenu(
 }
 
 @Composable
-private fun ShortsBottomLine(
+private fun ShortsViewsOnly(
     modifier: Modifier = Modifier,
-    views: String,
-    rating: Float,
-    onRatingChange: (Float) -> Unit,
-    onRatingFinished: () -> Unit
+    views: String
 ) {
-    Row(
-        modifier = modifier.fillMaxWidth()
+    Text(
+        text = views,
+        modifier = modifier
             .background(
-                Brush.verticalGradient(
-                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))
+                Brush.horizontalGradient(
+                    listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)
                 )
             )
-            .padding(horizontal = 14.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically
-    ) {
-        Text(
-            views,
-            color = Color.White,
-            fontSize = 10.sp,
-            fontWeight = FontWeight.SemiBold,
-            maxLines = 1
-        )
-        Spacer(Modifier.width(12.dp))
-        Text("★", color = Color(0xFFFFC83D), fontSize = 18.sp, fontWeight = FontWeight.Black)
-        Slider(
-            value = rating,
-            onValueChange = onRatingChange,
-            onValueChangeFinished = onRatingFinished,
-            valueRange = 1f..5f,
-            steps = 0,
-            modifier = Modifier.weight(1f).height(28.dp),
-            colors = SliderDefaults.colors(
-                thumbColor = Color.White,
-                activeTrackColor = Color(0xFFFFC83D),
-                inactiveTrackColor = Color.White.copy(alpha = 0.38f),
-                activeTickColor = Color(0xFFFFC83D),
-                inactiveTickColor = Color.White.copy(alpha = 0.38f)
-            )
-        )
-    }
+            .padding(start = 14.dp, end = 28.dp, top = 10.dp, bottom = 12.dp),
+        color = Color.White,
+        fontSize = 11.sp,
+        fontWeight = FontWeight.SemiBold,
+        maxLines = 1
+    )
 }
 
 @Composable
 private fun YouTubeShortFeedPage(
     short: DemoShort,
     isActive: Boolean,
-    pageNumber: Int,
-    totalPages: Int,
-    sliderRating: Float,
-    ratingTouched: Boolean,
-    animatedRating: Float,
-    availablePlatforms: List<LinkTubePlatform>,
     saved: Boolean,
-    onRatingChange: (Float) -> Unit,
-    onRatingFinished: () -> Unit,
+    onVerticalSwipe: (Int) -> Unit,
     onToggleWatchLater: () -> Unit,
     onSaveToPlaylist: () -> Unit,
     onDownload: () -> Unit,
-    onPlatformClick: (LinkTubePlatform) -> Unit,
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     Box(
@@ -4676,80 +4608,13 @@ private fun YouTubeShortFeedPage(
             contentAlignment = Alignment.Center
         ) {
             val availableRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else short.aspectRatio
-            val isNarrowerThanShort = availableRatio <= short.aspectRatio
-            val playerWidth = if (isNarrowerThanShort) maxWidth else maxHeight * short.aspectRatio
-            val playerHeight = if (isNarrowerThanShort) maxWidth / short.aspectRatio else maxHeight
             val playerModifier = if (availableRatio > short.aspectRatio) {
                 Modifier.fillMaxHeight().aspectRatio(short.aspectRatio)
             } else {
                 Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
             }
-            var heartAnimationTrigger by remember(short.id) { mutableIntStateOf(0) }
-            var showDoubleTapHeart by remember(short.id) { mutableStateOf(false) }
-            LaunchedEffect(heartAnimationTrigger) {
-                if (heartAnimationTrigger > 0) {
-                    showDoubleTapHeart = true
-                    delay(720)
-                    showDoubleTapHeart = false
-                }
-            }
-            val doubleTapModifier = if (isActive) {
-                Modifier.pointerInput(short.id) {
-                    var previousTapTime = 0L
-                    var previousTapPosition = Offset.Zero
-                    val touchSlop = viewConfiguration.touchSlop
-                    val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
-                    val tapDistance = 56.dp.toPx()
 
-                    awaitEachGesture {
-                        val down = awaitFirstDown(
-                            requireUnconsumed = false,
-                            pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial
-                        )
-                        var current = down
-                        var moved = false
-                        var completed = false
-                        var upTime = down.uptimeMillis
-
-                        while (true) {
-                            val event = awaitPointerEvent(
-                                androidx.compose.ui.input.pointer.PointerEventPass.Initial
-                            )
-                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                            val dx = change.position.x - down.position.x
-                            val dy = change.position.y - down.position.y
-                            if (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop) {
-                                moved = true
-                            }
-                            current = change
-                            upTime = change.uptimeMillis
-                            if (!change.pressed) {
-                                completed = true
-                                break
-                            }
-                        }
-
-                        if (moved || !completed) {
-                            previousTapTime = 0L
-                        } else {
-                            val elapsed = upTime - previousTapTime
-                            val tapDx = down.position.x - previousTapPosition.x
-                            val tapDy = down.position.y - previousTapPosition.y
-                            val closeEnough = tapDx * tapDx + tapDy * tapDy <= tapDistance * tapDistance
-                            if (previousTapTime > 0L && elapsed in 1L..doubleTapTimeout && closeEnough) {
-                                previousTapTime = 0L
-                                heartAnimationTrigger++
-                            } else {
-                                previousTapTime = upTime
-                                previousTapPosition = down.position
-                            }
-                        }
-                    }
-                }
-            } else {
-                Modifier
-            }
-            Box(modifier = playerModifier.then(doubleTapModifier)) {
+            Box(modifier = playerModifier) {
                 if (isActive) {
                     LinkTubeVideoPlayer(
                         url = short.contentUrl.orEmpty(),
@@ -4760,51 +4625,135 @@ private fun YouTubeShortFeedPage(
                 } else {
                     LinkTubeVideoThumbnail(
                         rawUrl = short.contentUrl,
-                        platformName = short.connectedPlatforms.firstOrNull() ?: "YouTube",
+                        platformName = "YouTube",
                         contentDescription = short.title,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
-
             }
 
-            // One native Compose overlay keeps reel controls anchored to the page.
-            // The swipe shield is behind the visible controls so the avatar and
-            // rating slider remain visible and interactive.
-            Box(modifier = Modifier.fillMaxSize()) {
-                AnimatedVisibility(
-                    visible = showDoubleTapHeart,
-                    modifier = Modifier.align(Alignment.Center),
-                    enter = scaleIn(initialScale = 0.45f, animationSpec = tween(150)) + fadeIn(tween(150)),
-                    exit = scaleOut(targetScale = 1.28f, animationSpec = tween(260)) + fadeOut(tween(260))
-                ) {
-                    Text(
-                        text = "♥",
-                        color = Color(0xFFFF3158),
-                        fontSize = 78.sp,
-                        fontWeight = FontWeight.Black,
-                        modifier = Modifier.graphicsLayer { shadowElevation = 18f }
-                    )
+            // Transparent gesture surface: owns vertical navigation and double-tap heart.
+            // The player itself receives no single-tap controls, and the pager is driven here.
+            ShortsGestureOverlay(
+                modifier = Modifier.fillMaxSize(),
+                enabled = isActive,
+                onVerticalSwipe = onVerticalSwipe
+            )
+
+            ShortsActionMenu(
+                modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                saved = saved,
+                onDownload = onDownload,
+                onSave = onSaveToPlaylist,
+                onWatchLater = onToggleWatchLater
+            )
+
+            ShortsViewsOnly(
+                modifier = Modifier.align(Alignment.BottomStart),
+                views = shortsViewsLabel(short.views)
+            )
+        }
+    }
+}
+
+@Composable
+private fun ShortsGestureOverlay(
+    modifier: Modifier = Modifier,
+    enabled: Boolean,
+    onVerticalSwipe: (Int) -> Unit
+) {
+    val latestOnSwipe by rememberUpdatedState(onVerticalSwipe)
+    var heartTrigger by remember { mutableIntStateOf(0) }
+    var showHeart by remember { mutableStateOf(false) }
+
+    LaunchedEffect(heartTrigger) {
+        if (heartTrigger > 0) {
+            showHeart = true
+            delay(720)
+            showHeart = false
+        }
+    }
+
+    Box(
+        modifier = modifier.pointerInput(enabled) {
+            if (!enabled) return@pointerInput
+
+            var previousTapTime = 0L
+            var previousTapPosition = Offset.Zero
+            val touchSlop = viewConfiguration.touchSlop
+            val swipeThreshold = touchSlop * 8f
+            val doubleTapDistance = touchSlop * 8f
+            val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
+
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false)
+                down.consume()
+
+                var lastPosition = down.position
+                var totalDelta = Offset.Zero
+                var verticalSwipe = false
+                var finished = false
+                var upTime = down.uptimeMillis
+
+                while (true) {
+                    val event = awaitPointerEvent()
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    val delta = change.position - lastPosition
+                    totalDelta += delta
+                    lastPosition = change.position
+                    upTime = change.uptimeMillis
+
+                    if (!verticalSwipe &&
+                        kotlin.math.abs(totalDelta.y) > touchSlop &&
+                        kotlin.math.abs(totalDelta.y) > kotlin.math.abs(totalDelta.x) * 1.2f
+                    ) {
+                        verticalSwipe = true
+                        previousTapTime = 0L
+                    }
+
+                    // Consume every event so taps never open YouTube's native controls.
+                    change.consume()
+
+                    if (!change.pressed) {
+                        finished = true
+                        break
+                    }
                 }
-                ShortsActionMenu(
-                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                    avatar = short.avatar,
-                    saved = saved,
-                    onDownload = onDownload,
-                    onSave = onSaveToPlaylist,
-                    onWatchLater = onToggleWatchLater
-                )
 
-                ShortsBottomLine(
-                    modifier = Modifier.align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .padding(bottom = 8.dp),
-                    views = shortsViewsLabel(short.views),
-                    rating = sliderRating,
-                    onRatingChange = onRatingChange,
-                    onRatingFinished = onRatingFinished
-                )
+                if (verticalSwipe) {
+                    if (kotlin.math.abs(totalDelta.y) >= swipeThreshold) {
+                        latestOnSwipe(if (totalDelta.y < 0f) 1 else -1)
+                    }
+                    previousTapTime = 0L
+                } else if (finished) {
+                    val elapsed = upTime - previousTapTime
+                    val dx = down.position.x - previousTapPosition.x
+                    val dy = down.position.y - previousTapPosition.y
+                    val closeEnough = dx * dx + dy * dy <= doubleTapDistance * doubleTapDistance
+                    if (previousTapTime > 0L && elapsed in 1L..doubleTapTimeout && closeEnough) {
+                        previousTapTime = 0L
+                        heartTrigger++
+                    } else {
+                        previousTapTime = upTime
+                        previousTapPosition = down.position
+                    }
+                }
             }
+        },
+        contentAlignment = Alignment.Center
+    ) {
+        AnimatedVisibility(
+            visible = showHeart,
+            enter = scaleIn(initialScale = 0.45f, animationSpec = tween(150)) + fadeIn(tween(150)),
+            exit = scaleOut(targetScale = 1.28f, animationSpec = tween(260)) + fadeOut(tween(260))
+        ) {
+            Text(
+                text = "♥",
+                color = Color(0xFFFF3158),
+                fontSize = 78.sp,
+                fontWeight = FontWeight.Black,
+                modifier = Modifier.graphicsLayer { shadowElevation = 18f }
+            )
         }
     }
 }
