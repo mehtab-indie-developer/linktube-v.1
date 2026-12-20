@@ -29,7 +29,7 @@ internal fun LinkTubeVideoThumbnail(
     val sourceUrl = rawUrl?.trim().orEmpty()
     val imageUrl = remember(sourceUrl) { youtubeThumbnailUrl(sourceUrl) }
     // Keep the existing call-site API, but the video surface is YouTube-only.
-    val label = if (platformName.equals("YouTube", ignoreCase = true)) "YOUTUBE" else "YOUTUBE"
+    val label = platformName.takeIf { it.equals("YouTube", ignoreCase = true) } ?: "YouTube"
 
     Box(
         modifier = modifier.background(
@@ -38,7 +38,7 @@ internal fun LinkTubeVideoThumbnail(
         contentAlignment = Alignment.Center
     ) {
         Text(
-            text = label,
+            text = label.uppercase(),
             color = Color.White.copy(alpha = 0.90f),
             fontSize = 12.sp,
             fontWeight = FontWeight.ExtraBold,
