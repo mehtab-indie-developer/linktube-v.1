@@ -553,8 +553,6 @@ private fun rememberInternetAvailable(): Boolean {
     }
     return online
 }
-
-@androidx.annotation.OptIn(markerClass = [androidx.media3.common.util.UnstableApi::class])
 @Composable
 private fun LinkTubeRoot() {
     val online = rememberInternetAvailable()
@@ -673,8 +671,7 @@ private fun LinkTubeRoot() {
     }
     val subscribedCreators = remember { mutableStateListOf<String>() }
     var showIntro by remember { mutableStateOf(true) }
-    var showNativeTestShort by remember { mutableStateOf(false) }
-    var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
+        var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
     var browserReturnTab by remember { mutableStateOf("Home") }
     val likedIds = remember { mutableStateListOf<Int>() }
@@ -1126,10 +1123,8 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort  || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
         when {
-            showNativeTestShort -> showNativeTestShort = false
-
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = browserReturnTab
@@ -1742,9 +1737,6 @@ private fun LinkTubeRoot() {
             LinkTubeIntro()
         }
 
-        if (showNativeTestShort) {
-            NativeShortReelScreen(onClose = { showNativeTestShort = false })
-        }
 
         if (showAccountDialog) {
             LinkTubeAccountDialog(
@@ -2820,8 +2812,6 @@ private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit)
         }
     }
 }
-
-@androidx.media3.common.util.UnstableApi
 @Composable
 private fun LinkTubeVideoWatchScreen(
     video: DemoVideo,
@@ -4373,8 +4363,6 @@ internal fun shortsViewsLabel(rawViews: String): String {
         .matchEntire(value)
     return numberOnly?.let { "${it.groupValues[1]} views" } ?: "Views —"
 }
-
-@androidx.media3.common.util.UnstableApi
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun ShortsPage(
@@ -4747,8 +4735,6 @@ private fun ShortsGestureShield(
             }
     )
 }
-
-@androidx.media3.common.util.UnstableApi
 @Composable
 private fun YouTubeShortFeedPage(
     short: DemoShort,
