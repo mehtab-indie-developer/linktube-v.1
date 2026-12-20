@@ -6,7 +6,8 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.util.Log
 import android.net.Uri
-import android.view.LayoutInflater
+import android.view.MotionEvent
+import android.view.ViewConfiguration
 import android.view.View
 import android.view.ViewGroup
 import android.webkit.CookieManager
@@ -50,6 +51,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -90,6 +93,47 @@ private val VIDEO_SIZE_OBSERVER_SCRIPT = """
     })();
 """.trimIndent()
 
+
+@SuppressLint("ClickableViewAccessibility")
+private fun attachVerticalSwipeNavigation(view: View, onVerticalSwipe: (Int) -> Unit) {
+    var downX = 0f
+    var downY = 0f
+    var consumedSwipe = false
+    val touchSlop = (ViewConfiguration.get(view.context).scaledTouchSlop * 1.5f).coerceAtLeast(24f)
+
+    view.setOnTouchListener { _, event ->
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                consumedSwipe = false
+                false
+            }
+            MotionEvent.ACTION_MOVE -> {
+                if (consumedSwipe) {
+                    true
+                } else {
+                    val deltaX = event.x - downX
+                    val deltaY = event.y - downY
+                    if (abs(deltaY) > touchSlop && abs(deltaY) > abs(deltaX) * 1.2f) {
+                        consumedSwipe = true
+                        onVerticalSwipe(if (deltaY < 0f) 1 else -1)
+                        true
+                    } else {
+                        false
+                    }
+                }
+            }
+            MotionEvent.ACTION_UP, MotionEvent.ACTION_CANCEL -> {
+                val handled = consumedSwipe
+                consumedSwipe = false
+                handled
+            }
+            else -> consumedSwipe
+        }
+    }
+}
+
 private data class LinkTubeVideoTarget(
     val key: String,
     val platformName: String,
@@ -110,21 +154,24 @@ internal fun LinkTubeVideoPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
-    onAspectRatioDetected: (Float) -> Unit = {}
+    onAspectRatioDetected: (Float) -> Unit = {},
+    onVerticalSwipe: ((Int) -> Unit)? = null
 ) {
     if (isDirectMediaUrl(url)) {
         LinkTubeDirectMediaPlayer(
             url = url,
             modifier = modifier,
             autoPlay = autoPlay,
-            onAspectRatioDetected = onAspectRatioDetected
+            onAspectRatioDetected = onAspectRatioDetected,
+            onVerticalSwipe = onVerticalSwipe
         )
     } else {
         LinkTubeEmbeddedWebPlayer(
             url = url,
             modifier = modifier,
             autoPlay = autoPlay,
-            onAspectRatioDetected = onAspectRatioDetected
+            onAspectRatioDetected = onAspectRatioDetected,
+            onVerticalSwipe = onVerticalSwipe
         )
     }
 }
@@ -135,10 +182,12 @@ private fun LinkTubeDirectMediaPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
-    onAspectRatioDetected: (Float) -> Unit = {}
+    onAspectRatioDetected: (Float) -> Unit = {},
+    onVerticalSwipe: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
+    val latestVerticalSwipeCallback = rememberUpdatedState(onVerticalSwipe)
     val mimeType = mediaMimeType(url)
     val mediaItem = remember(url, mimeType) {
         MediaItem.Builder()
@@ -226,6 +275,11 @@ private fun LinkTubeDirectMediaPlayer(
                     useController = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     keepScreenOn = true
+                    if (onVerticalSwipe != null) {
+                        attachVerticalSwipeNavigation(this) { direction ->
+                            latestVerticalSwipeCallback.value?.invoke(direction)
+                        }
+                    }
                     player = exoPlayer
                 }
             },
@@ -365,10 +419,12 @@ private fun LinkTubeEmbeddedWebPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
-    onAspectRatioDetected: (Float) -> Unit = {}
+    onAspectRatioDetected: (Float) -> Unit = {},
+    onVerticalSwipe: ((Int) -> Unit)? = null
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
+    val latestVerticalSwipeCallback = rememberUpdatedState(onVerticalSwipe)
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val target = remember(url, context.packageName, autoPlay) {
@@ -429,6 +485,11 @@ private fun LinkTubeEmbeddedWebPlayer(
         WebView(activity ?: context).apply {
             tag = target.key
             setBackgroundColor(android.graphics.Color.BLACK)
+            if (onVerticalSwipe != null) {
+                attachVerticalSwipeNavigation(this) { direction ->
+                    latestVerticalSwipeCallback.value?.invoke(direction)
+                }
+            }
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
