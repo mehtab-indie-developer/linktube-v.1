@@ -36,12 +36,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val OpenBackground = Color(0xFF080D19)
-private val OpenPanel = Color(0xFF121D30)
+private val OpenBackground = Color(0xFFF7F8FC)
+private val OpenPanel = Color.White
 private val OpenBlue = Color(0xFF075CE5)
 private val OpenRed = Color(0xFFED102B)
-private val OpenInk = Color(0xFFF5F7FC)
-private val OpenMuted = Color(0xFF9AABC5)
+private val OpenInk = Color(0xFF111827)
+private val OpenMuted = Color(0xFF687386)
 
 @Composable
 internal fun LinkTubeOpenToolsScreen() {
@@ -82,10 +82,10 @@ internal fun LinkTubeOpenToolsScreen() {
         } else {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = { selectedTool = null }, modifier = Modifier.size(38.dp)) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back to tools", tint = Color.White)
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back to tools", tint = OpenInk)
                 }
                 Column(Modifier.padding(start = 6.dp), verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                    Text("OPEN TOOLS", color = Color(0xFF65B5FF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                    Text("FEATURES", color = OpenBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
                     Text(selectedTool.orEmpty(), color = OpenInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
