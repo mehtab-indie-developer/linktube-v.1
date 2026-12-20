@@ -6,6 +6,7 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.util.Log
 import android.net.Uri
+import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.View
