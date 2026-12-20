@@ -51,7 +51,7 @@ internal fun LinkTubeOpenToolsScreen() {
         modifier = Modifier.fillMaxSize().background(OpenBackground).padding(16.dp)
     ) {
         if (selectedTool == null) {
-            Text("LINKTUBE TOOLS", color = Color(0xFF65B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
+            Text("LINKTUBE FEATURES", color = OpenBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.5.sp)
             Text("Create more with LinkTube", color = OpenInk, fontSize = 22.sp, fontWeight = FontWeight.Bold)
             Text("Download, convert and remix your media.", color = OpenMuted, fontSize = 12.sp)
             Spacer(Modifier.height(18.dp))
