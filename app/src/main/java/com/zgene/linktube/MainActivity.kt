@@ -4390,13 +4390,6 @@ private fun ShortsPage(
         pageCount = { shorts.size }
     )
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
-    val pagerScope = rememberCoroutineScope()
-    val moveToAdjacentShort: (Int) -> Unit = { direction ->
-        val targetPage = (pagerState.currentPage + direction).coerceIn(0, shorts.lastIndex)
-        if (targetPage != pagerState.currentPage) {
-            pagerScope.launch { pagerState.animateScrollToPage(targetPage) }
-        }
-    }
     var playlistShort by remember { mutableStateOf<DemoShort?>(null) }
 
     LaunchedEffect(pagerState) {
@@ -4412,7 +4405,8 @@ private fun ShortsPage(
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
-            beyondViewportPageCount = 1
+            beyondViewportPageCount = 1,
+            userScrollEnabled = true
         ) { page ->
             val short = shorts[page]
             val isActiveShortPage = isShortPagePlaybackActive(
@@ -4503,7 +4497,6 @@ private fun ShortsPage(
                     onSaveToPlaylist = { playlistShort = short },
                     onDownload = { onDownload(short) },
                     onPlatformClick = onPlatformClick,
-                    onVerticalSwipe = moveToAdjacentShort,
                     onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
                 )
             }
@@ -4654,87 +4647,6 @@ private fun ShortsBottomLine(
     }
 }
 
-internal fun shortsVerticalSwipeDirection(
-    deltaX: Float,
-    deltaY: Float,
-    touchSlop: Float
-): Int? {
-    if (abs(deltaY) <= touchSlop || abs(deltaY) <= abs(deltaX) * 1.2f) return null
-    return if (deltaY < 0f) 1 else -1
-}
-
-@Composable
-private fun ShortsGestureShield(
-    onVerticalSwipe: (Int) -> Unit,
-    onDoubleTap: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val latestSwipe = rememberUpdatedState(onVerticalSwipe)
-    val latestDoubleTap = rememberUpdatedState(onDoubleTap)
-    val touchSlop = LocalViewConfiguration.current.touchSlop
-    val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
-    val tapDistancePx = with(LocalDensity.current) { 56.dp.toPx() }
-
-    Box(
-        modifier = modifier
-            .background(Color.Transparent)
-            .pointerInput(touchSlop, doubleTapTimeout, tapDistancePx) {
-                var previousTapTime = 0L
-                var previousTapPosition = Offset.Zero
-
-                awaitEachGesture {
-                    val down = awaitFirstDown(requireUnconsumed = false)
-                    down.consume()
-                    var moved = false
-                    var swipeHandled = false
-                    var upTime = down.uptimeMillis
-
-                    do {
-                        val event = awaitPointerEvent()
-                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                        val deltaX = change.position.x - down.position.x
-                        val deltaY = change.position.y - down.position.y
-
-                        if (!swipeHandled) {
-                            val direction = shortsVerticalSwipeDirection(
-                                deltaX = deltaX,
-                                deltaY = deltaY,
-                                touchSlop = touchSlop
-                            )
-                            if (direction != null) {
-                                swipeHandled = true
-                                moved = true
-                                latestSwipe.value(direction)
-                            } else if (abs(deltaX) > touchSlop || abs(deltaY) > touchSlop) {
-                                moved = true
-                            }
-                        }
-
-                        // The transparent layer owns every touch. A normal tap is
-                        // intentionally a no-op, so YouTube never receives it.
-                        event.changes.forEach { it.consume() }
-                        upTime = change.uptimeMillis
-                    } while (change.pressed)
-
-                    if (moved) {
-                        previousTapTime = 0L
-                    } else {
-                        val elapsed = upTime - previousTapTime
-                        val tapDx = down.position.x - previousTapPosition.x
-                        val tapDy = down.position.y - previousTapPosition.y
-                        val closeEnough = tapDx * tapDx + tapDy * tapDy <= tapDistancePx * tapDistancePx
-                        if (previousTapTime > 0L && elapsed in 1L..doubleTapTimeout && closeEnough) {
-                            previousTapTime = 0L
-                            latestDoubleTap.value()
-                        } else {
-                            previousTapTime = upTime
-                            previousTapPosition = down.position
-                        }
-                    }
-                }
-            }
-    )
-}
 @Composable
 private fun YouTubeShortFeedPage(
     short: DemoShort,
@@ -4752,7 +4664,6 @@ private fun YouTubeShortFeedPage(
     onSaveToPlaylist: () -> Unit,
     onDownload: () -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
-    onVerticalSwipe: (Int) -> Unit = {},
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     Box(
@@ -4772,16 +4683,6 @@ private fun YouTubeShortFeedPage(
             } else {
                 Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
             }
-            var heartAnimationTrigger by remember(short.id) { mutableStateOf(0) }
-            var showDoubleTapHeart by remember(short.id) { mutableStateOf(false) }
-            LaunchedEffect(heartAnimationTrigger) {
-                if (heartAnimationTrigger > 0) {
-                    showDoubleTapHeart = true
-                    delay(720)
-                    showDoubleTapHeart = false
-                }
-            }
-
             Box(modifier = playerModifier) {
                 if (isActive) {
                     LinkTubeVideoPlayer(
@@ -4805,30 +4706,6 @@ private fun YouTubeShortFeedPage(
             // The swipe shield is behind the visible controls so the avatar and
             // rating slider remain visible and interactive.
             Box(modifier = Modifier.fillMaxSize()) {
-                if (isActive) {
-                    ShortsGestureShield(
-                        onVerticalSwipe = onVerticalSwipe,
-                        onDoubleTap = { heartAnimationTrigger++ },
-                        modifier = Modifier.fillMaxSize()
-                    )
-                    AnimatedVisibility(
-                        visible = showDoubleTapHeart,
-                        modifier = Modifier.align(Alignment.Center),
-                        enter = scaleIn(initialScale = 0.45f, animationSpec = tween(150)) + fadeIn(tween(150)),
-                        exit = scaleOut(targetScale = 1.28f, animationSpec = tween(260)) + fadeOut(tween(260))
-                    ) {
-                        Text(
-                            text = "♥",
-                            color = Color(0xFFFF3158),
-                            fontSize = 78.sp,
-                            fontWeight = FontWeight.Black,
-                            modifier = Modifier.graphicsLayer {
-                                shadowElevation = 18f
-                            }
-                        )
-                    }
-                }
-
                 ShortsActionMenu(
                     modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
                     avatar = short.avatar,
