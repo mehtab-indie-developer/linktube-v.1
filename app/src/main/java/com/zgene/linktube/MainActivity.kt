@@ -4938,7 +4938,7 @@ internal fun normalizeWebAddress(input: String): String? {
     return uri.toASCIIString()
 }
 
-Composable
+@Composable
 private fun LinkTubePassScreen(
     onBack: () -> Unit
 ) {
