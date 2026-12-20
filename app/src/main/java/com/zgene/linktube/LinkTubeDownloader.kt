@@ -518,19 +518,21 @@ private fun LinkTubeBlackHoleAnimation() {
         animationSpec = infiniteRepeatable(tween(2100), RepeatMode.Reverse),
         label = "photonPulse"
     )
+    val darkTheme = LinkTubeAppTheme.isDark
+    val blackHoleBackdrop = if (darkTheme) Color(0xFF101318) else Color.White
 
     Box(
         modifier = Modifier.fillMaxWidth().height(194.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color.White),
+            .background(blackHoleBackdrop),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxWidth().height(194.dp)) {
-            drawRect(Brush.radialGradient(listOf(Color(0xFFF0F5FF), Color(0xFFFAFCFF), Color.White)))
+            drawRect(Brush.radialGradient(if (darkTheme) listOf(Color(0xFF263244), Color(0xFF171D27), Color(0xFF101318)) else listOf(Color(0xFFF0F5FF), Color(0xFFFAFCFF), Color.White)))
             for (i in 0 until 44) {
                 val x = (i * 73 % size.width.toInt().coerceAtLeast(1)).toFloat()
                 val y = (i * 41 % size.height.toInt().coerceAtLeast(1)).toFloat()
-                drawCircle(Color(0xFF64748B).copy(alpha = if (i % 3 == 0) 0.45f else 0.18f), radius = if (i % 5 == 0) 1.5f else 0.8f, center = androidx.compose.ui.geometry.Offset(x, y))
+                drawCircle((if (darkTheme) Color.White else Color(0xFF64748B)).copy(alpha = if (i % 3 == 0) 0.45f else 0.18f), radius = if (i % 5 == 0) 1.5f else 0.8f, center = androidx.compose.ui.geometry.Offset(x, y))
             }
             val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
             val outer = androidx.compose.ui.geometry.Size(size.width * 0.70f, size.height * 0.55f)
@@ -574,8 +576,8 @@ private fun LinkTubeBlackHoleAnimation() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text("LINKTUBE", color = Color(0xFF172033), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Text("VIDEO DOWNLOADER", color = Color(0xFF687386), fontSize = 9.sp, letterSpacing = 1.6.sp)
+            Text("LINKTUBE", color = LinkTubeAppTheme.text, fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text("VIDEO DOWNLOADER", color = LinkTubeAppTheme.mutedText, fontSize = 9.sp, letterSpacing = 1.6.sp)
         }
     }
 }
