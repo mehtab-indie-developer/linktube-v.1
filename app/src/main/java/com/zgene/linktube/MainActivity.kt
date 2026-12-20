@@ -5692,21 +5692,23 @@ private fun LinkTubeBrowser(
                         settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.useWideViewPort = true
-                        settings.loadWithOverviewMode = false
+                        val isYouTubeDesktop = platform?.name == "YouTube"
+                        settings.loadWithOverviewMode = isYouTubeDesktop
                         settings.cacheMode = android.webkit.WebSettings.LOAD_DEFAULT
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
                             settings.safeBrowsingEnabled = true
                         }
 
-                        // Keep the normal mobile browser identity except where WhatsApp Web
-                        // requires a desktop layout to show its linked-device QR flow.
                         val mobileAgent = settings.userAgentString
                             .replace("; wv", "")
                             .replace(" Version/4.0", "")
-                        settings.userAgentString = if (platform?.name == "WhatsApp") {
-                            "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
-                        } else {
-                            mobileAgent
+                        val desktopAgent = mobileAgent
+                            .replace(Regex("""\\(Linux; Android [^)]+\\)"""), "(X11; Linux x86_64)")
+                            .replace(" Mobile", "")
+                        settings.userAgentString = when (platform?.name) {
+                            "YouTube" -> desktopAgent
+                            "WhatsApp" -> "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+                            else -> mobileAgent
                         }
 
                         CookieManager.getInstance().setAcceptCookie(true)
