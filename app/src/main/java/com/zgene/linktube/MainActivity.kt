@@ -19,6 +19,7 @@ import android.os.Handler
 import android.os.Looper
 import android.webkit.CookieManager
 import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
 import android.webkit.WebResourceRequest
 import android.webkit.WebView
 import android.webkit.WebViewClient
@@ -29,6 +30,8 @@ import android.view.WindowManager
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.activity.enableEdgeToEdge
 import androidx.core.view.WindowCompat
 import io.github.jan.supabase.auth.auth
@@ -4539,6 +4542,17 @@ private fun LinkTubeBrowser(
     val context = LocalContext.current
     val activity = remember(context) { context.linkTubeActivity() }
     val mainHandler = remember { Handler(Looper.getMainLooper()) }
+    val pendingFileChooserCallback = remember(startUrl, platform?.name) {
+        mutableStateOf<ValueCallback<Array<Uri>>?>(null)
+    }
+    val uploadFilePicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.GetContent()
+    ) { selectedUri ->
+        pendingFileChooserCallback.value?.onReceiveValue(
+            selectedUri?.let { arrayOf(it) }
+        )
+        pendingFileChooserCallback.value = null
+    }
     val loadTimeout = remember(startUrl, platform?.name) {
         Runnable {
             if (loading) {
@@ -4573,6 +4587,8 @@ private fun LinkTubeBrowser(
     DisposableEffect(startUrl, platform?.name) {
         onDispose {
             mainHandler.removeCallbacks(loadTimeout)
+            pendingFileChooserCallback.value?.onReceiveValue(null)
+            pendingFileChooserCallback.value = null
             fullscreenView.value?.let { view ->
                 (view.parent as? ViewGroup)?.removeView(view)
             }
@@ -4606,7 +4622,7 @@ private fun LinkTubeBrowser(
                         settings.databaseEnabled = true
                         settings.loadsImagesAutomatically = true
                         settings.allowFileAccess = false
-                        settings.allowContentAccess = false
+                        settings.allowContentAccess = platform?.name == "YouTube"
                         settings.javaScriptCanOpenWindowsAutomatically = true
                         settings.mediaPlaybackRequiresUserGesture = false
                         settings.useWideViewPort = true
@@ -4633,6 +4649,28 @@ private fun LinkTubeBrowser(
                         CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
 
                         webChromeClient = object : WebChromeClient() {
+                            override fun onShowFileChooser(
+                                webView: WebView?,
+                                filePathCallback: ValueCallback<Array<Uri>>?,
+                                fileChooserParams: WebChromeClient.FileChooserParams?
+                            ): Boolean {
+                                if (filePathCallback == null) return false
+
+                                // YouTube desktop mode uses an HTML file input for video uploads.
+                                // Android WebView does not open the system picker unless this callback is handled.
+                                pendingFileChooserCallback.value?.onReceiveValue(null)
+                                pendingFileChooserCallback.value = filePathCallback
+                                return try {
+                                    uploadFilePicker.launch("video/*")
+                                    true
+                                } catch (error: Exception) {
+                                    pendingFileChooserCallback.value?.onReceiveValue(null)
+                                    pendingFileChooserCallback.value = null
+                                    Toast.makeText(context, "Unable to open the video picker.", Toast.LENGTH_SHORT).show()
+                                    true
+                                }
+                            }
+
                             override fun onProgressChanged(view: WebView?, newProgress: Int) {
                                 webProgress = newProgress.coerceIn(0, 100)
                                 if (newProgress >= 100) {
