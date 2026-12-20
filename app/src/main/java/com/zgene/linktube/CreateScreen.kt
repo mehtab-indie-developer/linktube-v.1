@@ -622,6 +622,7 @@ internal fun LinkTubeCreateScreen(
                                                     put("description", JsonPrimitive(description.trim()))
                                                     put("source_platform", JsonPrimitive(sourcePlatform))
                                                     put("source_url", JsonPrimitive(sourceUrl.trim()))
+                                                    put("media_url", JsonPrimitive(featuredUrl.trim()))
                                                     put("featured_platform", JsonPrimitive(featuredPlatform))
                                                     put("featured_url", JsonPrimitive(featuredUrl.trim()))
                                                     put("show_follow_links", JsonPrimitive(showFollowLinks))
