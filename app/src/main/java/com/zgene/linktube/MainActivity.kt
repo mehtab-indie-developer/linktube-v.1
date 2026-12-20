@@ -4801,21 +4801,21 @@ private fun YouTubeShortFeedPage(
 
             }
 
-            // Transparent touch shield sits above the embedded YouTube surface.
-            // Later menu/rating popups remain above it and stay fully interactive.
-            if (isActive) {
-                Popup(
-                    alignment = Alignment.Center,
-                    properties = PopupProperties(
-                        focusable = false,
-                        dismissOnBackPress = false,
-                        dismissOnClickOutside = false
-                    )
+            // Keep the gesture shield, creator logo/menu, and rating row in one
+            // full-page overlay. A shared coordinate space prevents the top
+            // creator mark and bottom rating controls from drifting into each other.
+            Popup(
+                alignment = Alignment.Center,
+                properties = PopupProperties(
+                    focusable = false,
+                    dismissOnBackPress = false,
+                    dismissOnClickOutside = false
+                )
+            ) {
+                Box(
+                    Modifier.width(maxWidth).height(maxHeight)
                 ) {
-                    Box(
-                        Modifier.width(playerWidth).height(playerHeight),
-                        contentAlignment = Alignment.Center
-                    ) {
+                    if (isActive) {
                         ShortsGestureShield(
                             onVerticalSwipe = onVerticalSwipe,
                             onDoubleTap = { heartAnimationTrigger++ },
@@ -4838,43 +4838,20 @@ private fun YouTubeShortFeedPage(
                             )
                         }
                     }
-                }
-            }
 
-            // The embedded WebView is attached to the Activity window to preserve
-            // YouTube's inline video surface. Popup windows keep LinkTube controls
-            // above that WebView so the creator logo, menu and view count stay visible.
-            Popup(
-                alignment = Alignment.TopCenter,
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false
-                )
-            ) {
-                Box(Modifier.width(maxWidth).height(64.dp)) {
                     ShortsActionMenu(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
                         avatar = short.avatar,
                         saved = saved,
                         onDownload = onDownload,
                         onSave = onSaveToPlaylist,
                         onWatchLater = onToggleWatchLater
                     )
-                }
-            }
 
-            Popup(
-                alignment = Alignment.BottomCenter,
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false
-                )
-            ) {
-                Box(Modifier.width(maxWidth).height(54.dp), contentAlignment = Alignment.BottomCenter) {
                     ShortsBottomLine(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .padding(bottom = 8.dp),
                         views = shortsViewsLabel(short.views),
                         rating = sliderRating,
                         onRatingChange = onRatingChange,
