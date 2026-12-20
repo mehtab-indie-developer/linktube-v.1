@@ -832,6 +832,7 @@ private fun LinkTubeRoot() {
         val code = pendingVideoContentCode ?: return@LaunchedEffect
         val video = videoItems.firstOrNull { it.contentCode == code }
         if (video != null) {
+            autoPlaySelectedWatchVideo = false
             selectedWatchVideo = video
             watchReturnTab = "Home"
             activeTab = "Watch"
@@ -1132,6 +1133,7 @@ private fun LinkTubeRoot() {
                 activeTab = "Shorts"
             }
             video != null -> {
+                autoPlaySelectedWatchVideo = false
                 selectedWatchVideo = video
                 watchReturnTab = activeTab
                 activeTab = "Watch"
@@ -1197,6 +1199,7 @@ private fun LinkTubeRoot() {
                         selectedWatchVideo = null
                         activeTab = "Shorts"
                     } else {
+                        autoPlaySelectedWatchVideo = false
                         watchReturnTab = "Home"
                         selectedWatchVideo = video
                         activeTab = "Watch"
@@ -1358,6 +1361,7 @@ private fun LinkTubeRoot() {
             activeTab == "Search" -> activeTab = "Home"
             activeTab == "Watch" -> {
                 selectedWatchVideo = null
+                autoPlaySelectedWatchVideo = false
                 playlistQueueIds = emptyList()
                 playlistQueueIndex = -1
                 activeTab = watchReturnTab
@@ -1769,6 +1773,7 @@ private fun LinkTubeRoot() {
                                 selectedShortIndex = shortIndex
                                 activeTab = "Shorts"
                             } else {
+                                autoPlaySelectedWatchVideo = false
                                 watchReturnTab = "Search"
                                 selectedWatchVideo = video
                                 activeTab = "Watch"
