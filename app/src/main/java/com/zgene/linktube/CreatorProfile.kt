@@ -179,6 +179,60 @@ private fun JsonObject.intValue(key: String): Int =
     this[key]?.jsonPrimitive?.intOrNull ?: 0
 
 internal object LinkTubeProfileStore {
+    suspend fun loadPublicContent(client: SupabaseClient): List<DemoVideo> {
+        // Completed creator profiles are public; map their display names to published posts.
+        val creatorNames = client.from("profiles")
+            .select { filter { eq("profile_complete", true) } }
+            .decodeList<JsonObject>()
+            .associate { row ->
+                row.stringValue("id") to row.stringValue("channel_name")
+                    .ifBlank { "LinkTube Creator" }
+            }
+
+        return client.from("creator_content")
+            .select { filter { eq("visibility", "public") } }
+            .decodeList<JsonObject>()
+            .sortedByDescending { it.stringValue("created_at") }
+            .distinctBy { item ->
+                val sourceUrl = item.nullableStringValue("source_url")
+                    ?: item.nullableStringValue("media_url").orEmpty()
+                "${item.stringValue("content_type")}:$sourceUrl"
+            }
+            .mapNotNull { item ->
+                val contentCode = item.stringValue("content_code").trim()
+                    .takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val sourceUrl = item.nullableStringValue("source_url")
+                    ?: item.nullableStringValue("media_url")
+                    ?: return@mapNotNull null
+                val contentType = item.stringValue("content_type").lowercase()
+                if (contentType != "video" && contentType != "shot") return@mapNotNull null
+
+                val isShot = contentType == "shot"
+                val creatorId = item.stringValue("creator_id")
+                DemoVideo(
+                    id = Int.MIN_VALUE + (contentCode.hashCode() and 0x3fffffff),
+                    creator = creatorNames[creatorId] ?: "LinkTube Creator",
+                    title = item.stringValue("title").ifBlank { "YouTube video" },
+                    views = "",
+                    age = "",
+                    category = if (isShot) "Creator Shorts" else "Creator Uploads",
+                    source = item.stringValue("source_platform").ifBlank { "YouTube" },
+                    duration = "",
+                    live = false,
+                    first = Color(0xFF1B4B42),
+                    second = Color(0xFF4B9E77),
+                    thumbnail = R.drawable.home_featured,
+                    avatar = R.drawable.short_creator,
+                    ratingVotes = listOf(0, 0, 0, 0, 0),
+                    connectedPlatforms = listOf("YouTube"),
+                    contentUrl = sourceUrl,
+                    aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
+                    contentCodeOverride = contentCode,
+                    description = item.stringValue("description")
+                )
+            }
+    }
+
     suspend fun load(client: SupabaseClient, userId: String): LinkTubeProfileBundle {
         val profileJson = client.from("profiles")
             .select { filter { eq("id", userId) } }
