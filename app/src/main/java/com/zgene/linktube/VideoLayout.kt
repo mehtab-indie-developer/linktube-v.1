@@ -8,29 +8,15 @@ internal const val DEFAULT_SHORT_ASPECT_RATIO = 9f / 16f
 
 internal fun videoAspectRatioHint(rawUrl: String?): Float {
     val value = rawUrl?.trim()?.takeIf { it.isNotEmpty() } ?: return DEFAULT_VIDEO_ASPECT_RATIO
+    if (youtubeVideoId(value) == null) return DEFAULT_VIDEO_ASPECT_RATIO
     val uri = runCatching { URI(value) }.getOrNull() ?: return DEFAULT_VIDEO_ASPECT_RATIO
-    val scheme = uri.scheme?.lowercase(Locale.ROOT)
-    if (scheme != "https" && scheme != "http") return DEFAULT_VIDEO_ASPECT_RATIO
     val host = uri.host?.lowercase(Locale.ROOT) ?: return DEFAULT_VIDEO_ASPECT_RATIO
-    val segments = uri.path.orEmpty().lowercase(Locale.ROOT).split('/').filter { it.isNotBlank() }
-
-    val isYouTube = host == "youtu.be" || host == "youtube.com" || host.endsWith(".youtube.com")
-    val isInstagram = host == "instagram.com" || host.endsWith(".instagram.com")
-    val isFacebook = host == "facebook.com" || host.endsWith(".facebook.com")
-    val isTikTok = host == "tiktok.com" || host.endsWith(".tiktok.com")
-    val isMoj = host == "mojapp.in" || host.endsWith(".mojapp.in")
-    val isJosh = host == "myjosh.in" || host.endsWith(".myjosh.in")
-
-    val isPortraitUrl = when {
-        isYouTube -> segments.firstOrNull() == "shorts"
-        isInstagram -> segments.firstOrNull() == "reel"
-        isFacebook -> segments.firstOrNull() == "reel"
-        isTikTok -> "video" in segments
-        isMoj -> segments.isNotEmpty()
-        isJosh -> segments.firstOrNull() == "video"
-        else -> false
-    }
-    return if (isPortraitUrl) DEFAULT_SHORT_ASPECT_RATIO else DEFAULT_VIDEO_ASPECT_RATIO
+    val isYouTubeHost = host == "youtu.be" || host == "youtube.com" ||
+        host.endsWith(".youtube.com") || host == "youtube-nocookie.com" ||
+        host.endsWith(".youtube-nocookie.com")
+    if (!isYouTubeHost) return DEFAULT_VIDEO_ASPECT_RATIO
+    val path = uri.path.orEmpty().lowercase(Locale.ROOT)
+    return if (path.startsWith("/shorts/")) DEFAULT_SHORT_ASPECT_RATIO else DEFAULT_VIDEO_ASPECT_RATIO
 }
 
 internal fun isNonLandscapeAspectRatio(aspectRatio: Float): Boolean =
