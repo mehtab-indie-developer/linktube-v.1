@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -47,12 +48,15 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Dialog
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -92,6 +96,7 @@ import kotlinx.serialization.json.booleanOrNull
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.contentOrNull
 import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.longOrNull
 import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.put
 import java.net.URI
@@ -117,7 +122,8 @@ internal data class LinkTubeProfile(
     val avatarUrl: String?,
     val country: String,
     val websiteUrl: String?,
-    val profileComplete: Boolean
+    val profileComplete: Boolean,
+    val totalViews: Long? = null
 )
 
 internal data class LinkTubeSocialLink(
@@ -222,7 +228,8 @@ internal object LinkTubeProfileStore {
                 avatarUrl = it.nullableStringValue("avatar_url"),
                 country = it.stringValue("country"),
                 websiteUrl = it.nullableStringValue("website_url"),
-                profileComplete = it.booleanValue("profile_complete")
+                profileComplete = it.booleanValue("profile_complete"),
+                totalViews = it["total_views"]?.jsonPrimitive?.longOrNull
             )
         }
 
@@ -582,7 +589,8 @@ private fun CreatorPlatformToken(platform: String, connected: Boolean) {
 internal fun LinkTubeCreatorUniverseScreen(
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
     products: List<LinkTubeShopProduct>, onBack: () -> Unit, onEditProfile: () -> Unit,
-    onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit
+    onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit,
+    totalViews: Long? = profile.totalViews
 ) {
     val context = LocalContext.current
     val bannerPreferences = remember(profile.id) {
@@ -607,6 +615,61 @@ internal fun LinkTubeCreatorUniverseScreen(
     val visibleLinks = links.filter { it.isVisible }.sortedBy { it.sortOrder }
     val visibleProducts = products.filter { it.isVisible }.sortedBy { it.sortOrder }
     val tabs = listOf("Profile", "Videos", "Shorts", "Shop", "About")
+
+    if (showBannerPicker) {
+        Dialog(onDismissRequest = { showBannerPicker = false }) {
+            Surface(
+                modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
+                shape = RoundedCornerShape(20.dp),
+                color = Color.White
+            ) {
+                Column(
+                    Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Choose Banner", color = UniverseInk, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.weight(1f))
+                        IconButton(onClick = { showBannerPicker = false }) {
+                            Icon(Icons.Filled.Close, "Close", tint = UniverseMuted)
+                        }
+                    }
+                    Text("5 free static banners · 45 animated Pro banners", color = UniverseMuted, fontSize = 11.sp)
+                    (0 until 50).toList().chunked(5).forEach { bannerRow ->
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            bannerRow.forEach { bannerIndex ->
+                                val locked = bannerIndex >= 5
+                                Surface(
+                                    modifier = Modifier.weight(1f).height(52.dp).clickable {
+                                        if (locked) {
+                                            showProBannerMessage = true
+                                        } else {
+                                            selectedBanner = bannerIndex
+                                            bannerPreferences.edit().putInt(profile.id, bannerIndex).apply()
+                                            showBannerPicker = false
+                                        }
+                                    },
+                                    shape = RoundedCornerShape(9.dp),
+                                    color = Color.White,
+                                    border = BorderStroke(
+                                        if (selectedBanner == bannerIndex) 2.dp else 1.dp,
+                                        if (selectedBanner == bannerIndex) UniverseBlue else Color(0xFFE0E6EF)
+                                    )
+                                ) {
+                                    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                        ProfileBannerSwatch(bannerIndex, premiumBannerPhase)
+                                        Text(
+                                            if (locked) "PRO" else "B${bannerIndex + 1}",
+                                            color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+                                        )
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     if (showProBannerMessage) {
         androidx.compose.material3.AlertDialog(
@@ -635,15 +698,11 @@ internal fun LinkTubeCreatorUniverseScreen(
                     contentScale = ContentScale.Fit
                 )
                 Spacer(Modifier.weight(1f))
-                IconButton(onClick = onEditProfile) {
-                    Icon(Icons.Filled.Edit, "Edit profile", tint = UniverseBlue)
-                }
             }
 
             Box(
                 Modifier.fillMaxWidth().height(106.dp).clip(RoundedCornerShape(17.dp))
-                    .background(profileBannerBrush(selectedBanner))
-                    .clickable { showBannerPicker = !showBannerPicker },
+                    .background(profileBannerBrush(selectedBanner)),
                 contentAlignment = Alignment.Center
             ) {
                 Image(
@@ -653,13 +712,13 @@ internal fun LinkTubeCreatorUniverseScreen(
                     contentScale = ContentScale.Fit
                 )
                 Surface(
-                    Modifier.align(Alignment.BottomEnd).padding(8.dp),
-                    shape = RoundedCornerShape(9.dp),
-                    color = Color.White.copy(alpha = 0.94f)
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp)
+                        .clickable { showBannerPicker = true },
+                    shape = CircleShape,
+                    color = Color.White.copy(alpha = 0.96f)
                 ) {
-                    Row(Modifier.clickable { showBannerPicker = !showBannerPicker }.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Icon(Icons.Filled.Edit, null, tint = UniverseBlue, modifier = Modifier.size(13.dp))
-                        Text("Edit", color = UniverseBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Edit, "Edit banner", tint = UniverseBlue, modifier = Modifier.size(16.dp))
                     }
                 }
             }
@@ -690,28 +749,37 @@ internal fun LinkTubeCreatorUniverseScreen(
                         Text("CREATOR", color = Color(0xFF16845E), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
+                Surface(
+                    modifier = Modifier.size(38.dp).clickable(onClick = onEditProfile),
+                    shape = CircleShape,
+                    color = Color(0xFFE7EFFF)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Edit, "Edit profile", tint = UniverseBlue, modifier = Modifier.size(18.dp))
+                    }
+                }
+                Surface(
+                    modifier = Modifier.size(38.dp).clickable(onClick = onShareProfile),
+                    shape = CircleShape,
+                    color = Color(0xFFFCE9EB)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.Share, "Share profile", tint = UniverseRed, modifier = Modifier.size(18.dp))
+                    }
+                }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Button(
-                    onClick = onEditProfile, modifier = Modifier.weight(1f).height(43.dp),
-                    shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 7.dp)
-                ) {
-                    Icon(Icons.Filled.Edit, null, modifier = Modifier.size(15.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Edit Profile", fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                }
-                Button(
-                    onClick = onShareProfile, modifier = Modifier.weight(1f).height(43.dp),
-                    shape = RoundedCornerShape(11.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = UniverseRed),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 7.dp)
-                ) {
-                    Text("↗", fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(6.dp))
-                    Text("Share Profile", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            if (visibleLinks.isNotEmpty()) {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    ProfileLightSectionHeading("Connected Accounts")
+                    Row(
+                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        visibleLinks.forEach { link ->
+                            CreatorSocialBadge(link.platform) { onOpenProduct(link.url) }
+                        }
+                    }
                 }
             }
 
@@ -773,6 +841,23 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 "About" -> {
                     ProfileLightSectionHeading("About")
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = Color.White,
+                        shape = RoundedCornerShape(13.dp),
+                        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+                    ) {
+                        Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text("TOTAL VIEWS", color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(
+                                totalViews?.takeIf { it >= 0 }?.let { String.format("%,d", it) } ?: "—",
+                                color = UniverseInk,
+                                fontSize = 24.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text("All-time creator views", color = UniverseMuted, fontSize = 10.sp)
+                        }
+                    }
                     if (profile.bio.isNotBlank()) ProfileLightInfoCard("BIO", profile.bio)
                     if (profile.country.isNotBlank()) ProfileLightInfoCard("LOCATION", profile.country)
                     if (profile.websiteUrl?.isNotBlank() == true) {
@@ -807,14 +892,6 @@ internal fun LinkTubeCreatorUniverseScreen(
                 else -> {
                     if (profile.bio.isNotBlank()) {
                         Text(profile.bio, color = Color(0xFF526078), fontSize = 12.sp, lineHeight = 17.sp)
-                    }
-                    if (visibleLinks.isNotEmpty()) {
-                        ProfileLightSectionHeading("Links")
-                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                            visibleLinks.forEach { link ->
-                                CreatorSocialBadge(link.platform) { onOpenProduct(link.url) }
-                            }
-                        }
                     }
                     if (enabledModules.isNotEmpty()) {
                         ProfileLightSectionHeading("Sections")
@@ -872,48 +949,6 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
 
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        ProfileLightSectionHeading("Profile Banners")
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = { showBannerPicker = !showBannerPicker }) {
-                            Text(if (showBannerPicker) "Close" else "Choose", color = UniverseBlue, fontSize = 11.sp)
-                        }
-                    }
-                    if (showBannerPicker) {
-                        Text("5 free static · 45 animated Pro", color = UniverseMuted, fontSize = 10.sp)
-                        (0 until 50).toList().chunked(5).forEach { bannerRow ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                                bannerRow.forEach { bannerIndex ->
-                                    val locked = bannerIndex >= 5
-                                    Surface(
-                                        modifier = Modifier.weight(1f).height(47.dp).clickable {
-                                            if (locked) {
-                                                showProBannerMessage = true
-                                            } else {
-                                                selectedBanner = bannerIndex
-                                                bannerPreferences.edit().putInt(profile.id, bannerIndex).apply()
-                                                showBannerPicker = false
-                                            }
-                                        },
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = Color.White,
-                                        border = BorderStroke(
-                                            if (selectedBanner == bannerIndex) 2.dp else 1.dp,
-                                            if (selectedBanner == bannerIndex) UniverseBlue else Color(0xFFE0E6EF)
-                                        )
-                                    ) {
-                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                                            ProfileBannerSwatch(bannerIndex, premiumBannerPhase)
-                                            Text(
-                                                if (locked) "PRO" else "B${bannerIndex + 1}",
-                                                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                    }
                 }
             }
             Spacer(Modifier.height(10.dp))
