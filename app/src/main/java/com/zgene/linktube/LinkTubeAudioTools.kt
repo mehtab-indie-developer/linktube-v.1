@@ -433,7 +433,7 @@ private fun encodePcmFileToM4a(source: PcmAudioFile, destination: File) {
                             ?: error("AAC encoder input buffer was unavailable.")
                         inputBuffer.clear()
                         if (remaining > 0L) {
-                            var byteCount = min(remaining, inputBuffer.remaining().toLong()).toInt()
+                            var byteCount = min(min(remaining, inputBuffer.remaining().toLong()), inputChunk.size.toLong()).toInt()
                             byteCount -= byteCount % frameBytes
                             require(byteCount > 0) { "AAC encoder input buffer is too small." }
                             pcm.readFully(inputChunk, 0, byteCount)
@@ -772,9 +772,14 @@ private fun renderRemixToWav(context: Context, tracks: List<RemixTrack>): File {
     try {
         tracks.forEach { track ->
             val raw = File(context.cacheDir, "linktube_track_${UUID.randomUUID()}.pcm")
-            val decoded = decodeAudioToPcmFile(context, track.uri, raw)
-            require(decoded.frames > 0L) { "${track.name} contains no audio." }
-            pcmFiles.add(track to decoded)
+            try {
+                val decoded = decodeAudioToPcmFile(context, track.uri, raw)
+                require(decoded.frames > 0L) { "${track.name} contains no audio." }
+                pcmFiles.add(track to decoded)
+            } catch (error: Throwable) {
+                raw.delete()
+                throw error
+            }
         }
 
         data class MixRange(
