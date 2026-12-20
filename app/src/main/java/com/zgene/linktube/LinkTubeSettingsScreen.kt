@@ -95,6 +95,7 @@ private val settingsSections = listOf(
 @Composable
 internal fun LinkTubeSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
+    val prefs = remember { context.getSharedPreferences("linktube_settings", Context.MODE_PRIVATE) }
     val dark = LinkTubeAppTheme.isDark
 
     var selectedSection by remember { mutableStateOf<SettingsSection?>(null) }
@@ -209,8 +210,8 @@ internal fun LinkTubeSettingsScreen(onBack: () -> Unit) {
 
 @Composable
 private fun ThemeChoice(title: String, selected: Boolean, dark: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) {
-    val background = if (selected) Color(0xFFEAF1FF) else if (dark) Color(0xFF303946) else Color(0xFFF1F3F7)
-    val foreground = if (selected) Color(0xFF2674E8) else if (dark) Color.White else Color(0xFF263246)
+    val background = if (selected) LinkTubeAppTheme.selectedSurface else LinkTubeAppTheme.surfaceMuted
+    val foreground = if (selected) Color(0xFF2674E8) else LinkTubeAppTheme.text
     Surface(
         modifier = modifier.height(45.dp).clip(RoundedCornerShape(12.dp)).clickable(onClick = onClick),
         color = background,
