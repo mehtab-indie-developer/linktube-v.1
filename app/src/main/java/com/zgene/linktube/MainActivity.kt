@@ -1696,7 +1696,7 @@ private fun LinkTubeRoot() {
                             Surface(
                                 modifier = Modifier
                                     .size(58.dp)
-                                    .graphicsLayer { translationY = youtubeBounceY.dp.toPx() }
+                                    .graphicsLayer { translationY = youtubeBounceY.value.dp.toPx() }
                                     .clickable {
                                         openPlatform(platforms.first())
                                     },
