@@ -576,165 +576,403 @@ private fun CreatorPlatformToken(platform: String, connected: Boolean) {
 internal fun LinkTubeCreatorUniverseScreen(
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
     products: List<LinkTubeShopProduct>, onBack: () -> Unit, onEditProfile: () -> Unit,
-    onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit
+    onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit
 ) {
-    var selectedSection by remember { mutableStateOf("Universe") }
+    val context = LocalContext.current
+    val bannerPreferences = remember(profile.id) {
+        context.getSharedPreferences("linktube_profile_banners", 0)
+    }
+    var selectedBanner by remember(profile.id) {
+        mutableStateOf(bannerPreferences.getInt(profile.id, 0).coerceIn(0, 4))
+    }
+    var showBannerPicker by remember { mutableStateOf(false) }
+    var showProBannerMessage by remember { mutableStateOf(false) }
+    var selectedSection by remember { mutableStateOf("Profile") }
     val enabledModules = modules.filter { it.isEnabled }.sortedBy { it.sortOrder }
-    val tabs = listOf("Universe", "Videos", "Shots", "Shop", "About")
-    Column(Modifier.fillMaxSize().background(UniverseNavy)) {
-        Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(UniverseRed, UniversePurple, UniverseBlue)))) {
-            Column(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color.Transparent, UniverseNavy.copy(alpha = 0.8f)))).padding(horizontal = 16.dp, vertical = 12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White) }
-                    Column(Modifier.weight(1f)) {
-                        Text("LINKTUBE / CREATOR SPACE", color = Color.White.copy(alpha = 0.76f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.7.sp)
-                        Text("Your universe", color = Color.White, fontSize = 21.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    IconButton(onClick = onEditProfile) { Icon(Icons.Filled.Edit, "Edit profile", tint = Color.White) }
-                }
-                Spacer(Modifier.height(18.dp))
-                Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
-                    Box(Modifier.size(84.dp).clip(CircleShape).background(Brush.linearGradient(listOf(Color.White, Color(0xFF78AEFF), UniverseRed))).padding(3.dp).clip(CircleShape).background(UniverseNavy), contentAlignment = Alignment.Center) {
-                        if (!profile.avatarUrl.isNullOrBlank()) {
-                            AsyncImage(profile.avatarUrl, "Creator avatar", Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                        } else Icon(Icons.Filled.Person, null, tint = Color.White, modifier = Modifier.size(42.dp))
-                    }
-                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                            Text(profile.channelName, color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Surface(shape = CircleShape, color = Color(0xFF1769E8)) { Text("✓", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp)) }
-                        }
-                        if (profile.profession.isNotBlank()) {
-                            Text(profile.profession, color = Color(0xFFD3E1F8), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        }
-                        Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFF0C9F77)) {
-                            Text("✦  CREATOR", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp))
-                        }
-                    }
-                }
-                Spacer(Modifier.height(13.dp))
-                Text(profile.bio.ifBlank { "Your world. Your content. Your LinkTube." }, color = Color.White.copy(alpha = 0.9f), fontSize = 12.sp, lineHeight = 17.sp)
-                Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (profile.country.isNotBlank()) Text(profile.country, color = Color(0xFFD2E1F8), fontSize = 10.sp)
-                    profile.websiteUrl?.takeIf { it.isNotBlank() }?.let { url ->
-                        Text("•", color = Color.White.copy(alpha = 0.5f))
-                        TextButton(onClick = { onOpenProduct(url) }) {
-                            Icon(Icons.Filled.Language, null, tint = Color(0xFFACD0FF), modifier = Modifier.size(13.dp))
-                            Spacer(Modifier.width(3.dp))
-                            Text("Website", color = Color(0xFFACD0FF), fontSize = 10.sp)
-                        }
-                    }
-                }
-                if (links.any { it.isVisible }) {
-                    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                        links.filter { it.isVisible }.sortedBy { it.sortOrder }.forEach { link ->
-                            CreatorSocialBadge(link.platform) { onOpenProduct(link.url) }
-                        }
-                    }
-                }
-            }
-        }
+    val visibleLinks = links.filter { it.isVisible }.sortedBy { it.sortOrder }
+    val visibleProducts = products.filter { it.isVisible }.sortedBy { it.sortOrder }
+    val tabs = listOf("Profile", "Videos", "Shorts", "Shop", "About")
 
-        Row(Modifier.fillMaxWidth().background(Color(0xFF101A31)).horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 9.dp), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            tabs.forEach { tab ->
-                val selected = selectedSection == tab
-                val tabColor by animateColorAsState(if (selected) UniverseBlue else Color(0xFF1C2A46), tween(220), label = "tab-$tab")
-                Surface(
-                    shape = RoundedCornerShape(12.dp), color = tabColor,
-                    border = BorderStroke(1.dp, if (selected) Color(0xFF85B5FF).copy(alpha = 0.6f) else Color.White.copy(alpha = 0.06f)),
-                    modifier = Modifier.clickable { selectedSection = tab }
+    if (showProBannerMessage) {
+        androidx.compose.material3.AlertDialog(
+            onDismissRequest = { showProBannerMessage = false },
+            title = { Text("LinkTube Pro") },
+            text = { Text("These 45 animated banners are reserved for the Pro plan.") },
+            confirmButton = {
+                TextButton(onClick = { showProBannerMessage = false }) { Text("OK") }
+            }
+        )
+    }
+
+    Column(Modifier.fillMaxSize().background(UniverseCanvas)) {
+        Column(
+            Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 15.dp, vertical = 10.dp),
+            verticalArrangement = Arrangement.spacedBy(13.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                IconButton(onClick = onBack) {
+                    Icon(Icons.Filled.ArrowBack, "Back", tint = UniverseInk)
+                }
+                Box(
+                    Modifier.size(31.dp).clip(RoundedCornerShape(9.dp)).background(UniverseRed),
+                    contentAlignment = Alignment.Center
                 ) {
-                    Text(tab, color = Color.White, fontSize = 10.sp, fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium, modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp))
+                    Text("▶", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
+                }
+                Text("LinkTube", modifier = Modifier.padding(start = 8.dp).weight(1f), color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                IconButton(onClick = onEditProfile) {
+                    Icon(Icons.Filled.Edit, "Edit profile", tint = UniverseBlue)
                 }
             }
-        }
 
-        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(15.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
-            AnimatedVisibility(visible = true, enter = fadeIn(tween(360)) + slideInVertically(tween(380)) { it / 12 }) {
-                when (selectedSection) {
-                    "Shop" -> Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                        UniverseSectionTitle("MY SHOP", "Products I personally recommend")
-                        if (products.isEmpty()) {
-                            UniverseEmptyCard("shop", "Your shop starts here", "Add an affiliate product link. A real product image appears when a supported affiliate feed provides one.")
-                            Button(onClick = onAddProduct, modifier = Modifier.fillMaxWidth().height(52.dp), shape = RoundedCornerShape(15.dp), colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)) {
-                                Icon(Icons.Filled.AddShoppingCart, null)
-                                Spacer(Modifier.width(8.dp))
-                                Text("Add your first product", fontWeight = FontWeight.Bold)
-                            }
-                        } else {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("${products.size} recommendations", color = Color(0xFF9DAFCC), fontSize = 11.sp)
-                                Spacer(Modifier.weight(1f))
-                                Button(onClick = onAddProduct, shape = RoundedCornerShape(12.dp), colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)) {
-                                    Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(5.dp))
-                                    Text("Add link", fontSize = 10.sp)
-                                }
-                            }
-                            products.forEachIndexed { index, product ->
-                                AnimatedVisibility(visible = true, enter = fadeIn(tween(250, delayMillis = index * 55)) + slideInVertically(tween(280, delayMillis = index * 55)) { it / 10 }) {
-                                    ProductCard(product) { onOpenProduct(product.affiliateUrl) }
+            Box(
+                Modifier.fillMaxWidth().height(106.dp).clip(RoundedCornerShape(17.dp))
+                    .background(profileBannerBrush(selectedBanner))
+                    .clickable { showBannerPicker = !showBannerPicker },
+                contentAlignment = Alignment.Center
+            ) {
+                Box(
+                    Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(UniverseRed),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text("▶", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
+                }
+                Surface(
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp),
+                    shape = RoundedCornerShape(9.dp),
+                    color = Color.White.copy(alpha = 0.94f)
+                ) {
+                    Row(Modifier.clickable { showBannerPicker = !showBannerPicker }.padding(horizontal = 9.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Icon(Icons.Filled.Edit, null, tint = UniverseBlue, modifier = Modifier.size(13.dp))
+                        Text("Edit", color = UniverseBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold, modifier = Modifier.padding(start = 4.dp))
+                    }
+                }
+            }
+
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Box(
+                    Modifier.size(76.dp).clip(CircleShape).background(Color.White)
+                        .padding(3.dp).clip(CircleShape).background(Color(0xFFE6EDF8)),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!profile.avatarUrl.isNullOrBlank()) {
+                        AsyncImage(profile.avatarUrl, "Profile photo", Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                    } else {
+                        Icon(Icons.Filled.Person, null, tint = Color(0xFF55729D), modifier = Modifier.size(38.dp))
+                    }
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                        Text(profile.channelName, color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Surface(shape = CircleShape, color = Color(0xFFE8F1FF)) {
+                            Text("✓", color = UniverseBlue, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
+                        }
+                    }
+                    if (profile.profession.isNotBlank()) {
+                        Text(profile.profession, color = UniverseMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFFE9F7F1)) {
+                        Text("CREATOR", color = Color(0xFF16845E), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
+                    }
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = onEditProfile, modifier = Modifier.weight(1f).height(43.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Icon(Icons.Filled.Edit, null, modifier = Modifier.size(15.dp))
+                    Spacer(Modifier.width(6.dp))
+                    Text("Edit Profile", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+                Button(
+                    onClick = onShareProfile, modifier = Modifier.weight(1f).height(43.dp),
+                    shape = RoundedCornerShape(11.dp),
+                    colors = ButtonDefaults.buttonColors(containerColor = UniverseRed),
+                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 7.dp)
+                ) {
+                    Text("↗", fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Share Profile", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+
+            Row(
+                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                tabs.forEach { tab ->
+                    val selected = selectedSection == tab
+                    Surface(
+                        shape = RoundedCornerShape(10.dp),
+                        color = if (selected) UniverseBlue else Color.White,
+                        border = BorderStroke(1.dp, if (selected) UniverseBlue else Color(0xFFE1E7F0)),
+                        modifier = Modifier.clickable { selectedSection = tab }
+                    ) {
+                        Text(
+                            tab,
+                            color = if (selected) Color.White else UniverseInk,
+                            fontSize = 11.sp,
+                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
+                        )
+                    }
+                }
+            }
+
+            when (selectedSection) {
+                "Shop" -> {
+                    ProfileLightSectionHeading("Shop")
+                    if (visibleProducts.isEmpty()) {
+                        ProfileLightEmptyCard("No products yet")
+                        Button(
+                            onClick = onAddProduct, modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)
+                        ) {
+                            Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(17.dp))
+                            Spacer(Modifier.width(7.dp))
+                            Text("Add Product", fontWeight = FontWeight.Bold)
+                        }
+                    } else {
+                        visibleProducts.forEach { product ->
+                            ProfileLightProductCard(product) { onOpenProduct(product.affiliateUrl) }
+                        }
+                        OutlinedButton(onClick = onAddProduct, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)) {
+                            Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add Product")
+                        }
+                    }
+                }
+                "Videos" -> {
+                    ProfileLightSectionHeading("Videos")
+                    ProfileLightEmptyCard("Your YouTube videos will appear here.")
+                }
+                "Shorts" -> {
+                    ProfileLightSectionHeading("Shorts")
+                    ProfileLightEmptyCard("Your YouTube Shorts will appear here.")
+                }
+                "About" -> {
+                    ProfileLightSectionHeading("About")
+                    if (profile.bio.isNotBlank()) ProfileLightInfoCard("BIO", profile.bio)
+                    if (profile.country.isNotBlank()) ProfileLightInfoCard("LOCATION", profile.country)
+                    if (profile.websiteUrl?.isNotBlank() == true) {
+                        ProfileLightInfoCard("WEBSITE", profile.websiteUrl)
+                        OutlinedButton(
+                            onClick = { onOpenProduct(profile.websiteUrl) },
+                            modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)
+                        ) {
+                            Icon(Icons.Filled.Language, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Open Website")
+                        }
+                    }
+                    if (profile.profession.isNotBlank()) ProfileLightInfoCard("PROFESSION", profile.profession)
+                    if (visibleLinks.isNotEmpty()) {
+                        ProfileLightSectionHeading("Links")
+                        visibleLinks.forEach { link ->
+                            Surface(
+                                modifier = Modifier.fillMaxWidth().clickable { onOpenProduct(link.url) },
+                                color = Color.White, shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+                            ) {
+                                Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
+                                    Text(link.platform, color = UniverseInk, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
+                                    Spacer(Modifier.weight(1f))
+                                    Icon(Icons.Filled.OpenInNew, null, tint = UniverseBlue, modifier = Modifier.size(16.dp))
                                 }
                             }
                         }
                     }
-                    "Videos" -> UniverseEmptyCard("video", "Your videos live here", "Your published LinkTube videos will appear in this space.")
-                    "Shots" -> UniverseEmptyCard("shots", "Your Shots live here", "Short-form creator content will appear in this space.")
-                    "About" -> Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        UniverseSectionTitle("ABOUT THE CREATOR", "A little more about this universe")
-                        UniverseSectionCard("CREATOR BIO", profile.bio.ifBlank { "No bio added yet." })
-                        UniverseSectionCard("LOCATION", profile.country.ifBlank { "Not added yet." })
-                        UniverseSectionCard("WEBSITE", profile.websiteUrl ?: "Not added yet.")
-                        UniverseSectionCard("PROFESSION", profile.profession.ifBlank { "Not added yet." })
+                }
+                else -> {
+                    if (profile.bio.isNotBlank()) {
+                        Text(profile.bio, color = Color(0xFF526078), fontSize = 12.sp, lineHeight = 17.sp)
                     }
-                    else -> Column(verticalArrangement = Arrangement.spacedBy(13.dp)) {
-                        UniverseSectionTitle("EXPLORE MY UNIVERSE", "Everything I create, recommend and share")
-                        enabledModules.forEachIndexed { index, module ->
-                            val title = when (module.moduleKey) {
-                                "videos" -> "My Videos"
-                                "shots" -> "My Shots"
-                                "shop" -> "My Shop"
-                                else -> module.moduleKey.replaceFirstChar { it.uppercase() }
+                    if (visibleLinks.isNotEmpty()) {
+                        ProfileLightSectionHeading("Links")
+                        Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            visibleLinks.forEach { link ->
+                                CreatorSocialBadge(link.platform) { onOpenProduct(link.url) }
                             }
-                            val detail = when (module.moduleKey) {
-                                "videos" -> "Long-form content and featured videos"
-                                "shots" -> "Short videos and quick moments"
-                                "shop" -> "My curated product recommendations"
-                                else -> "A new creator section"
-                            }
-                            AnimatedVisibility(visible = true, enter = fadeIn(tween(260, delayMillis = index * 65)) + slideInVertically(tween(300, delayMillis = index * 65)) { it / 9 }) {
-                                UniverseModuleCard(module.moduleKey, title, detail) {
-                                    selectedSection = when (module.moduleKey) {
-                                        "videos" -> "Videos"
-                                        "shots" -> "Shots"
-                                        "shop" -> "Shop"
-                                        else -> "About"
+                        }
+                    }
+                    if (enabledModules.isNotEmpty()) {
+                        ProfileLightSectionHeading("Sections")
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            enabledModules.forEach { module ->
+                                val title = when (module.moduleKey) {
+                                    "videos" -> "Videos"
+                                    "shots" -> "Shorts"
+                                    "shop" -> "Shop"
+                                    else -> module.moduleKey.replaceFirstChar { it.uppercase() }
+                                }
+                                Surface(
+                                    modifier = Modifier.weight(1f).clickable {
+                                        selectedSection = when (module.moduleKey) {
+                                            "videos" -> "Videos"
+                                            "shots" -> "Shorts"
+                                            "shop" -> "Shop"
+                                            else -> "About"
+                                        }
+                                    },
+                                    color = Color.White, shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+                                ) {
+                                    Column(Modifier.padding(vertical = 14.dp, horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                                        Icon(
+                                            when (module.moduleKey) {
+                                                "videos" -> Icons.Filled.VideoLibrary
+                                                "shots" -> Icons.Filled.Collections
+                                                "shop" -> Icons.Filled.ShoppingBag
+                                                else -> Icons.Filled.Person
+                                            },
+                                            null, tint = UniverseBlue, modifier = Modifier.size(20.dp)
+                                        )
+                                        Text(title, color = UniverseInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
                                     }
                                 }
                             }
                         }
-                        if (products.isNotEmpty()) {
-                            UniverseSectionTitle("FROM MY SHOP", "A few things I recommend")
-                            products.take(2).forEach { ProductCard(it) { onOpenProduct(it.affiliateUrl) } }
-                            TextButton(onClick = { selectedSection = "Shop" }) { Text("Explore all products  →", color = Color(0xFF8DB8FF), fontWeight = FontWeight.Bold) }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProfileLightSectionHeading("My Shop")
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { selectedSection = "Shop" }) { Text("View all", color = UniverseBlue, fontSize = 11.sp) }
+                    }
+                    if (visibleProducts.isEmpty()) {
+                        ProfileLightEmptyCard("No products yet")
+                        OutlinedButton(onClick = onAddProduct, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)) {
+                            Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
+                            Spacer(Modifier.width(6.dp))
+                            Text("Add Product")
                         }
-                        Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            OutlinedButton(onClick = onEditProfile, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), border = BorderStroke(1.dp, Color(0xFF4B628A))) {
-                                Icon(Icons.Filled.Edit, null, modifier = Modifier.size(15.dp), tint = Color.White)
-                                Spacer(Modifier.width(5.dp))
-                                Text("Edit profile", color = Color.White, fontSize = 11.sp)
-                            }
-                            Button(onClick = onAddProduct, modifier = Modifier.weight(1f), shape = RoundedCornerShape(14.dp), colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)) {
-                                Icon(Icons.Filled.Storefront, null, modifier = Modifier.size(15.dp))
-                                Spacer(Modifier.width(5.dp))
-                                Text("Add to shop", fontSize = 11.sp)
+                    } else {
+                        visibleProducts.take(2).forEach { product ->
+                            ProfileLightProductCard(product) { onOpenProduct(product.affiliateUrl) }
+                        }
+                    }
+
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProfileLightSectionHeading("Profile Banners")
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { showBannerPicker = !showBannerPicker }) {
+                            Text(if (showBannerPicker) "Close" else "Choose", color = UniverseBlue, fontSize = 11.sp)
+                        }
+                    }
+                    if (showBannerPicker) {
+                        Text("5 free static · 45 animated Pro", color = UniverseMuted, fontSize = 10.sp)
+                        (0 until 50).toList().chunked(5).forEach { bannerRow ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                                bannerRow.forEach { bannerIndex ->
+                                    val locked = bannerIndex >= 5
+                                    Surface(
+                                        modifier = Modifier.weight(1f).height(47.dp).clickable {
+                                            if (locked) {
+                                                showProBannerMessage = true
+                                            } else {
+                                                selectedBanner = bannerIndex
+                                                bannerPreferences.edit().putInt(profile.id, bannerIndex).apply()
+                                                showBannerPicker = false
+                                            }
+                                        },
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = Color.White,
+                                        border = BorderStroke(
+                                            if (selectedBanner == bannerIndex) 2.dp else 1.dp,
+                                            if (selectedBanner == bannerIndex) UniverseBlue else Color(0xFFE0E6EF)
+                                        )
+                                    ) {
+                                        Box(Modifier.fillMaxSize().background(profileBannerBrush(bannerIndex)), contentAlignment = Alignment.Center) {
+                                            Text(
+                                                if (locked) "PRO" else "B${bannerIndex + 1}",
+                                                color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
+                                            )
+                                        }
+                                    }
+                                }
                             }
                         }
                     }
                 }
             }
-            Text("YOUR WORLD. YOUR CONTENT. YOUR LINKTUBE.", color = Color(0xFF657A9E), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.1.sp)
-            Spacer(Modifier.height(12.dp))
+            Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+private fun profileBannerBrush(index: Int): Brush {
+    val palette = listOf(
+        Color(0xFF173B6D), Color(0xFF9B2940), Color(0xFF245C68), Color(0xFF594477),
+        Color(0xFF304B83), Color(0xFFB05A32), Color(0xFF176B63), Color(0xFF503B8D),
+        Color(0xFF27364F), Color(0xFF9C4771), Color(0xFF1E6689), Color(0xFF76552A)
+    )
+    val a = palette[(index * 3) % palette.size]
+    val b = palette[(index * 7 + 4) % palette.size]
+    val c = palette[(index * 5 + 9) % palette.size]
+    return Brush.linearGradient(listOf(a, b, c))
+}
+
+@Composable
+private fun ProfileLightSectionHeading(title: String) {
+    Text(title, color = UniverseInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+}
+
+@Composable
+private fun ProfileLightEmptyCard(message: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White, shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+    ) {
+        Text(message, color = UniverseMuted, fontSize = 11.sp, modifier = Modifier.padding(15.dp))
+    }
+}
+
+@Composable
+private fun ProfileLightInfoCard(label: String, value: String) {
+    Surface(
+        modifier = Modifier.fillMaxWidth(),
+        color = Color.White, shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+    ) {
+        Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+            Text(value, color = UniverseInk, fontSize = 12.sp)
+        }
+    }
+}
+
+@Composable
+private fun ProfileLightProductCard(product: LinkTubeShopProduct, onClick: () -> Unit) {
+    Surface(
+        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        color = Color.White, shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+    ) {
+        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Box(
+                Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE9EFF8)),
+                contentAlignment = Alignment.Center
+            ) {
+                if (!product.imageUrl.isNullOrBlank()) {
+                    AsyncImage(product.imageUrl, product.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                } else {
+                    Icon(Icons.Filled.ShoppingBag, null, tint = UniverseBlue, modifier = Modifier.size(28.dp))
+                }
+            }
+            Column(Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(product.title, color = UniverseInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(product.merchantName ?: "Product", color = UniverseMuted, fontSize = 10.sp)
+                if (!product.description.isNullOrBlank()) {
+                    Text(product.description, color = UniverseMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            Icon(Icons.Filled.OpenInNew, null, tint = UniverseBlue, modifier = Modifier.size(17.dp))
         }
     }
 }
