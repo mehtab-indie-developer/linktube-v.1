@@ -3701,7 +3701,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
         if (selected == "Profile") {
             Triple("Profile", Icons.Filled.AccountCircle, "Profile")
         } else {
-            Triple("Open", Icons.Filled.Apps, "Open")
+            Triple("Features", Icons.Filled.Apps, "Open")
         }
     )
     NavigationBar(containerColor = Color.White, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
