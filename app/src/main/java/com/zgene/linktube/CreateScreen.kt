@@ -142,14 +142,6 @@ internal fun LinkTubeCreateScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    val brandImageLoader = remember(context) {
-        ImageLoader.Builder(context)
-            .components { add(SvgDecoder.Factory()) }
-            .build()
-    }
-    val profilePrefs = remember {
-        context.getSharedPreferences("linktube_creator_profile", Context.MODE_PRIVATE)
-    }
     val clipboardPrefs = remember {
         context.getSharedPreferences("linktube_create_clipboard", Context.MODE_PRIVATE)
     }
@@ -161,34 +153,15 @@ internal fun LinkTubeCreateScreen(
     val isLoggedIn = !creatorId.isNullOrBlank()
     val channelName = creatorChannelName
     val avatarUrl = creatorAvatarUrl
-    val followLinks = remember {
-        val raw = profilePrefs.getString("follow_links", "[]") ?: "[]"
-        val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
-        buildList {
-            for (index in 0 until array.length()) {
-                val item = array.optJSONObject(index) ?: continue
-                val name = item.optString("name").trim()
-                val url = normalizeWebAddress(item.optString("url")) ?: continue
-                val icon = item.optString("iconUrl").takeIf { it.isNotBlank() && it != "null" } ?: ""
-                if (name.isNotBlank()) add(CreatorFollowLink(name, url, icon))
-            }
-        }
-    }
-
     var contentType by remember { mutableStateOf("Video") }
-    val availablePlatforms = if (contentType == "Video") videoSources else reelSources
-    var sourcePlatform by remember { mutableStateOf("YouTube") }
+    val sourcePlatform = if (contentType == "Video") "YouTube" else "YouTube Shorts"
     var sourceUrl by remember { mutableStateOf("") }
-    var featuredPlatform by remember { mutableStateOf("YouTube") }
-    var featuredUrl by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
-    var showFollowLinks by remember { mutableStateOf(true) }
     var guidelinesAccepted by remember { mutableStateOf(false) }
     var playbackVerified by remember { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
     var clipboardOpen by remember { mutableStateOf(false) }
-    var clipboardTarget by remember { mutableStateOf("source") }
     var validationMessage by remember { mutableStateOf("") }
     var successMessage by remember { mutableStateOf("") }
     var isUploading by remember { mutableStateOf(false) }
@@ -217,7 +190,7 @@ internal fun LinkTubeCreateScreen(
         clipboardPrefs.edit().putString("items", array.toString()).apply()
     }
 
-    fun pasteSystemClipboard(target: String) {
+    fun pasteSystemClipboard() {
         val manager = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
         val pasted = runCatching {
             manager.primaryClip?.takeIf { it.itemCount > 0 }?.getItemAt(0)?.coerceToText(context)?.toString()
@@ -227,12 +200,12 @@ internal fun LinkTubeCreateScreen(
             return
         }
         saveClipboardItem(pasted)
-        if (target == "source") sourceUrl = pasted else featuredUrl = pasted
+        sourceUrl = pasted
         validationMessage = ""
     }
 
     fun useClipboardItem(value: String) {
-        if (clipboardTarget == "source") sourceUrl = value else featuredUrl = value
+        sourceUrl = value
         clipboardOpen = false
         validationMessage = ""
     }
@@ -250,9 +223,10 @@ internal fun LinkTubeCreateScreen(
                 .put("description", description.trim())
                 .put("source_platform", sourcePlatform)
                 .put("source_url", sourceUrl.trim())
-                .put("featured_platform", featuredPlatform)
-                .put("featured_url", featuredUrl.trim())
-                .put("show_follow_links", showFollowLinks)
+                .put("media_url", sourceUrl.trim())
+                .put("featured_platform", sourcePlatform)
+                .put("featured_url", sourceUrl.trim())
+                .put("show_follow_links", true)
                 .put("created_at", System.currentTimeMillis())
                 .put("status", "published")
         )
@@ -262,12 +236,7 @@ internal fun LinkTubeCreateScreen(
     fun changeContentType(newType: String) {
         if (newType == contentType) return
         contentType = newType
-        sourcePlatform = if (newType == "Video") "YouTube" else "YouTube Shorts"
-        featuredPlatform = sourcePlatform
-        sourceUrl = ""
-        featuredUrl = ""
         playbackVerified = false
-        guidelinesAccepted = false
         validationMessage = ""
     }
 
@@ -276,12 +245,11 @@ internal fun LinkTubeCreateScreen(
         val uri = runCatching { URI(normalized) }.getOrNull() ?: return false
         if (uri.scheme?.equals("https", ignoreCase = true) != true) return false
         val host = uri.host?.lowercase()?.removePrefix("www.") ?: return false
-        val platform = (videoSources + reelSources).firstOrNull { it.label == platformName } ?: return false
-        return platform.hosts.any { host == it || host.endsWith(".$it") }
+        val allowedHosts = setOf("youtube.com", "youtu.be")
+        return allowedHosts.any { host == it || host.endsWith(".$it") }
     }
 
     val sourceValid = platformUrlIsValid(sourcePlatform, sourceUrl)
-    val featuredValid = platformUrlIsValid(featuredPlatform, featuredUrl)
     val descriptionLines = if (description.isBlank()) 0 else description.lines().size
     BackHandler(enabled = true, onBack = onBack)
 
@@ -305,7 +273,7 @@ internal fun LinkTubeCreateScreen(
             Column(modifier = Modifier.fillMaxSize()) {
                 CreateTopBar(
                     onBack = onBack,
-                    onClipboard = { clipboardTarget = "source"; clipboardOpen = true }
+                    onClipboard = { clipboardOpen = true }
                 )
                 LazyColumn(
                     modifier = Modifier.fillMaxSize(),
@@ -374,107 +342,27 @@ internal fun LinkTubeCreateScreen(
                         }
                     }
                     item {
-                        CreateSectionCard(number = "02", heading = "Where did you upload it?") {
-                            PlatformPicker(
-                                label = "Original upload platform",
-                                options = availablePlatforms,
-                                imageLoader = brandImageLoader,
-                                selected = sourcePlatform,
-                                onSelect = { selected ->
-                                    val playerFollowedSource = featuredPlatform == sourcePlatform
-                                    sourcePlatform = selected
-                                    if (playerFollowedSource) {
-                                        featuredPlatform = selected
-                                        featuredUrl = sourceUrl
-                                    }
-                                    playbackVerified = false
-                                }
-                            )
+                        CreateSectionCard(number = "02", heading = "Video link") {
                             LinkInput(
-                                label = "$sourcePlatform video link",
+                                label = "YouTube video or Short link",
                                 value = sourceUrl,
-                                placeholder = "Paste the original uploaded link",
+                                placeholder = "Paste your YouTube link",
                                 onValueChange = {
                                     sourceUrl = it
-                                    if (featuredPlatform == sourcePlatform) featuredUrl = it
                                     playbackVerified = false
+                                    validationMessage = ""
                                 },
-                                onPaste = { clipboardTarget = "source"; pasteSystemClipboard("source") },
-                                onHistory = { clipboardTarget = "source"; clipboardOpen = true }
+                                onPaste = { pasteSystemClipboard() },
+                                onHistory = { clipboardOpen = true }
                             )
                             Text(
-                                "Only one original upload platform is selected. The link must match its website.",
+                                "One link is used for playback. LinkTube identifies the YouTube source from the URL.",
                                 color = CreateMuted,
                                 fontSize = 11.sp
                             )
                         }
                     }
-                    item {
-                        CreateSectionCard(number = "03", heading = "Choose the video shown on your profile") {
-                            PlatformPicker(
-                                label = "Featured player platform",
-                                options = availablePlatforms,
-                                imageLoader = brandImageLoader,
-                                selected = featuredPlatform,
-                                onSelect = { selected ->
-                                    featuredPlatform = selected
-                                    playbackVerified = false
-                                    if (selected == sourcePlatform && sourceUrl.isNotBlank()) featuredUrl = sourceUrl
-                                    else if (selected != sourcePlatform) featuredUrl = ""
-                                }
-                            )
-                            LinkInput(
-                                label = "$featuredPlatform player link",
-                                value = featuredUrl,
-                                placeholder = "Paste the one link visitors will watch",
-                                onValueChange = { featuredUrl = it; playbackVerified = false },
-                                onPaste = { clipboardTarget = "featured"; pasteSystemClipboard("featured") },
-                                onHistory = { clipboardTarget = "featured"; clipboardOpen = true }
-                            )
-                            if (featuredPlatform == sourcePlatform) {
-                                TextButton(onClick = { featuredUrl = sourceUrl; playbackVerified = false }) {
-                                    Icon(Icons.Filled.Link, null, modifier = Modifier.size(15.dp))
-                                    Spacer(Modifier.width(4.dp))
-                                    Text("Use original upload link")
-                                }
-                            }
-                            Text(
-                                "Exactly one video player link will be displayed on the creator profile.",
-                                color = CreateMuted,
-                                fontSize = 11.sp
-                            )
-                        }
-                    }
-                    item {
-                        CreateSectionCard(number = "04", heading = "Follow links under your video") {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Checkbox(
-                                    checked = showFollowLinks,
-                                    onCheckedChange = { showFollowLinks = it },
-                                    enabled = followLinks.isNotEmpty()
-                                )
-                                Column(modifier = Modifier.weight(1f)) {
-                                    Text("Show all my connected social profiles", color = CreateInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
-                                    Text("Small platform icons appear below the video card.", color = CreateMuted, fontSize = 11.sp)
-                                }
-                            }
-                            if (followLinks.isEmpty()) {
-                                Text(
-                                    "No creator follow links are saved in the account profile yet. Add them to the creator profile to show icons here.",
-                                    color = CreateMuted,
-                                    fontSize = 11.sp
-                                )
-                            } else {
-                                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    followLinks.take(9).forEach { link ->
-                                        FollowIcon(link)
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        CreateSectionCard(number = "05", heading = "Review your video") {
+CreateSectionCard(number = "03", heading = "Review & publish") {
                             Text(
                                 "Open the selected video and play it for 30 seconds. LinkTube counts actual HTML5 video playback where the platform exposes its player state.",
                                 color = CreateMuted,
@@ -486,7 +374,7 @@ internal fun LinkTubeCreateScreen(
                                     previewOpen = true
                                 },
                                 modifier = Modifier.fillMaxWidth(),
-                                enabled = featuredValid,
+                                enabled = sourceValid,
                                 colors = ButtonDefaults.buttonColors(containerColor = CreateBlue),
                                 shape = RoundedCornerShape(12.dp)
                             ) {
@@ -518,48 +406,7 @@ internal fun LinkTubeCreateScreen(
                             }
                         }
                     }
-                    item {
-                        CreateSectionCard(number = "06", heading = "Profile card preview") {
-                            Column(
-                                modifier = Modifier.fillMaxWidth()
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(LinkTubeAppTheme.surface)
-                                    .padding(10.dp)
-                            ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    CreatorAvatarView(channelName, avatarUrl, isLoggedIn)
-                                    Spacer(Modifier.width(9.dp))
-                                    Column(modifier = Modifier.weight(1f)) {
-                                        Text(channelName.ifBlank { "Your channel name" }, color = CreateInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                                        Text(if (isLoggedIn) "Creator" else "Account not connected", color = CreateMuted, fontSize = 10.sp)
-                                    }
-                                    Text(featuredPlatform, color = CreateBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                                }
-                                Spacer(Modifier.height(10.dp))
-                                Box(
-                                    modifier = Modifier.fillMaxWidth().height(150.dp)
-                                        .clip(RoundedCornerShape(10.dp))
-                                        .background(Brush.linearGradient(listOf(CreateRed, CreateBlue))),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(48.dp))
-                                }
-                                Spacer(Modifier.height(9.dp))
-                                Text(title.ifBlank { "Your video title" }, color = CreateInk, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-                                if (description.isNotBlank()) {
-                                    Text(description, color = CreateMuted, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
-                                }
-                                if (showFollowLinks && followLinks.isNotEmpty()) {
-                                    Divider(Modifier.padding(vertical = 9.dp), color = LinkTubeAppTheme.outline)
-                                    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                                        followLinks.take(9).forEach { FollowIcon(it) }
-                                    }
-                                }
-                            }
-                        }
-                    }
-                    item {
-                        if (!isLoggedIn) {
+if (!isLoggedIn) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFFFFF1F2),
@@ -594,8 +441,8 @@ internal fun LinkTubeCreateScreen(
                                     title.trim().length > 180 -> {
                                         validationMessage = "Title must be 180 characters or fewer."
                                     }
-                                    !sourceValid || !featuredValid -> {
-                                        validationMessage = "Check that both links match their selected platforms."
+                                    !sourceValid -> {
+                                        validationMessage = "Enter a valid YouTube video or Shorts link."
                                     }
                                     !playbackVerified -> {
                                         validationMessage = "Complete the 30-second video review first."
@@ -622,10 +469,10 @@ internal fun LinkTubeCreateScreen(
                                                     put("description", JsonPrimitive(description.trim()))
                                                     put("source_platform", JsonPrimitive(sourcePlatform))
                                                     put("source_url", JsonPrimitive(sourceUrl.trim()))
-                                                    put("media_url", JsonPrimitive(featuredUrl.trim()))
-                                                    put("featured_platform", JsonPrimitive(featuredPlatform))
-                                                    put("featured_url", JsonPrimitive(featuredUrl.trim()))
-                                                    put("show_follow_links", JsonPrimitive(showFollowLinks))
+                                                    put("media_url", JsonPrimitive(sourceUrl.trim()))
+                                                    put("featured_platform", JsonPrimitive(sourcePlatform))
+                                                    put("featured_url", JsonPrimitive(sourceUrl.trim()))
+                                                    put("show_follow_links", JsonPrimitive(true))
                                                     put("visibility", JsonPrimitive("public"))
                                                 }
                                                 client.from("creator_content").insert(payload)
@@ -643,7 +490,7 @@ internal fun LinkTubeCreateScreen(
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             enabled = !isUploading && title.isNotBlank() && descriptionLines <= 50 &&
-                                sourceValid && featuredValid && playbackVerified &&
+                                sourceValid && playbackVerified &&
                                 guidelinesAccepted && isLoggedIn,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -656,7 +503,7 @@ internal fun LinkTubeCreateScreen(
                             Text(if (isUploading) "Publishing…" else "Create $contentType", fontWeight = FontWeight.ExtraBold)
                         }
                         Text(
-                            "One featured player link only. Follow icons are separate profile links.",
+                            "One YouTube link is used for playback and the creator post.",
                             color = CreateMuted,
                             fontSize = 10.sp,
                             textAlign = TextAlign.Center,
@@ -683,7 +530,7 @@ internal fun LinkTubeCreateScreen(
 
     if (previewOpen) {
         VideoReviewDialog(
-            url = featuredUrl,
+            url = sourceUrl,
             online = online,
             onVerified = { playbackVerified = true },
             onDismiss = { previewOpen = false }
