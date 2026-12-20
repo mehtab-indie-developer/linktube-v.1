@@ -3307,7 +3307,7 @@ private fun LinkTubeVideoWatchScreen(
                 modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
                 contentAlignment = Alignment.Center
             ) {
-                val containerRatio = maxWidth / maxHeight
+                val containerRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else video.aspectRatio
                 val fittedPlayerModifier = if (video.aspectRatio >= containerRatio) {
                     Modifier.fillMaxWidth().aspectRatio(video.aspectRatio)
                 } else {
