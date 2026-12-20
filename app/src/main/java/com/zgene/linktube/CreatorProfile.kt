@@ -1391,54 +1391,6 @@ private fun CreatorSocialBadge(platform: String, onClick: () -> Unit) {
     }
 }
 
-private fun UniverseSectionTitle(title: String, subtitle: String) {
-    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-        Text(subtitle, color = Color(0xFF93A5C4), fontSize = 10.sp)
-    }
-}
-
-private fun UniverseModuleCard(key: String, title: String, detail: String, onClick: () -> Unit) {
-    val icon = when (key) {
-        "videos" -> Icons.Filled.VideoLibrary
-        "shots" -> Icons.Filled.Collections
-        "shop" -> Icons.Filled.ShoppingBag
-        else -> Icons.Filled.AutoAwesome
-    }
-    val accent = when (key) {
-        "videos" -> UniverseBlue
-        "shots" -> UniverseRed
-        "shop" -> Color(0xFF0A9F7A)
-        else -> UniverseBlue
-    }
-    Card(
-        Modifier.fillMaxWidth().clickable(onClick = onClick).animateContentSize(),
-        shape = RoundedCornerShape(19.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF182946)),
-        border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))
-    ) {
-        Row(Modifier.padding(15.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(46.dp).clip(RoundedCornerShape(14.dp)).background(accent.copy(alpha = 0.20f)), contentAlignment = Alignment.Center) {
-                Icon(icon, null, tint = accent, modifier = Modifier.size(23.dp))
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp)) {
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 13.sp)
-                Text(detail, color = Color(0xFF9AACC9), fontSize = 10.sp)
-            }
-            Icon(Icons.Filled.OpenInNew, null, tint = Color(0xFF91B8F7), modifier = Modifier.size(17.dp))
-        }
-    }
-}
-
-private fun UniverseSectionCard(title: String, detail: String) {
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182946)), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text(title, color = Color(0xFF8FB7FF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
-            Text(detail, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
 @Composable
 private fun UniverseEmptyCard(icon: String, title: String, detail: String) {
     val image = when (icon) {
