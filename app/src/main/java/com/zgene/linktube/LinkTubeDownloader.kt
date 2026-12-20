@@ -382,10 +382,30 @@ internal fun LinkTubeDownloaderScreen() {
         candidates.clear()
         probingUrls.clear()
         selectedUrl = null
-        if (isYouTubePageUrl(normalized)) {
-            autoStartAfterDetection = false
-            pageStatus = "Protected YouTube streams cannot be extracted. Use YouTube’s official Download option when available."
-            return
+        when (val route = LinkTubeMediaExtractionEngine.default.route(normalized)) {
+            is LinkTubeExtractionPlan.Invalid -> {
+                autoStartAfterDetection = false
+                pageStatus = route.reason
+                return
+            }
+            is LinkTubeExtractionPlan.OfficialPlatformDownload -> {
+                autoStartAfterDetection = false
+                pageStatus = route.message
+                browser.loadUrl(route.normalizedUrl)
+                return
+            }
+            is LinkTubeExtractionPlan.ProtectedTransport -> {
+                autoStartAfterDetection = false
+                pageStatus = route.message
+                return
+            }
+            is LinkTubeExtractionPlan.AdaptiveStream -> {
+                autoStartAfterDetection = false
+                pageStatus = route.message
+                return
+            }
+            is LinkTubeExtractionPlan.DirectMediaFile,
+            is LinkTubeExtractionPlan.WebPage -> Unit
         }
         working = true
         pageStatus = "Opening link and checking available media…"
@@ -876,10 +896,8 @@ private fun LinkTubeBlackHoleAnimation() {
     }
 }
 
-private fun isManifestOrSegmentUrl(value: String): Boolean {
-    val path = runCatching { Uri.parse(value).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-    return path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".ts")
-}
+private fun isManifestOrSegmentUrl(value: String): Boolean =
+    LinkTubeMediaExtractionEngine.default.route(value) is LinkTubeExtractionPlan.AdaptiveStream
 
 private fun normalizeLinkTubeMediaUrl(value: String): String? {
     val raw = value.trim()
@@ -893,22 +911,21 @@ private fun normalizeLinkTubeMediaUrl(value: String): String? {
     }.getOrNull()
 }
 
-private fun isYouTubePageUrl(value: String): Boolean {
-    val host = runCatching { Uri.parse(value).host.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-    return host == "youtu.be" ||
-        host == "youtube.com" ||
-        host.endsWith(".youtube.com") ||
-        host == "youtube-nocookie.com" ||
-        host.endsWith(".youtube-nocookie.com")
-}
+private fun isYouTubePageUrl(value: String): Boolean =
+    LinkTubeMediaExtractionEngine.default.route(value) is LinkTubeExtractionPlan.OfficialPlatformDownload
 
 private fun isDownloadableDirectMedia(
     value: String,
     mimeType: String = "",
     displayName: String? = null
 ): Boolean {
-    val host = runCatching { Uri.parse(value).host.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-    if (isYouTubePageUrl(value) || host == "googlevideo.com" || host.endsWith(".googlevideo.com")) return false
+    val route = LinkTubeMediaExtractionEngine.default.route(value)
+    if (
+        route is LinkTubeExtractionPlan.OfficialPlatformDownload ||
+        route is LinkTubeExtractionPlan.ProtectedTransport ||
+        route is LinkTubeExtractionPlan.AdaptiveStream ||
+        route is LinkTubeExtractionPlan.Invalid
+    ) return false
     val path = runCatching { Uri.parse(value).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
     if (isManifestOrSegmentUrl(value)) return false
     val extension = listOf(
