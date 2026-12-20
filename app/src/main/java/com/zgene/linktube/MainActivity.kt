@@ -100,7 +100,6 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -4696,7 +4695,56 @@ private fun YouTubeShortFeedPage(
             }
             val doubleTapModifier = if (isActive) {
                 Modifier.pointerInput(short.id) {
-                    detectTapGestures(onDoubleTap = { heartAnimationTrigger++ })
+                    var previousTapTime = 0L
+                    var previousTapPosition = Offset.Zero
+                    val touchSlop = viewConfiguration.touchSlop
+                    val doubleTapTimeout = viewConfiguration.doubleTapTimeoutMillis
+                    val tapDistance = 56.dp.toPx()
+
+                    awaitEachGesture {
+                        val down = awaitFirstDown(
+                            requireUnconsumed = false,
+                            pass = androidx.compose.ui.input.pointer.PointerEventPass.Initial
+                        )
+                        var current = down
+                        var moved = false
+                        var completed = false
+                        var upTime = down.uptimeMillis
+
+                        while (true) {
+                            val event = awaitPointerEvent(
+                                androidx.compose.ui.input.pointer.PointerEventPass.Initial
+                            )
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            val dx = change.position.x - down.position.x
+                            val dy = change.position.y - down.position.y
+                            if (kotlin.math.abs(dx) > touchSlop || kotlin.math.abs(dy) > touchSlop) {
+                                moved = true
+                            }
+                            current = change
+                            upTime = change.uptimeMillis
+                            if (!change.pressed) {
+                                completed = true
+                                break
+                            }
+                        }
+
+                        if (moved || !completed) {
+                            previousTapTime = 0L
+                        } else {
+                            val elapsed = upTime - previousTapTime
+                            val tapDx = down.position.x - previousTapPosition.x
+                            val tapDy = down.position.y - previousTapPosition.y
+                            val closeEnough = tapDx * tapDx + tapDy * tapDy <= tapDistance * tapDistance
+                            if (previousTapTime > 0L && elapsed in 1L..doubleTapTimeout && closeEnough) {
+                                previousTapTime = 0L
+                                heartAnimationTrigger++
+                            } else {
+                                previousTapTime = upTime
+                                previousTapPosition = down.position
+                            }
+                        }
+                    }
                 }
             } else {
                 Modifier
