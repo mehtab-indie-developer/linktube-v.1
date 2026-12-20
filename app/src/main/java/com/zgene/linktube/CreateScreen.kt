@@ -607,13 +607,12 @@ internal fun LinkTubeCreateScreen(
                                         validationMessage = ""
                                         successMessage = ""
                                         isUploading = true
-                                        val ownerId = creatorId
+                                        val ownerId = creatorId.orEmpty()
                                         uploadScope.launch {
                                             try {
                                                 val contentCode = "LT-" + UUID.randomUUID()
                                                     .toString()
                                                     .replace("-", "")
-                                                    .take(12)
                                                     .uppercase()
                                                 val payload = buildJsonObject {
                                                     put("creator_id", JsonPrimitive(ownerId))
