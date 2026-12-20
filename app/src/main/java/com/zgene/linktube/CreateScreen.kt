@@ -265,16 +265,15 @@ internal fun LinkTubeCreateScreen(
         validationMessage = ""
     }
 
-    fun platformUrlIsValid(platformName: String, rawUrl: String): Boolean {
+    fun youtubeUrlIsValid(rawUrl: String): Boolean {
         val normalized = normalizeWebAddress(rawUrl) ?: return false
         val uri = runCatching { URI(normalized) }.getOrNull() ?: return false
         if (uri.scheme?.equals("https", ignoreCase = true) != true) return false
         val host = uri.host?.lowercase()?.removePrefix("www.") ?: return false
-        val allowedHosts = setOf("youtube.com", "youtu.be")
-        return allowedHosts.any { host == it || host.endsWith(".$it") }
+        return host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be"
     }
 
-    val sourceValid = platformUrlIsValid(sourcePlatform, sourceUrl)
+    val sourceValid = youtubeUrlIsValid(sourceUrl)
     val descriptionLines = if (description.isBlank()) 0 else description.lines().size
     BackHandler(enabled = true, onBack = onBack)
 
