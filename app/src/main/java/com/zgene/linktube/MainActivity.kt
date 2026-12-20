@@ -1478,7 +1478,7 @@ private fun LinkTubeRoot() {
                                         thumbnail = R.drawable.home_featured,
                                         avatar = R.drawable.short_creator,
                                         ratingVotes = listOf(0, 0, 0, 0, 0),
-                                        connectedPlatforms = listOf(item.playerPlatform),
+                                        connectedPlatforms = (creatorBundle.links.map { it.platform } + item.playerPlatform).distinct(),
                                         contentUrl = playableUrl,
                                         aspectRatio = if (item.isShort) (9f / 16f) else (16f / 9f),
                                         contentCodeOverride = item.contentCode,
@@ -3201,7 +3201,7 @@ private fun LinkTubeVideoWatchScreen(
                 }
                 if (creatorPlatformLinks.isNotEmpty()) {
                     Row(
-                        modifier = Modifier.width(104.dp).horizontalScroll(rememberScrollState()),
+                        modifier = Modifier.width(128.dp).horizontalScroll(rememberScrollState()),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
@@ -3303,7 +3303,7 @@ private fun LinkTubeVideoWatchScreen(
                 }
             }
 
-            Divider(color = Color(0xFFE7EAF0), thickness = 1.dp)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE7EAF0)))
 
             // The rest of the real LinkTube library follows below the creator's two videos.
             Column(
