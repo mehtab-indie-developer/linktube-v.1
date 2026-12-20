@@ -2489,6 +2489,10 @@ private fun LinkTubeCompactHomeVideoCard(
             repeatMode = RepeatMode.Restart
         )
     )
+    val youtubePlatform = availablePlatforms.firstOrNull {
+        it.name.equals("YouTube", ignoreCase = true)
+    } ?: platforms.first { it.name.equals("YouTube", ignoreCase = true) }
+    val imageLoader = PlatformIconImageLoader.get(LocalContext.current)
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -2500,149 +2504,92 @@ private fun LinkTubeCompactHomeVideoCard(
             modifier = Modifier.fillMaxWidth(),
             verticalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            // Compact metadata stays completely above the video frame.
-            Column(
+            // Use only the real creator avatar/name and title from this video.
+            // YouTube is the only platform badge displayed on the home card.
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp)
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Surface(
-                        shape = RoundedCornerShape(5.dp),
-                        color = Color(0xFFEAF1FB)
-                    ) {
-                        Text(
-                            video.category.uppercase(),
-                            color = Color(0xFF24558E),
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold,
-                            letterSpacing = 0.4.sp,
-                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                        )
-                    }
-                    if (video.live) {
-                        Spacer(modifier = Modifier.width(4.dp))
-                        Surface(shape = RoundedCornerShape(5.dp), color = LinkRed) {
-                            Text(
-                                "● LIVE",
-                                color = Color.White,
-                                fontSize = 8.sp,
-                                fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.weight(1f))
-                    Text(
-                        text = if (video.contentUrl.isNullOrBlank()) {
-                            video.duration
-                        } else {
-                            video.source.uppercase()
-                        },
-                        color = Muted,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1
-                    )
-                }
-
-                Text(
-                    text = video.title,
-                    color = Ink,
-                    fontSize = 12.sp,
-                    lineHeight = 14.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
+                Image(
+                    painter = painterResource(video.avatar),
+                    contentDescription = "${video.creator} logo",
+                    modifier = Modifier
+                        .size(36.dp)
+                        .clip(CircleShape)
+                        .border(1.dp, Color(0xFFE6EAF1), CircleShape),
+                    contentScale = ContentScale.Crop
                 )
-
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(18.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Column(
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp, end = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp)
                 ) {
-                    Image(
-                        painter = painterResource(video.avatar),
-                        contentDescription = "${video.creator} avatar",
-                        modifier = Modifier
-                            .size(18.dp)
-                            .clip(CircleShape)
-                            .border(1.dp, Color(0xFFE6EAF1), CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
-                    Spacer(modifier = Modifier.width(4.dp))
                     Text(
                         text = video.creator,
-                        modifier = Modifier.weight(1f),
-                        color = Muted,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold,
+                        color = Ink,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.Bold,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
-                    if (video.creator == "LinkTube Creators") {
-                        Icon(
-                            Icons.Filled.Verified,
-                            contentDescription = "Verified creator",
-                            tint = LinkBlue,
-                            modifier = Modifier.size(11.dp)
+                    Text(
+                        text = video.title,
+                        color = Ink,
+                        fontSize = 13.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+                Column(
+                    horizontalAlignment = Alignment.End,
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .clip(RoundedCornerShape(6.dp))
+                            .clickable { onPlatformClick(youtubePlatform) }
+                            .padding(start = 3.dp, end = 5.dp, top = 2.dp, bottom = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        AsyncImage(
+                            model = youtubePlatform.iconUrl,
+                            imageLoader = imageLoader,
+                            contentDescription = "YouTube logo",
+                            modifier = Modifier.size(29.dp),
+                            contentScale = ContentScale.Fit
                         )
-                        Spacer(modifier = Modifier.width(3.dp))
+                        Text(
+                            "YouTube",
+                            color = Color(0xFF202124),
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
                     }
                     video.topRating?.let { ratingValue ->
                         Text(
                             text = "★".repeat(ratingValue),
                             color = Color(0xFFFFB000),
-                            fontSize = 9.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.Bold,
                             maxLines = 1
                         )
                     } ?: Text(
                         "☆☆☆☆☆",
                         color = Muted,
-                        fontSize = 8.sp,
+                        fontSize = 10.sp,
                         maxLines = 1
                     )
-                    Spacer(modifier = Modifier.width(4.dp))
-                    Text(
-                        text = video.views,
-                        modifier = Modifier.weight(0.8f),
-                        color = Muted,
-                        fontSize = 8.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        textAlign = TextAlign.End
-                    )
-                }
-
-                // Keep the existing provider logos and their tap actions above the frame.
-                Row(
-                    modifier = Modifier.fillMaxWidth().height(19.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Row(
-                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        video.connectedPlatforms
-                            .mapNotNull { name ->
-                                availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                            }
-                            .forEach { platform ->
-                                LinkTubeHomePlatformIcon(
-                                    platform = platform,
-                                    onClick = { onPlatformClick(platform) }
-                                )
-                            }
-                    }
                 }
             }
 
-            // The video frame is now clean: only the thumbnail and its play indicator.
+            // Keep the video frame clean: thumbnail and play indicator only.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -2693,7 +2640,7 @@ private fun LinkTubeCompactHomeVideoCard(
                 }
             }
 
-            // Redesigned full-width button. Reflection timing and selection callback are unchanged.
+            // Preserve the current SELECT action and reflection animation.
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
