@@ -4,10 +4,13 @@ import android.app.DownloadManager
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
+import android.webkit.CookieManager
+import android.webkit.DownloadListener
 import android.webkit.JavascriptInterface
 import android.webkit.WebChromeClient
 import android.webkit.WebView
 import android.webkit.WebViewClient
+import android.webkit.URLUtil
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
@@ -79,7 +82,8 @@ private data class LinkTubeMediaCandidate(
     val height: Int = 0,
     val mimeType: String = "",
     val referrer: String? = null,
-    val displayName: String? = null
+    val displayName: String? = null,
+    val requestHeaders: Map<String, String> = emptyMap()
 ) {
     val qualityLabel: String
         get() = if (width > 0 && height > 0) "${height}p  ·  ${width}×${height}" else "Original source"
@@ -93,14 +97,13 @@ private data class LinkTubeDownloadSnapshot(
 )
 
 /**
- * Downloads only direct media files or media sources explicitly exposed by a page's
- * HTML5 video element. It does not extract YouTube streams, HLS/DASH segments,
- * DRM-protected media, private streams, or platform-restricted content.
+ * Finds direct media files exposed by public webpages, HTML5 players, metadata,
+ * and normal browser download links. It never decrypts DRM, extracts protected
+ * platform streams, or bypasses access controls.
  */
 @Composable
 internal fun LinkTubeDownloaderScreen() {
     val context = LocalContext.current
-    val activity = remember(context) { context.linkTubeActivity() }
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
     var pageStatus by remember { mutableStateOf("Paste a direct media URL or check a page that exposes a downloadable HTML5 video source.") }
@@ -110,6 +113,7 @@ internal fun LinkTubeDownloaderScreen() {
     var downloadLabel by remember { mutableStateOf("") }
     var history by remember { mutableStateOf(emptyList<String>()) }
     val candidates = remember { mutableStateListOf<LinkTubeMediaCandidate>() }
+    val probingUrls = remember { mutableSetOf<String>() }
     var selectedUrl by remember { mutableStateOf<String?>(null) }
 
     fun addCandidate(candidate: LinkTubeMediaCandidate) {
@@ -123,7 +127,8 @@ internal fun LinkTubeDownloaderScreen() {
                 height = maxOf(old.height, candidate.height),
                 mimeType = candidate.mimeType.ifBlank { old.mimeType },
                 referrer = candidate.referrer ?: old.referrer,
-                displayName = candidate.displayName ?: old.displayName
+                displayName = candidate.displayName ?: old.displayName,
+                requestHeaders = old.requestHeaders + candidate.requestHeaders
             )
         } else {
             candidates.add(candidate.copy(url = normalized))
@@ -132,7 +137,35 @@ internal fun LinkTubeDownloaderScreen() {
         pageStatus = if (candidates.size > 1) {
             "${candidates.size} accessible media sources found. Choose the quality you want."
         } else {
-            "A direct media file is available. Tap WATCH TO DOWNLOAD below."
+            "A compatible media source is ready. Tap DOWNLOAD VIDEO below."
+        }
+    }
+
+    fun inspectPageCandidate(candidate: LinkTubeMediaCandidate) {
+        val normalized = normalizeLinkTubeMediaUrl(candidate.url) ?: return
+        if (isManifestOrSegmentUrl(normalized)) return
+        val normalizedCandidate = candidate.copy(url = normalized)
+        if (isDownloadableDirectMedia(normalized, candidate.mimeType, candidate.displayName)) {
+            addCandidate(normalizedCandidate)
+            return
+        }
+        if (candidates.any { it.url == normalized } || !probingUrls.add(normalized)) return
+        scope.launch {
+            val verified = withContext(Dispatchers.IO) {
+                probeDirectMediaUrl(normalized, candidate.requestHeaders)
+            }
+            probingUrls.remove(normalized)
+            if (verified != null) {
+                addCandidate(
+                    verified.copy(
+                        width = maxOf(verified.width, candidate.width),
+                        height = maxOf(verified.height, candidate.height),
+                        referrer = candidate.referrer ?: verified.referrer,
+                        displayName = candidate.displayName ?: verified.displayName,
+                        requestHeaders = candidate.requestHeaders + verified.requestHeaders
+                    )
+                )
+            }
         }
     }
 
@@ -148,60 +181,155 @@ internal fun LinkTubeDownloaderScreen() {
             addJavascriptInterface(object {
                 @JavascriptInterface
                 fun onMediaFound(mediaUrl: String, width: Int, height: Int, mimeType: String) {
-                    post {
-                        addCandidate(
+                    val page = this@apply
+                    page.post {
+                        val headers = buildMap {
+                            put("User-Agent", page.settings.userAgentString)
+                            page.url?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+                            CookieManager.getInstance().getCookie(mediaUrl)
+                                ?.takeIf { it.isNotBlank() }
+                                ?.let { put("Cookie", it) }
+                        }
+                        inspectPageCandidate(
                             LinkTubeMediaCandidate(
                                 url = mediaUrl,
                                 width = width.coerceAtLeast(0),
                                 height = height.coerceAtLeast(0),
                                 mimeType = mimeType,
-                                referrer = this@apply.url
+                                referrer = page.url,
+                                requestHeaders = headers
                             )
                         )
                     }
                 }
             }, "LinkTubeMedia")
+            setDownloadListener(DownloadListener { url, userAgent, contentDisposition, mimeType, _ ->
+                val page = this@apply
+                val headers = buildMap {
+                    userAgent.orEmpty().takeIf { it.isNotBlank() }?.let { put("User-Agent", it) }
+                    page.url?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+                    CookieManager.getInstance().getCookie(url)
+                        ?.takeIf { it.isNotBlank() }
+                        ?.let { put("Cookie", it) }
+                }
+                val candidate = LinkTubeMediaCandidate(
+                    url = url,
+                    mimeType = mimeType.orEmpty(),
+                    referrer = page.url,
+                    displayName = URLUtil.guessFileName(url, contentDisposition, mimeType),
+                    requestHeaders = headers
+                )
+                page.post {
+                    inspectPageCandidate(candidate)
+                    val normalized = normalizeLinkTubeMediaUrl(candidate.url)
+                    if (normalized != null &&
+                        isDownloadableDirectMedia(normalized, candidate.mimeType, candidate.displayName) &&
+                        activeDownloadId == null
+                    ) {
+                        val readyCandidate = candidate.copy(url = normalized)
+                        val id = enqueueLinkTubeDownload(context, readyCandidate) { message -> pageStatus = message }
+                        if (id != null) {
+                            activeDownloadId = id
+                            downloadProgress = 0f
+                            downloadLabel = readyCandidate.displayName ?: readyCandidate.qualityLabel
+                            pageStatus = "Browser download started. Android will show progress in notifications."
+                        }
+                    }
+                }
+            })
             webViewClient = object : WebViewClient() {
                 override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
                     super.onPageStarted(view, url, favicon)
                     candidates.clear()
+                    probingUrls.clear()
                     selectedUrl = null
-                    pageStatus = "Opening page and checking its exposed video sources…"
+                    pageStatus = "Opening page and detecting available video sources…"
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    pageStatus = "Page loaded. Scanning accessible HTML5 video sources…"
+                    pageStatus = "Page loaded. Auto-detecting available video sources…"
                     val scanScript = """
                         (function() {
+                          if (window.__linkTubeMediaScanner) return;
+                          window.__linkTubeMediaScanner = true;
+                          var seen = new Set();
+                          var mediaPattern = /\.(mp4|m4v|mov|webm|3gp|mp3|m4a|aac|wav|ogg|flac)(?:[?#]|$)/i;
+                          var blockedPattern = /\.(m3u8|mpd|ts)(?:[?#]|$)/i;
+
+                          function report(raw, width, height, mime) {
+                            if (!raw || typeof raw !== 'string' || /^(blob:|data:|javascript:)/i.test(raw)) return;
+                            try {
+                              var absolute = new URL(raw, document.baseURI).href;
+                              if (!/^https?:/i.test(absolute) || blockedPattern.test(absolute) || seen.has(absolute)) return;
+                              seen.add(absolute);
+                              LinkTubeMedia.onMediaFound(absolute, width || 0, height || 0, mime || '');
+                            } catch (e) {}
+                          }
+
                           function scan() {
                             document.querySelectorAll('video').forEach(function(v) {
-                              var w = v.videoWidth || 0;
-                              var h = v.videoHeight || 0;
                               var mime = v.getAttribute('type') || '';
-                              if (v.currentSrc) LinkTubeMedia.onMediaFound(v.currentSrc, w, h, mime);
-                              if (v.src && v.src !== v.currentSrc) LinkTubeMedia.onMediaFound(v.src, 0, 0, mime);
+                              report(v.currentSrc, v.videoWidth, v.videoHeight, mime);
+                              report(v.getAttribute('src'), v.videoWidth, v.videoHeight, mime);
                               v.querySelectorAll('source').forEach(function(s) {
-                                var sw = parseInt(s.getAttribute('width') || s.getAttribute('data-width') || '0', 10);
-                                var sh = parseInt(s.getAttribute('height') || s.getAttribute('data-height') || '0', 10);
-                                LinkTubeMedia.onMediaFound(s.src, sw, sh, s.type || mime);
+                                report(s.getAttribute('src') || s.src,
+                                  parseInt(s.getAttribute('width') || s.getAttribute('data-width') || '0', 10),
+                                  parseInt(s.getAttribute('height') || s.getAttribute('data-height') || '0', 10),
+                                  s.type || mime);
                               });
                             });
-                          }
-                          scan();
-                          document.querySelectorAll('video').forEach(function(v) {
-                            ['loadedmetadata','loadeddata','canplay'].forEach(function(e) {
-                              v.addEventListener(e, scan);
+
+                            document.querySelectorAll(
+                              'meta[property="og:video"],meta[property="og:video:url"],' +
+                              'meta[property="og:video:secure_url"],meta[name="twitter:player:stream"]'
+                            ).forEach(function(m) { report(m.content, 0, 0, m.getAttribute('type') || ''); });
+
+                            document.querySelectorAll('link[rel="video_src"]').forEach(function(l) {
+                              report(l.href, 0, 0, l.type || '');
                             });
-                          });
-                          setTimeout(scan, 900);
-                          setTimeout(scan, 2400);
+
+                            document.querySelectorAll('a[href]').forEach(function(a) {
+                              if (mediaPattern.test(a.href)) report(a.href, 0, 0, a.type || '');
+                            });
+
+                            try {
+                              performance.getEntriesByType('resource').forEach(function(entry) {
+                                if (mediaPattern.test(entry.name)) report(entry.name, 0, 0, '');
+                              });
+                            } catch (e) {}
+                          }
+
+                          scan();
+                          document.addEventListener('play', scan, true);
+                          document.addEventListener('loadedmetadata', scan, true);
+                          document.addEventListener('canplay', scan, true);
+                          if (document.documentElement) {
+                            new MutationObserver(scan).observe(document.documentElement, {
+                              childList: true, subtree: true, attributes: true,
+                              attributeFilter: ['src', 'type']
+                            });
+                          }
+                          var attempts = 0;
+                          var timer = setInterval(function() {
+                            scan();
+                            attempts++;
+                            if (attempts >= 15) clearInterval(timer);
+                          }, 1000);
                         })();
                     """.trimIndent()
                     view.evaluateJavascript(scanScript, null)
                 }
             }
         }
+    }
+
+    fun headersForUrl(url: String): Map<String, String> = buildMap {
+        put("User-Agent", browser.settings.userAgentString)
+        browser.url?.takeIf { it.isNotBlank() }?.let { put("Referer", it) }
+        CookieManager.getInstance().getCookie(url)
+            ?.takeIf { it.isNotBlank() }
+            ?.let { put("Cookie", it) }
     }
 
     DisposableEffect(browser) {
@@ -285,7 +413,7 @@ internal fun LinkTubeDownloaderScreen() {
             onValueChange = { address = it },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Video URL", color = DownloaderMuted) },
-            placeholder = { Text("Paste a direct media or webpage URL", color = DownloaderMuted) },
+            placeholder = { Text("Paste a public video or webpage link", color = DownloaderMuted) },
             singleLine = true,
             shape = RoundedCornerShape(13.dp),
             colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
@@ -315,7 +443,8 @@ internal fun LinkTubeDownloaderScreen() {
                         working = true
                         pageStatus = "Checking the link…"
                         scope.launch {
-                            val candidate = withContext(Dispatchers.IO) { probeDirectMediaUrl(normalized) }
+                            val requestHeaders = headersForUrl(normalized)
+                            val candidate = withContext(Dispatchers.IO) { probeDirectMediaUrl(normalized, requestHeaders) }
                             working = false
                             if (candidate != null) {
                                 addCandidate(candidate)
@@ -351,49 +480,24 @@ internal fun LinkTubeDownloaderScreen() {
         }
 
         Button(
-            enabled = activeDownloadId == null,
+            enabled = selectedCandidate != null && activeDownloadId == null,
             onClick = {
-                val candidate = selectedCandidate
-                if (candidate == null) {
-                    pageStatus = if (isYouTubePageUrl(address)) {
-                        "YouTube does not provide a direct media file to this downloader. Use YouTube’s official Download option when available."
-                    } else {
-                        "Paste a public direct MP4/WebM link and tap CHECK LINK first, or open a page that exposes a direct HTML5 video source."
-                    }
-                    return@Button
+                val candidate = selectedCandidate ?: return@Button
+                val id = enqueueLinkTubeDownload(context, candidate) { message ->
+                    pageStatus = message
                 }
-                val host = activity
-                if (host == null) {
-                    pageStatus = "Could not open the rewarded download action. Try again from the app screen."
-                    return@Button
-                }
-                pageStatus = "Preparing download…"
-                val started = LinkTubeAds.showRewarded(
-                    host,
-                    onRewardEarned = { _, _ ->
-                        val id = enqueueLinkTubeDownload(context, candidate) { message ->
-                            pageStatus = message
-                        }
-                        if (id != null) {
-                            activeDownloadId = id
-                            downloadProgress = 0f
-                            downloadLabel = candidate.displayName ?: candidate.qualityLabel
-                            pageStatus = "Download added to Android’s download queue."
-                        }
-                    },
-                    onDismissedWithoutReward = {
-                        pageStatus = "Reward not completed. Download was not started."
-                    }
-                )
-                if (!started) {
-                    pageStatus = "Rewarded ad is loading. Tap WATCH TO DOWNLOAD again when it is ready."
+                if (id != null) {
+                    activeDownloadId = id
+                    downloadProgress = 0f
+                    downloadLabel = candidate.displayName ?: candidate.qualityLabel
+                    pageStatus = "Download started. Android will show progress in notifications."
                 }
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
         ) {
-            Text("▶  WATCH TO DOWNLOAD", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+            Text("⬇  DOWNLOAD VIDEO", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
 
         Surface(color = DownloaderPanel, shape = RoundedCornerShape(12.dp)) {
@@ -490,7 +594,7 @@ internal fun LinkTubeDownloaderScreen() {
             Text(row, color = DownloaderMuted, fontSize = 11.sp)
         }
         Text(
-            "Downloads are saved to Downloads/LinkTube. YouTube streams, DRM media, private streams and HLS/DASH playlists are not bypassed.",
+            "Downloads are saved to Downloads/LinkTube. Supports publicly accessible direct video files and HTML5 sources. DRM, protected streams and restricted content are not bypassed. Only save videos you own or have permission to download.",
             color = DownloaderMuted,
             fontSize = 10.sp
         )
@@ -582,6 +686,11 @@ private fun LinkTubeBlackHoleAnimation() {
     }
 }
 
+private fun isManifestOrSegmentUrl(value: String): Boolean {
+    val path = runCatching { Uri.parse(value).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
+    return path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".ts")
+}
+
 private fun normalizeLinkTubeMediaUrl(value: String): String? {
     val raw = value.trim()
     if (raw.isEmpty() || raw.any(Char::isWhitespace)) return null
@@ -608,9 +717,10 @@ private fun isDownloadableDirectMedia(
     mimeType: String = "",
     displayName: String? = null
 ): Boolean {
-    if (isYouTubePageUrl(value)) return false
+    val host = runCatching { Uri.parse(value).host.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
+    if (isYouTubePageUrl(value) || host == "googlevideo.com" || host.endsWith(".googlevideo.com")) return false
     val path = runCatching { Uri.parse(value).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
-    if (path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".ts")) return false
+    if (isManifestOrSegmentUrl(value)) return false
     val extension = listOf(
         ".mp4", ".m4v", ".mov", ".webm", ".3gp",
         ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"
@@ -620,18 +730,26 @@ private fun isDownloadableDirectMedia(
     return extension || mime.startsWith("video/") || mime.startsWith("audio/")
 }
 
-private fun probeDirectMediaUrl(value: String): LinkTubeMediaCandidate? {
-    if (isYouTubePageUrl(value)) return null
+private fun probeDirectMediaUrl(
+    value: String,
+    requestHeaders: Map<String, String> = emptyMap()
+): LinkTubeMediaCandidate? {
+    if (isYouTubePageUrl(value) || isManifestOrSegmentUrl(value)) return null
 
     fun probe(method: String): LinkTubeMediaCandidate? {
         val connection = (URL(value).openConnection() as HttpURLConnection)
         return try {
             connection.requestMethod = method
             connection.instanceFollowRedirects = true
-            connection.connectTimeout = 9000
-            connection.readTimeout = 9000
-            connection.setRequestProperty("User-Agent", "LinkTube Android")
-            connection.setRequestProperty("Accept", "video/*,audio/*,application/octet-stream;q=0.9,*/*;q=0.5")
+            connection.connectTimeout = 6500
+            connection.readTimeout = 6500
+            connection.setRequestProperty("User-Agent", requestHeaders["User-Agent"] ?: "LinkTube Android")
+            connection.setRequestProperty("Accept", requestHeaders["Accept"] ?: "video/*,audio/*,application/octet-stream;q=0.9,*/*;q=0.5")
+            requestHeaders.forEach { (name, headerValue) ->
+                if (name.equals("Cookie", true) || name.equals("Referer", true)) {
+                    if (headerValue.isNotBlank()) connection.setRequestProperty(name, headerValue)
+                }
+            }
             if (method == "GET") connection.setRequestProperty("Range", "bytes=0-0")
 
             val response = connection.responseCode
@@ -649,7 +767,9 @@ private fun probeDirectMediaUrl(value: String): LinkTubeMediaCandidate? {
                 LinkTubeMediaCandidate(
                     url = finalUrl,
                     mimeType = type.substringBefore(';').ifBlank { "Direct media file" },
-                    displayName = filename
+                    displayName = filename,
+                    referrer = requestHeaders["Referer"],
+                    requestHeaders = requestHeaders
                 )
             } else null
         } catch (_: Throwable) {
@@ -691,7 +811,14 @@ private fun enqueueLinkTubeDownload(
             .setAllowedOverMetered(true)
             .setAllowedOverRoaming(false)
             .setDestinationInExternalPublicDir(Environment.DIRECTORY_DOWNLOADS + "/LinkTube", safeName)
-        candidate.referrer?.let { request.addRequestHeader("Referer", it) }
+        candidate.requestHeaders.forEach { (name, value) ->
+            if ((name.equals("User-Agent", true) || name.equals("Referer", true) || name.equals("Cookie", true)) && value.isNotBlank()) {
+                request.addRequestHeader(name, value)
+            }
+        }
+        if (candidate.requestHeaders.keys.none { it.equals("Referer", true) }) {
+            candidate.referrer?.let { request.addRequestHeader("Referer", it) }
+        }
         val id = (context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager).enqueue(request)
         report("Download queued. Android will show progress and completion in notifications.")
         id
