@@ -51,8 +51,6 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.foundation.gestures.detectVerticalDragGestures
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
@@ -60,6 +58,7 @@ import java.net.URI
 import java.net.URLDecoder
 import java.util.Locale
 import kotlinx.coroutines.delay
+import kotlin.math.abs
 
 private val VIDEO_SIZE_OBSERVER_SCRIPT = """
     (function() {
