@@ -95,14 +95,14 @@ private val settingsSections = listOf(
 @Composable
 internal fun LinkTubeSettingsScreen(onBack: () -> Unit) {
     val context = LocalContext.current
-    val prefs = remember { context.getSharedPreferences("linktube_settings", Context.MODE_PRIVATE) }
-    var dark by remember { mutableStateOf(prefs.getBoolean("settings_dark_theme", false)) }
+    val dark = LinkTubeAppTheme.isDark
+
     var selectedSection by remember { mutableStateOf<SettingsSection?>(null) }
 
-    val page = if (dark) Color(0xFF101318) else Color(0xFFF3F5F9)
-    val card = if (dark) Color(0xFF202630) else Color.White
-    val ink = if (dark) Color(0xFFF4F6FA) else Color(0xFF172033)
-    val muted = if (dark) Color(0xFFAAB3C2) else Color(0xFF687386)
+    val page = LinkTubeAppTheme.background
+    val card = LinkTubeAppTheme.surfaceElevated
+    val ink = LinkTubeAppTheme.text
+    val muted = LinkTubeAppTheme.mutedText
     val blue = Color(0xFF2674E8)
     val red = Color(0xFFED102B)
 
@@ -132,15 +132,13 @@ internal fun LinkTubeSettingsScreen(onBack: () -> Unit) {
         Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(19.dp)) {
             Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                 Text("Appearance", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                Text("Choose the theme for this Settings page.", color = muted, fontSize = 11.sp)
+                Text("Choose the theme for your entire LinkTube app.", color = muted, fontSize = 11.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                     ThemeChoice("☀  White", selected = !dark, dark = dark, modifier = Modifier.weight(1f)) {
-                        dark = false
-                        prefs.edit().putBoolean("settings_dark_theme", false).apply()
+                        LinkTubeAppTheme.setDark(context, false)
                     }
                     ThemeChoice("☾  Black", selected = dark, dark = dark, modifier = Modifier.weight(1f)) {
-                        dark = true
-                        prefs.edit().putBoolean("settings_dark_theme", true).apply()
+                        LinkTubeAppTheme.setDark(context, true)
                     }
                 }
                 Text("Selected: ${if (dark) "Black" else "White"}", color = muted, fontSize = 10.sp)
