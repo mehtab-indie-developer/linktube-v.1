@@ -705,7 +705,7 @@ internal fun LinkTubeCreatorUniverseScreen(
             Surface(
                 modifier = Modifier.fillMaxWidth().heightIn(max = 560.dp),
                 shape = RoundedCornerShape(20.dp),
-                color = Color.White
+                color = LinkTubeAppTheme.surfaceElevated
             ) {
                 Column(
                     Modifier.padding(16.dp).verticalScroll(rememberScrollState()),
@@ -733,10 +733,10 @@ internal fun LinkTubeCreatorUniverseScreen(
                                         }
                                     },
                                     shape = RoundedCornerShape(9.dp),
-                                    color = Color.White,
+                                    color = LinkTubeAppTheme.surfaceMuted,
                                     border = BorderStroke(
                                         if (selectedBanner == bannerIndex) 2.dp else 1.dp,
-                                        if (selectedBanner == bannerIndex) UniverseBlue else Color(0xFFE0E6EF)
+                                        if (selectedBanner == bannerIndex) UniverseBlue else LinkTubeAppTheme.outline
                                     )
                                 ) {
                                     ProfileBannerSwatch(bannerIndex, premiumBannerPhase)
@@ -770,9 +770,9 @@ internal fun LinkTubeCreatorUniverseScreen(
                     Icon(Icons.Filled.ArrowBack, "Back", tint = UniverseInk)
                 }
                 Image(
-                    painter = painterResource(R.drawable.linktube_wordmark),
-                    contentDescription = "LinkTube",
-                    modifier = Modifier.width(158.dp).height(42.dp),
+                    painter = painterResource(R.drawable.linktube_official_logo),
+                    contentDescription = "Official LinkTube logo",
+                    modifier = Modifier.size(56.dp),
                     contentScale = ContentScale.Fit
                 )
                 Spacer(Modifier.weight(1f))
@@ -790,7 +790,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                     Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp)
                         .clickable { showBannerPicker = true },
                     shape = CircleShape,
-                    color = Color.White.copy(alpha = 0.96f)
+                    color = LinkTubeAppTheme.surfaceElevated
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Edit, "Edit banner", tint = UniverseBlue, modifier = Modifier.size(16.dp))
@@ -800,8 +800,8 @@ internal fun LinkTubeCreatorUniverseScreen(
 
             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Box(
-                    Modifier.size(76.dp).clip(CircleShape).background(Color.White)
-                        .padding(3.dp).clip(CircleShape).background(Color(0xFFE6EDF8)),
+                    Modifier.size(76.dp).clip(CircleShape).background(LinkTubeAppTheme.outline)
+                        .padding(3.dp).clip(CircleShape).background(LinkTubeAppTheme.surfaceMuted),
                     contentAlignment = Alignment.Center
                 ) {
                     if (!profile.avatarUrl.isNullOrBlank()) {
@@ -813,21 +813,21 @@ internal fun LinkTubeCreatorUniverseScreen(
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                         Text(profile.channelName, color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Surface(shape = CircleShape, color = Color(0xFFE8F1FF)) {
+                        Surface(shape = CircleShape, color = LinkTubeAppTheme.selectedSurface) {
                             Text("✓", color = UniverseBlue, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                         }
                     }
                     if (profile.profession.isNotBlank()) {
                         Text(profile.profession, color = UniverseMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    Surface(shape = RoundedCornerShape(30.dp), color = Color(0xFFE9F7F1)) {
+                    Surface(shape = RoundedCornerShape(30.dp), color = LinkTubeAppTheme.surfaceMuted) {
                         Text("CREATOR", color = Color(0xFF16845E), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
                     }
                 }
                 Surface(
                     modifier = Modifier.size(38.dp).clickable(onClick = onEditProfile),
                     shape = CircleShape,
-                    color = Color(0xFFE7EFFF)
+                    color = LinkTubeAppTheme.selectedSurface
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Edit, "Edit profile", tint = UniverseBlue, modifier = Modifier.size(18.dp))
@@ -836,7 +836,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 Surface(
                     modifier = Modifier.size(38.dp).clickable(onClick = onShareProfile),
                     shape = CircleShape,
-                    color = Color(0xFFFCE9EB)
+                    color = if (LinkTubeAppTheme.isDark) Color(0xFF44232B) else Color(0xFFFCE9EB)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Share, "Share profile", tint = UniverseRed, modifier = Modifier.size(18.dp))
@@ -866,8 +866,8 @@ internal fun LinkTubeCreatorUniverseScreen(
                     val selected = selectedSection == tab
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) UniverseBlue else LinkTubeAppTheme.surface,
-                        border = BorderStroke(1.dp, if (selected) UniverseBlue else Color(0xFFE1E7F0)),
+                        color = if (selected) UniverseBlue else LinkTubeAppTheme.surfaceElevated,
+                        border = BorderStroke(1.dp, if (selected) UniverseBlue else LinkTubeAppTheme.outline),
                         modifier = Modifier.clickable { selectedSection = tab }
                     ) {
                         Text(
@@ -918,9 +918,9 @@ internal fun LinkTubeCreatorUniverseScreen(
                     ProfileLightSectionHeading("About")
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = LinkTubeAppTheme.surface,
+                        color = LinkTubeAppTheme.surfaceElevated,
                         shape = RoundedCornerShape(13.dp),
-                        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+                        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                     ) {
                         Column(Modifier.padding(14.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                             Text("TOTAL VIEWS", color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
@@ -952,8 +952,8 @@ internal fun LinkTubeCreatorUniverseScreen(
                         visibleLinks.forEach { link ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clickable { onOpenProduct(link.url) },
-                                color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
-                                border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+                                color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(12.dp),
+                                border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                             ) {
                                 Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
                                     Text(link.platform, color = UniverseInk, fontWeight = FontWeight.SemiBold, fontSize = 12.sp)
@@ -987,8 +987,8 @@ internal fun LinkTubeCreatorUniverseScreen(
                                             else -> "About"
                                         }
                                     },
-                                    color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
-                                    border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+                                    color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(12.dp),
+                                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                                 ) {
                                     Column(Modifier.padding(vertical = 14.dp, horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
                                         Icon(
@@ -1313,8 +1313,8 @@ private fun ProfileLightSectionHeading(title: String) {
 private fun ProfileLightEmptyCard(message: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+        color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
         Text(message, color = UniverseMuted, fontSize = 11.sp, modifier = Modifier.padding(15.dp))
     }
@@ -1324,8 +1324,8 @@ private fun ProfileLightEmptyCard(message: String) {
 private fun ProfileLightInfoCard(label: String, value: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
-        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+        color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(12.dp),
+        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             Text(label, color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
@@ -1338,12 +1338,12 @@ private fun ProfileLightInfoCard(label: String, value: String) {
 private fun ProfileLightProductCard(product: LinkTubeShopProduct, onClick: () -> Unit) {
     Surface(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = Color.White, shape = RoundedCornerShape(13.dp),
-        border = BorderStroke(1.dp, Color(0xFFE5EAF2))
+        color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(13.dp),
+        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
         Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
             Box(
-                Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)).background(Color(0xFFE9EFF8)),
+                Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)).background(LinkTubeAppTheme.surfaceMuted),
                 contentAlignment = Alignment.Center
             ) {
                 if (!product.imageUrl.isNullOrBlank()) {
@@ -1379,8 +1379,8 @@ private fun CreatorSocialBadge(platform: String, onClick: () -> Unit) {
     }
     Surface(
         shape = RoundedCornerShape(10.dp),
-        color = Color.White,
-        border = BorderStroke(1.dp, Color(0xFFE2E8F1)),
+        color = LinkTubeAppTheme.surfaceElevated,
+        border = BorderStroke(1.dp, LinkTubeAppTheme.outline),
         modifier = Modifier.clickable(onClick = onClick)
     ) {
         Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
