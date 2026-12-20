@@ -128,6 +128,50 @@ private fun JsonObject.toCreatorContent(): LinkTubeCreatorContent = LinkTubeCrea
 )
 
 /**
+ * LinkTube currently accepts YouTube only. A normal Video must be a YouTube
+ * watch/share/embed/live URL; a Shot must use the YouTube Shorts route.
+ */
+internal fun isSupportedYouTubeUploadUrl(rawUrl: String, contentType: String): Boolean {
+    val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return false
+    if (!uri.scheme.equals("https", ignoreCase = true)) return false
+    if (uri.userInfo != null || (uri.port != -1 && uri.port != 443)) return false
+
+    val host = uri.host?.lowercase()?.removePrefix("www.") ?: return false
+    val videoHosts = setOf("youtube.com", "m.youtube.com", "music.youtube.com")
+    val isShortHost = host in videoHosts
+    val isShortLinkHost = host == "youtu.be"
+    if (!isShortHost && !isShortLinkHost) return false
+
+    val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+    fun isVideoId(value: String?): Boolean = value?.matches(Regex("[A-Za-z0-9_-]{11}")) == true
+
+    return when (contentType.lowercase()) {
+        "shot" -> isShortHost &&
+            segments.size == 2 &&
+            segments[0].equals("shorts", ignoreCase = true) &&
+            isVideoId(segments[1])
+
+        "video" -> when {
+            isShortLinkHost -> segments.size == 1 && isVideoId(segments.firstOrNull())
+            !isShortHost -> false
+            segments.firstOrNull().equals("watch", ignoreCase = true) -> {
+                val videoId = uri.rawQuery.orEmpty()
+                    .split('&')
+                    .firstOrNull { it.startsWith("v=") }
+                    ?.substringAfter('=')
+                segments.size == 1 && isVideoId(videoId)
+            }
+            segments.size == 2 &&
+                (segments[0].equals("embed", ignoreCase = true) ||
+                    segments[0].equals("live", ignoreCase = true)) -> isVideoId(segments[1])
+            else -> false
+        }
+
+        else -> false
+    }
+}
+
+/**
  * All creator uploads are saved in the existing public.creator_content table.
  * The authenticated user's id is always used as creator_id; RLS remains the
  * final ownership check on every read and write.
@@ -163,8 +207,19 @@ internal object LinkTubeCreatorContentStore {
             "Only videos and Shots can be published."
         }
         require(title.trim().isNotBlank()) { "Enter a title before publishing." }
-        require(isHttpsUrl(sourceUrl)) { "The original upload link must be a valid HTTPS link." }
-        require(isHttpsUrl(mediaUrl)) { "The featured player link must be a valid HTTPS link." }
+        require(sourcePlatform.equals("YouTube", ignoreCase = true)) {
+            "LinkTube currently accepts YouTube uploads only."
+        }
+        require(sourceUrl.trim() == mediaUrl.trim()) {
+            "The original YouTube link is also used as the LinkTube player link."
+        }
+        require(isSupportedYouTubeUploadUrl(sourceUrl, contentType)) {
+            if (contentType.equals("Shot", ignoreCase = true)) {
+                "Paste a valid YouTube Shorts link."
+            } else {
+                "Paste a valid YouTube video link."
+            }
+        }
 
         val contentCode = newContentCode(contentType)
         val payload = buildJsonObject {
@@ -197,10 +252,6 @@ internal object LinkTubeCreatorContentStore {
         return saved.toCreatorContent()
     }
 
-    private fun isHttpsUrl(raw: String): Boolean {
-        val uri = runCatching { URI(raw.trim()) }.getOrNull() ?: return false
-        return uri.scheme.equals("https", ignoreCase = true) && !uri.host.isNullOrBlank()
-    }
 }
 
 private val StudioNavy = Color(0xFF090B19)
