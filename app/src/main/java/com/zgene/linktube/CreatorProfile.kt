@@ -1,5 +1,9 @@
 package com.zgene.linktube
 
+import android.content.Context
+import android.net.Uri
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -92,6 +96,8 @@ import coil.compose.AsyncImage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.storage.from
+import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
@@ -329,6 +335,32 @@ private val linkTubeSocialPlatforms = listOf(
 )
 
 
+private suspend fun uploadLinkTubeProfileAvatar(
+    client: SupabaseClient,
+    context: Context,
+    userId: String,
+    uri: Uri
+): String {
+    val mimeType = context.contentResolver.getType(uri)?.lowercase()
+        ?: error("Could not identify this image. Please choose a JPG, PNG, or WebP photo.")
+    val extension = when (mimeType) {
+        "image/jpeg", "image/jpg" -> "jpg"
+        "image/png" -> "png"
+        "image/webp" -> "webp"
+        else -> error("Choose a JPG, PNG, or WebP image.")
+    }
+    val bytes = context.contentResolver.openInputStream(uri)?.use { it.readBytes() }
+        ?: error("Could not read the selected profile photo.")
+    require(bytes.isNotEmpty() && bytes.size <= 5 * 1024 * 1024) {
+        "Profile photos must be smaller than 5 MB."
+    }
+
+    val path = "$userId/profile-avatar.$extension"
+    val bucket = client.storage.from("avatars")
+    bucket.upload(path, bytes, upsert = true)
+    return bucket.publicUrl(path)
+}
+
 @Composable
 internal fun LinkTubeProfileEditorScreen(
     client: SupabaseClient, userId: String, email: String, googleName: String,
@@ -345,7 +377,17 @@ internal fun LinkTubeProfileEditorScreen(
     var bio by remember(userId, initialProfile?.bio) { mutableStateOf(initialProfile?.bio.orEmpty()) }
     var country by remember(userId, initialProfile?.country) { mutableStateOf(initialProfile?.country.orEmpty()) }
     var website by remember(userId, initialProfile?.websiteUrl) { mutableStateOf(initialProfile?.websiteUrl.orEmpty()) }
-    val avatar = initialProfile?.avatarUrl ?: googleAvatarUrl
+    var selectedAvatarUri by remember(userId, initialProfile?.avatarUrl) { mutableStateOf<Uri?>(null) }
+    var useGooglePhoto by remember(userId, initialProfile?.avatarUrl, googleAvatarUrl) { mutableStateOf(false) }
+    val avatarModel: Any? = selectedAvatarUri
+        ?: if (useGooglePhoto) googleAvatarUrl
+        else initialProfile?.avatarUrl ?: googleAvatarUrl
+    val avatarPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null) {
+            selectedAvatarUri = uri
+            useGooglePhoto = false
+        }
+    }
     val initialSocialMap = remember(initialLinks) { initialLinks.associate { it.platform to it.url } }
     val socialValues = remember(initialLinks) {
         mutableStateOf(linkTubeSocialPlatforms.associateWith { initialSocialMap[it].orEmpty() })
@@ -382,8 +424,8 @@ internal fun LinkTubeProfileEditorScreen(
                             .padding(3.dp).clip(CircleShape).background(UniverseNavy),
                         contentAlignment = Alignment.Center
                     ) {
-                        if (!avatar.isNullOrBlank()) {
-                            AsyncImage(avatar, "Google profile photo", Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
+                        if (avatarModel != null) {
+                            AsyncImage(avatarModel, "Profile photo", Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
                         } else Icon(Icons.Filled.Person, null, tint = Color.White, modifier = Modifier.size(42.dp))
                     }
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -392,10 +434,38 @@ internal fun LinkTubeProfileEditorScreen(
                         }
                         Text(channelName.ifBlank { "Your channel name" }, color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         Text(email, color = Color.White.copy(alpha = 0.78f), fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                        Text("Google photo used automatically · no uploads", color = Color.White.copy(alpha = 0.68f), fontSize = 9.sp)
+                        Text(
+                            if (selectedAvatarUri != null) "New profile photo selected"
+                            else "Google account photo · editable in LinkTube",
+                            color = Color.White.copy(alpha = 0.68f),
+                            fontSize = 9.sp
+                        )
                     }
                 }
-                Spacer(Modifier.height(22.dp))
+                Row(
+                    Modifier.fillMaxWidth().padding(start = 100.dp),
+                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    TextButton(
+                        onClick = { avatarPicker.launch("image/*") },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color.White)
+                    ) {
+                        Icon(Icons.Filled.Edit, null, modifier = Modifier.size(14.dp))
+                        Spacer(Modifier.width(5.dp))
+                        Text("Change photo", fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                    TextButton(
+                        onClick = {
+                            selectedAvatarUri = null
+                            useGooglePhoto = true
+                        },
+                        colors = ButtonDefaults.textButtonColors(contentColor = Color(0xFFB9D4FF))
+                    ) {
+                        Text("Use Google photo", fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    }
+                }
+                Spacer(Modifier.height(18.dp))
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("PROFILE COMPLETION", color = Color.White.copy(alpha = 0.80f), fontWeight = FontWeight.Bold, fontSize = 9.sp, letterSpacing = 1.2.sp)
                     Spacer(Modifier.weight(1f))
@@ -487,10 +557,22 @@ internal fun LinkTubeProfileEditorScreen(
                                 error = "Unable to open the rewarded ad. Please try again."
                             } else {
                                 saving = true
+                                val imageUriToSave = selectedAvatarUri
+                                val restoreGooglePhotoOnSave = useGooglePhoto
                                 val adStarted = LinkTubeAds.showRewarded(activity, onRewardEarned = { _, _ ->
                                     scope.launch {
                                         try {
-                                            val avatarToSave = avatar?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                                            val avatarToSave = when {
+                                                imageUriToSave != null -> uploadLinkTubeProfileAvatar(
+                                                    client, context.applicationContext, userId, imageUriToSave
+                                                )
+                                                restoreGooglePhotoOnSave -> googleAvatarUrl?.takeIf {
+                                                    it.startsWith("https://") || it.startsWith("http://")
+                                                }
+                                                else -> (initialProfile?.avatarUrl ?: googleAvatarUrl)?.takeIf {
+                                                    it.startsWith("https://") || it.startsWith("http://")
+                                                }
+                                            }
                                             LinkTubeProfileStore.saveProfile(client, userId, channelName.trim(), profession.trim(), bio.trim().take(500), avatarToSave, country.trim(), website.trim().takeIf { it.isNotBlank() })
                                             LinkTubeProfileStore.saveSocialLinks(client, userId, socialValues.value)
                                             LinkTubeProfileStore.markProfileComplete(client, userId)
