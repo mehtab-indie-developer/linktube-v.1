@@ -780,7 +780,7 @@ private fun LinkTubeRoot() {
             } else {
                 val destination = {
                     activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
-                    platformPanelOpen = false
+                    
                 }
                 val hostActivity = context.linkTubeActivity()
                 if (hostActivity != null) {
@@ -1126,10 +1126,10 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
+    BackHandler(enabled = showNativeTestShort  || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
         when {
             showNativeTestShort -> showNativeTestShort = false
-            platformPanelOpen -> platformPanelOpen = false
+
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = browserReturnTab
@@ -1190,7 +1190,7 @@ private fun LinkTubeRoot() {
                                     } else {
                                         activeTab = destination
                                     }
-                                    platformPanelOpen = false
+                                    
                                     scope.launch { drawerState.close() }
                                 },
                                 modifier = Modifier.padding(vertical = 2.dp),
@@ -1241,7 +1241,7 @@ private fun LinkTubeRoot() {
                         selected = activeTab,
                         onSelected = {
                             if (it == "Profile") openProfile()
-                            else { activeTab = it; platformPanelOpen = false }
+                            else { activeTab = it;  }
                         }
                     )
                 }
@@ -1523,7 +1523,7 @@ private fun LinkTubeRoot() {
                         modifier = Modifier.fillMaxSize()
                     ) {
                         LinkTubeHeader(
-                            onSearch = { activeTab = "Search"; platformPanelOpen = false },
+                            onSearch = { activeTab = "Search";  },
                             onNotifications = { activeTab = "Notifications" },
                             onProfile = openProfile,
                             profileAvatarUrl = creatorBundle.profile?.avatarUrl
@@ -1703,7 +1703,7 @@ private fun LinkTubeRoot() {
                         ) {
                             Surface(
                                 modifier = Modifier.size(58.dp).clickable {
-                                    platformPanelOpen = false
+                                    
                                     openPlatform(platforms.first())
                                 },
                                 shape = CircleShape,
