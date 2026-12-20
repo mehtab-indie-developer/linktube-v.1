@@ -235,6 +235,69 @@ internal object LinkTubeAds {
             }
     }
 
+    fun showRewardedAndWaitForDismissal(
+        activity: Activity,
+        onCompleted: () -> Unit,
+        onDismissedWithoutReward: () -> Unit = {}
+    ): Boolean {
+        val ad = rewardedAd
+        if (ad == null) {
+            loadRewarded(activity.applicationContext)
+            Toast.makeText(activity, "Rewarded ad is still loading. Please try again.", Toast.LENGTH_SHORT).show()
+            return false
+        }
+
+        rewardedAd = null
+        isRewardedAdReady = false
+
+        var earnedReward: Pair<Int, String>? = null
+        var adDismissed = false
+        var callbackHandled = false
+
+        fun finishIfReady() {
+            if (callbackHandled || !adDismissed) return
+            callbackHandled = true
+            if (earnedReward != null) {
+                onCompleted()
+            } else {
+                onDismissedWithoutReward()
+            }
+        }
+
+        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
+            override fun onAdDismissedFullScreenContent() {
+                adDismissed = true
+                finishIfReady()
+                loadRewarded(activity.applicationContext)
+            }
+
+            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
+                if (!callbackHandled) {
+                    callbackHandled = true
+                    onDismissedWithoutReward()
+                }
+                loadRewarded(activity.applicationContext)
+            }
+        }
+
+        val showResult = runCatching {
+            ad.show(activity) { rewardItem ->
+                earnedReward = rewardItem.amount to rewardItem.type
+                finishIfReady()
+            }
+        }
+
+        showResult.onFailure {
+            if (!callbackHandled) {
+                callbackHandled = true
+                onDismissedWithoutReward()
+            }
+            loadRewarded(activity.applicationContext)
+        }
+
+        return showResult.isSuccess
+    }
+
     fun showRewarded(
         activity: Activity,
         onRewardEarned: (Int, String) -> Unit,
@@ -454,96 +517,6 @@ fun LinkTubeNativeAdCard(modifier: Modifier = Modifier) {
     }
 }
 
-@Composable
-fun LinkTubeRewardedAdAction(
-    @Suppress("UNUSED_PARAMETER") videoId: String,
-    used: Boolean,
-    onUsed: () -> Unit,
-    modifier: Modifier = Modifier
-) {
-    val context = LocalContext.current
-    val activity = remember(context) { context.linkTubeActivity() }
-    val adReady = LinkTubeAds.isRewardedAdReady
-    val pulse = rememberInfiniteTransition(label = "creatorSupportPulse")
-    val scale by pulse.animateFloat(
-        initialValue = 1f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "creatorSupportScale"
-    )
-    val glow by pulse.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 850, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "creatorSupportGlow"
-    )
-
-    Button(
-        onClick = {
-            activity?.let { host ->
-                LinkTubeAds.showRewarded(
-                    activity = host,
-                    onRewardEarned = { amount, type ->
-                        Toast.makeText(
-                            host,
-                            "Test reward received: " + amount + " " + type,
-                            Toast.LENGTH_LONG
-                        ).show()
-                        onUsed()
-                    },
-                    onDismissedWithoutReward = {
-                        Toast.makeText(
-                            host,
-                            "Watch the full ad to support this creator.",
-                            Toast.LENGTH_SHORT
-                        ).show()
-                    }
-                )
-            }
-        },
-        enabled = !used && adReady && activity != null,
-        modifier = modifier
-            .graphicsLayer {
-                val animatedScale = if (used) 1f else scale
-                scaleX = animatedScale
-                scaleY = animatedScale
-            }
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color(0xFF075CE5), Color(0xFFE53945))
-                ),
-                RoundedCornerShape(12.dp)
-            )
-            .border(
-                width = 1.5.dp,
-                color = Color.White.copy(alpha = if (used) 0.35f else glow),
-                shape = RoundedCornerShape(12.dp)
-            ),
-        shape = RoundedCornerShape(12.dp),
-        colors = ButtonDefaults.buttonColors(
-            containerColor = Color.Transparent,
-            disabledContainerColor = Color(0xFF9AA4B2)
-        ),
-        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 12.dp)
-    ) {
-        Text(
-            when {
-                used -> "✓  Thanks for supporting this creator"
-                adReady -> "▶  Watch an ad to support this creator"
-                else -> "Preparing support ad…"
-            },
-            color = Color.White,
-            fontSize = 12.sp,
-            fontWeight = androidx.compose.ui.text.font.FontWeight.Bold
-        )
-    }
-}
 
 internal tailrec fun Context.linkTubeActivity(): Activity? = when (this) {
     is Activity -> this
