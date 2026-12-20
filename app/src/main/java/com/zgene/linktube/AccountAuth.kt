@@ -40,6 +40,7 @@ import io.github.jan.supabase.auth.providers.Google
 import io.github.jan.supabase.auth.providers.builtin.IDToken
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.Postgrest
+import io.github.jan.supabase.storage.Storage
 import io.github.jan.supabase.createSupabaseClient
 import java.security.MessageDigest
 import java.security.SecureRandom
@@ -55,6 +56,7 @@ internal object LinkTubeAuth {
             supabaseKey = BuildConfig.SUPABASE_PUBLISHABLE_KEY
         ) {
             install(Postgrest)
+            install(Storage)
             install(Auth) {
                 // Persist the Supabase access/refresh token pair across app restarts.
                 autoSaveToStorage = true
