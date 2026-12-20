@@ -1762,89 +1762,14 @@ private fun LinkTubeRoot() {
 @Composable
 private fun LinkTubeIntro() {
     var taglineVisible by remember { mutableStateOf(false) }
-    val redLinkProgress = remember { Animatable(0f) }
-    val whiteLinkProgress = remember { Animatable(0f) }
-    val playProgress = remember { Animatable(0f) }
-
-    val backgroundTransition = rememberInfiniteTransition(label = "linkTubeBrandBackground")
-    val backgroundMotion by backgroundTransition.animateFloat(
-        initialValue = 0f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 3200, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "redBlueGradientMotion"
-    )
-
+    val logoScale = remember { Animatable(0.88f) }
     LaunchedEffect(Unit) {
+        logoScale.animateTo(
+            targetValue = 1f,
+            animationSpec = tween(durationMillis = 680, easing = FastOutSlowInEasing)
+        )
         delay(120)
-        redLinkProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing)
-        )
-        whiteLinkProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 720, easing = FastOutSlowInEasing)
-        )
-        playProgress.animateTo(
-            targetValue = 1f,
-            animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing)
-        )
         taglineVisible = true
-    }
-
-    // These paths redraw the existing LinkTube chain/play mark with native Canvas vectors.
-    // No bitmap, drawable, GIF, or other image asset is used for the animated mark.
-    val redChainPath = remember {
-        Path().apply {
-            moveTo(224f, 156f)
-            cubicTo(239f, 170f, 241f, 190f, 229f, 207f)
-            cubicTo(221f, 219f, 203f, 231f, 184f, 243f)
-            lineTo(142f, 268f)
-            cubicTo(118f, 283f, 94f, 281f, 76f, 265f)
-            cubicTo(59f, 250f, 59f, 226f, 76f, 208f)
-            cubicTo(82f, 202f, 91f, 196f, 102f, 190f)
-            lineTo(161f, 154f)
-            cubicTo(183f, 141f, 207f, 142f, 224f, 156f)
-            close()
-        }
-    }
-    val whiteChainPath = remember {
-        Path().apply {
-            moveTo(211f, 119f)
-            cubicTo(235f, 102f, 260f, 100f, 282f, 110f)
-            cubicTo(305f, 120f, 320f, 139f, 316f, 159f)
-            cubicTo(313f, 175f, 297f, 188f, 278f, 201f)
-            lineTo(235f, 229f)
-            cubicTo(213f, 244f, 191f, 239f, 173f, 221f)
-            cubicTo(158f, 207f, 148f, 195f, 148f, 187f)
-            cubicTo(150f, 177f, 160f, 169f, 173f, 160f)
-            cubicTo(188f, 148f, 199f, 132f, 211f, 119f)
-            close()
-        }
-    }
-    val playShellPath = remember {
-        Path().apply {
-            moveTo(88f, 61f)
-            cubicTo(78f, 56f, 70f, 64f, 70f, 76f)
-            lineTo(70f, 171f)
-            cubicTo(70f, 185f, 82f, 193f, 95f, 186f)
-            lineTo(257f, 99f)
-            cubicTo(274f, 90f, 275f, 75f, 260f, 67f)
-            close()
-        }
-    }
-    val playCorePath = remember {
-        Path().apply {
-            moveTo(151f, 132f)
-            cubicTo(147f, 130f, 144f, 134f, 144f, 140f)
-            lineTo(144f, 193f)
-            cubicTo(144f, 199f, 149f, 202f, 154f, 199f)
-            lineTo(216f, 168f)
-            cubicTo(222f, 165f, 222f, 160f, 216f, 157f)
-            close()
-        }
     }
 
     Box(
@@ -1853,102 +1778,22 @@ private fun LinkTubeIntro() {
             .background(Brush.linearGradient(listOf(LinkRed, Color(0xFF8B35C8), LinkBlue))),
         contentAlignment = Alignment.Center
     ) {
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .graphicsLayer {
-                    translationX = (backgroundMotion - 0.5f) * 150.dp.toPx()
-                    translationY = (0.5f - backgroundMotion) * 70.dp.toPx()
-                }
-                .background(
-                    Brush.linearGradient(
-                        colors = listOf(
-                            LinkBlue.copy(alpha = 0.38f),
-                            LinkRed.copy(alpha = 0.22f),
-                            LinkBlue.copy(alpha = 0.42f)
-                        )
-                    )
-                )
-        )
-
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Canvas(modifier = Modifier.size(176.dp)) {
-                val sx = size.width / 384f
-                val sy = size.height / 384f
-                withTransform({
-                    scale(scaleX = sx, scaleY = sy, pivot = Offset.Zero)
-                }) {
-                    if (redLinkProgress.value > 0f) {
-                        val redDash = PathEffect.dashPathEffect(
-                            floatArrayOf(620f * redLinkProgress.value.coerceAtLeast(0.002f), 1240f),
-                            0f
-                        )
-                        drawPath(
-                            path = redChainPath,
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color(0xFFFF3048), Color(0xFFED102B)),
-                                start = Offset(48f, 170f),
-                                end = Offset(270f, 282f)
-                            ),
-                            style = Stroke(
-                                width = 30f,
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round,
-                                pathEffect = redDash
-                            )
-                        )
-                    }
-
-                    if (whiteLinkProgress.value > 0f) {
-                        val whiteDash = PathEffect.dashPathEffect(
-                            floatArrayOf(620f * whiteLinkProgress.value.coerceAtLeast(0.002f), 1240f),
-                            0f
-                        )
-                        drawPath(
-                            path = whiteChainPath,
-                            brush = Brush.linearGradient(
-                                colors = listOf(Color.White, Color(0xFFEAF5FF), Color(0xFF62B8FF)),
-                                start = Offset(170f, 95f),
-                                end = Offset(310f, 250f)
-                            ),
-                            style = Stroke(
-                                width = 27f,
-                                cap = StrokeCap.Round,
-                                join = StrokeJoin.Round,
-                                pathEffect = whiteDash
-                            )
-                        )
-                    }
-
-                    if (playProgress.value > 0f) {
-                        drawPath(
-                            path = playShellPath,
-                            color = Color.White,
-                            alpha = playProgress.value
-                        )
-                        drawPath(
-                            path = playCorePath,
-                            color = LinkRed,
-                            alpha = playProgress.value
-                        )
-                    }
-                }
-            }
-
-            Spacer(modifier = Modifier.height(13.dp))
+            Image(
+                painter = painterResource(R.drawable.linktube_official_logo),
+                contentDescription = "Official LinkTube logo",
+                modifier = Modifier
+                    .size(236.dp)
+                    .graphicsLayer {
+                        scaleX = logoScale.value
+                        scaleY = logoScale.value
+                    },
+                contentScale = ContentScale.Fit
+            )
+            Spacer(modifier = Modifier.height(14.dp))
             AnimatedVisibility(
                 visible = taglineVisible,
                 enter = fadeIn(tween(420)) + slideInVertically(initialOffsetY = { it / 3 })
-            ) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Link", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-                    Text("Tube", color = Color.White, fontSize = 34.sp, fontWeight = FontWeight.Black, fontStyle = FontStyle.Italic)
-                }
-            }
-            Spacer(modifier = Modifier.height(13.dp))
-            AnimatedVisibility(
-                visible = taglineVisible,
-                enter = fadeIn(tween(520)) + slideInVertically(initialOffsetY = { it / 3 })
             ) {
                 Text(
                     "MORE THAN JUST A VIDEO PLATFORM",
@@ -2835,7 +2680,7 @@ private fun LinkTubeWatchPage(
                     painter = painterResource(video.avatar),
                     contentDescription = "${video.creator} avatar",
                     modifier = Modifier.size(38.dp).clip(CircleShape)
-                        .border(1.dp, Color(0xFFE6EAF1), CircleShape),
+                        .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(9.dp))
