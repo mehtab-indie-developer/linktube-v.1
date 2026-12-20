@@ -27,6 +27,7 @@ import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
+import androidx.core.view.WindowCompat
 import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.auth.status.SessionStatus
 import io.github.jan.supabase.auth.user.UserInfo
@@ -177,6 +178,7 @@ import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.key
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.SideEffect
 import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
@@ -452,7 +454,13 @@ class MainActivity : ComponentActivity() {
         LinkTubeAppTheme.load(applicationContext)
         enableEdgeToEdge()
         setContent {
-            LinktubeTheme(darkTheme = LinkTubeAppTheme.isDark, dynamicColor = false) {
+            val darkTheme = LinkTubeAppTheme.isDark
+            SideEffect {
+                val systemBars = WindowCompat.getInsetsController(window, window.decorView)
+                systemBars.isAppearanceLightStatusBars = !darkTheme
+                systemBars.isAppearanceLightNavigationBars = !darkTheme
+            }
+            LinktubeTheme(darkTheme = darkTheme, dynamicColor = false) {
                 LinkTubeRoot()
             }
         }
