@@ -99,6 +99,12 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalViewConfiguration
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -4998,6 +5004,88 @@ private fun ShortsBottomLine(
     }
 }
 
+internal fun shortsVerticalSwipeDirection(
+    deltaX: Float,
+    deltaY: Float,
+    touchSlop: Float
+): Int? {
+    if (abs(deltaY) <= touchSlop || abs(deltaY) <= abs(deltaX) * 1.2f) return null
+    return if (deltaY < 0f) 1 else -1
+}
+
+@Composable
+private fun ShortsGestureShield(
+    onVerticalSwipe: (Int) -> Unit,
+    onDoubleTap: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val latestSwipe = rememberUpdatedState(onVerticalSwipe)
+    val latestDoubleTap = rememberUpdatedState(onDoubleTap)
+    val touchSlop = LocalViewConfiguration.current.touchSlop
+    val doubleTapTimeout = LocalViewConfiguration.current.doubleTapTimeoutMillis
+    val tapDistancePx = with(LocalDensity.current) { 56.dp.toPx() }
+
+    Box(
+        modifier = modifier
+            .background(Color.Transparent)
+            .pointerInput(touchSlop, doubleTapTimeout, tapDistancePx) {
+                var previousTapTime = 0L
+                var previousTapPosition = Offset.Zero
+
+                awaitEachGesture {
+                    val down = awaitFirstDown(requireUnconsumed = false)
+                    down.consume()
+                    var moved = false
+                    var swipeHandled = false
+                    var upTime = down.uptimeMillis
+
+                    do {
+                        val event = awaitPointerEvent()
+                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                        val deltaX = change.position.x - down.position.x
+                        val deltaY = change.position.y - down.position.y
+
+                        if (!swipeHandled) {
+                            val direction = shortsVerticalSwipeDirection(
+                                deltaX = deltaX,
+                                deltaY = deltaY,
+                                touchSlop = touchSlop
+                            )
+                            if (direction != null) {
+                                swipeHandled = true
+                                moved = true
+                                latestSwipe.value(direction)
+                            } else if (abs(deltaX) > touchSlop || abs(deltaY) > touchSlop) {
+                                moved = true
+                            }
+                        }
+
+                        // The transparent layer owns every touch. A normal tap is
+                        // intentionally a no-op, so YouTube never receives it.
+                        event.changes.forEach { it.consume() }
+                        upTime = change.uptimeMillis
+                    } while (change.pressed)
+
+                    if (moved) {
+                        previousTapTime = 0L
+                    } else {
+                        val elapsed = upTime - previousTapTime
+                        val tapDx = down.position.x - previousTapPosition.x
+                        val tapDy = down.position.y - previousTapPosition.y
+                        val closeEnough = tapDx * tapDx + tapDy * tapDy <= tapDistancePx * tapDistancePx
+                        if (previousTapTime > 0L && elapsed in 1L..doubleTapTimeout && closeEnough) {
+                            previousTapTime = 0L
+                            latestDoubleTap.value()
+                        } else {
+                            previousTapTime = upTime
+                            previousTapPosition = down.position
+                        }
+                    }
+                }
+            }
+    )
+}
+
 @androidx.media3.common.util.UnstableApi
 @Composable
 private fun YouTubeShortFeedPage(
@@ -5028,10 +5116,22 @@ private fun YouTubeShortFeedPage(
             contentAlignment = Alignment.Center
         ) {
             val availableRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else short.aspectRatio
+            val isNarrowerThanShort = availableRatio <= short.aspectRatio
+            val playerWidth = if (isNarrowerThanShort) maxWidth else maxHeight * short.aspectRatio
+            val playerHeight = if (isNarrowerThanShort) maxWidth / short.aspectRatio else maxHeight
             val playerModifier = if (availableRatio > short.aspectRatio) {
                 Modifier.fillMaxHeight().aspectRatio(short.aspectRatio)
             } else {
                 Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
+            }
+            var heartAnimationTrigger by remember(short.id) { mutableStateOf(0) }
+            var showDoubleTapHeart by remember(short.id) { mutableStateOf(false) }
+            LaunchedEffect(heartAnimationTrigger) {
+                if (heartAnimationTrigger > 0) {
+                    showDoubleTapHeart = true
+                    delay(720)
+                    showDoubleTapHeart = false
+                }
             }
 
             Box(modifier = playerModifier) {
@@ -5040,8 +5140,7 @@ private fun YouTubeShortFeedPage(
                         url = short.contentUrl.orEmpty(),
                         modifier = Modifier.fillMaxSize(),
                         autoPlay = true,
-                        onAspectRatioDetected = onAspectRatioDetected,
-                        onVerticalSwipe = onVerticalSwipe
+                        onAspectRatioDetected = onAspectRatioDetected
                     )
                 } else {
                     LinkTubeVideoThumbnail(
@@ -5052,6 +5151,46 @@ private fun YouTubeShortFeedPage(
                     )
                 }
 
+            }
+
+            // Transparent touch shield sits above the embedded YouTube surface.
+            // Later menu/rating popups remain above it and stay fully interactive.
+            if (isActive) {
+                Popup(
+                    alignment = Alignment.Center,
+                    properties = PopupProperties(
+                        focusable = false,
+                        dismissOnBackPress = false,
+                        dismissOnClickOutside = false
+                    )
+                ) {
+                    Box(
+                        Modifier.width(playerWidth).height(playerHeight),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        ShortsGestureShield(
+                            onVerticalSwipe = onVerticalSwipe,
+                            onDoubleTap = { heartAnimationTrigger++ },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        AnimatedVisibility(
+                            visible = showDoubleTapHeart,
+                            modifier = Modifier.align(Alignment.Center),
+                            enter = scaleIn(initialScale = 0.45f, animationSpec = tween(150)) + fadeIn(tween(150)),
+                            exit = scaleOut(targetScale = 1.28f, animationSpec = tween(260)) + fadeOut(tween(260))
+                        ) {
+                            Text(
+                                text = "♥",
+                                color = Color(0xFFFF3158),
+                                fontSize = 78.sp,
+                                fontWeight = FontWeight.Black,
+                                modifier = Modifier.graphicsLayer {
+                                    shadowElevation = 18f
+                                }
+                            )
+                        }
+                    }
+                }
             }
 
             // The embedded WebView is attached to the Activity window to preserve
