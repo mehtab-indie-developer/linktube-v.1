@@ -4801,63 +4801,52 @@ private fun YouTubeShortFeedPage(
 
             }
 
-            // Keep the gesture shield, creator logo/menu, and rating row in one
-            // full-page overlay. A shared coordinate space prevents the top
-            // creator mark and bottom rating controls from drifting into each other.
-            Popup(
-                alignment = Alignment.Center,
-                properties = PopupProperties(
-                    focusable = false,
-                    dismissOnBackPress = false,
-                    dismissOnClickOutside = false
-                )
-            ) {
-                Box(
-                    Modifier.width(maxWidth).height(maxHeight)
-                ) {
-                    if (isActive) {
-                        ShortsGestureShield(
-                            onVerticalSwipe = onVerticalSwipe,
-                            onDoubleTap = { heartAnimationTrigger++ },
-                            modifier = Modifier.fillMaxSize()
+            // One native Compose overlay keeps reel controls anchored to the page.
+            // The swipe shield is behind the visible controls so the avatar and
+            // rating slider remain visible and interactive.
+            Box(modifier = Modifier.fillMaxSize()) {
+                if (isActive) {
+                    ShortsGestureShield(
+                        onVerticalSwipe = onVerticalSwipe,
+                        onDoubleTap = { heartAnimationTrigger++ },
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    AnimatedVisibility(
+                        visible = showDoubleTapHeart,
+                        modifier = Modifier.align(Alignment.Center),
+                        enter = scaleIn(initialScale = 0.45f, animationSpec = tween(150)) + fadeIn(tween(150)),
+                        exit = scaleOut(targetScale = 1.28f, animationSpec = tween(260)) + fadeOut(tween(260))
+                    ) {
+                        Text(
+                            text = "♥",
+                            color = Color(0xFFFF3158),
+                            fontSize = 78.sp,
+                            fontWeight = FontWeight.Black,
+                            modifier = Modifier.graphicsLayer {
+                                shadowElevation = 18f
+                            }
                         )
-                        AnimatedVisibility(
-                            visible = showDoubleTapHeart,
-                            modifier = Modifier.align(Alignment.Center),
-                            enter = scaleIn(initialScale = 0.45f, animationSpec = tween(150)) + fadeIn(tween(150)),
-                            exit = scaleOut(targetScale = 1.28f, animationSpec = tween(260)) + fadeOut(tween(260))
-                        ) {
-                            Text(
-                                text = "♥",
-                                color = Color(0xFFFF3158),
-                                fontSize = 78.sp,
-                                fontWeight = FontWeight.Black,
-                                modifier = Modifier.graphicsLayer {
-                                    shadowElevation = 18f
-                                }
-                            )
-                        }
                     }
-
-                    ShortsActionMenu(
-                        modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
-                        avatar = short.avatar,
-                        saved = saved,
-                        onDownload = onDownload,
-                        onSave = onSaveToPlaylist,
-                        onWatchLater = onToggleWatchLater
-                    )
-
-                    ShortsBottomLine(
-                        modifier = Modifier.align(Alignment.BottomCenter)
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        views = shortsViewsLabel(short.views),
-                        rating = sliderRating,
-                        onRatingChange = onRatingChange,
-                        onRatingFinished = onRatingFinished
-                    )
                 }
+
+                ShortsActionMenu(
+                    modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
+                    avatar = short.avatar,
+                    saved = saved,
+                    onDownload = onDownload,
+                    onSave = onSaveToPlaylist,
+                    onWatchLater = onToggleWatchLater
+                )
+
+                ShortsBottomLine(
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .fillMaxWidth()
+                        .padding(bottom = 8.dp),
+                    views = shortsViewsLabel(short.views),
+                    rating = sliderRating,
+                    onRatingChange = onRatingChange,
+                    onRatingFinished = onRatingFinished
+                )
             }
         }
     }
