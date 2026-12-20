@@ -133,7 +133,8 @@ internal fun LinkTubeCreateScreen(
     creatorId: String?,
     creatorChannelName: String,
     creatorAvatarUrl: String,
-    onBack: () -> Unit
+    onBack: () -> Unit,
+    onPublished: () -> Unit
 ) {
     val context = LocalContext.current
     val clipboardPrefs = remember {
@@ -469,6 +470,7 @@ internal fun LinkTubeCreateScreen(
                                                 client.from("creator_content").insert(payload)
                                                 persistSubmission(contentCode)
                                                 successMessage = "Published successfully! Your $contentType is saved to LinkTube."
+                                                onPublished()
                                             } catch (error: Exception) {
                                                 validationMessage = error.message?.take(260)
                                                     ?: "Upload failed. Please check your connection and try again."
