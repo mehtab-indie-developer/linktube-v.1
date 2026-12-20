@@ -282,26 +282,7 @@ private data class DemoVideo(
         }
 }
 
-private val demoVideos = listOf(
-    DemoVideo(
-        103,
-        "Blender",
-        "Big Buck Bunny — YouTube Embed Test",
-        "Public Blender upload • CC BY 3.0",
-        "Embed test",
-        "All",
-        "YouTube",
-        "09:56",
-        false,
-        Color(0xFF1B4B42),
-        Color(0xFF4B9E77),
-        R.drawable.home_featured,
-        R.drawable.home_featured,
-        listOf(0, 0, 0, 0, 0),
-        listOf("YouTube"),
-        contentUrl = "https://youtu.be/YE7VzlLtp-4"
-    ),
-)
+private val demoVideos: List<DemoVideo> = emptyList()
 
 private data class DemoPlaylist(
     val id: Long,
@@ -410,29 +391,7 @@ private data class DemoShort(
         }
 }
 
-private val demoShorts = listOf(
-    DemoShort(
-        102, "BBC Earth", "Just Nature Being Silly — BBC Earth Short",
-        "Public YouTube Short", "Playback test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("YouTube"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.youtube.com/shorts/grz0q-EiuyA"
-    ),
-    DemoShort(
-        103, "BBC Earth", "Tiny, Quick and Quietly Ferocious — BBC Earth Short",
-        "Public YouTube Short", "Playback test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("YouTube"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.youtube.com/shorts/Lk_oI04WKpg"
-    ),
-    DemoShort(
-        101, "LinkTube Test", "Big Buck Bunny — Direct MP4 Shorts Player Test",
-        "Direct MP4 test", "Playback test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("LinkTube"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
-    ),
-)
+private val demoShorts: List<DemoShort> = emptyList()
 
 private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
     contentCode = contentCode,
