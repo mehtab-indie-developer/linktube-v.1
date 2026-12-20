@@ -205,7 +205,6 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.foundation.Image
-import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.material3.ExperimentalMaterial3Api
 import com.zgene.linktube.ui.theme.LinktubeTheme
 import kotlinx.coroutines.delay
@@ -4161,45 +4160,6 @@ private fun ShortsGestureOverlay(
 }
 
 @Composable
-private fun IconOnlyActionButton(
-    icon: ImageVector,
-    description: String,
-    selected: Boolean = false,
-    available: Boolean = true,
-    dark: Boolean = false,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = Modifier.size(38.dp).clickable(onClick = onClick),
-        shape = CircleShape,
-        color = when {
-            selected -> LinkBlue
-            dark -> Color.Black.copy(alpha = if (available) 0.58f else 0.34f)
-            else -> Color(0xFFEAF0FF)
-        },
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            if (dark) Color.White.copy(alpha = 0.22f) else LinkBlue.copy(alpha = 0.10f)
-        )
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            Icon(
-                imageVector = icon,
-                contentDescription = description,
-                tint = when {
-                    selected -> Color.White
-                    dark && !available -> Color.White.copy(alpha = 0.45f)
-                    dark -> Color.White
-                    !available -> Muted
-                    else -> LinkBlue
-                },
-                modifier = Modifier.size(18.dp)
-            )
-        }
-    }
-}
-
-@Composable
 private fun SaveToPlaylistDialog(
     title: String,
     playlists: List<LinkTubePlaylist>,
@@ -4978,15 +4938,7 @@ internal fun normalizeWebAddress(input: String): String? {
     return uri.toASCIIString()
 }
 
-@Preview(showBackground = true)
-@Composable
-private fun LinkTubeHomePreview() {
-    LinktubeTheme {
-        LinkTubeRoot()
-    }
-}
-
-@Composable
+Composable
 private fun LinkTubePassScreen(
     onBack: () -> Unit
 ) {
