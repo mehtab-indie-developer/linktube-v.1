@@ -72,11 +72,11 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-private val AudioToolBackground = Color(0xFF080D19)
-private val AudioToolPanel = Color(0xFF121D30)
+private val AudioToolBackground = Color(0xFFF7F8FC)
+private val AudioToolPanel = Color.White
 private val AudioToolBlue = Color(0xFF075CE5)
-private val AudioToolText = Color(0xFFF5F7FC)
-private val AudioToolMuted = Color(0xFF9AABC5)
+private val AudioToolText = Color(0xFF111827)
+private val AudioToolMuted = Color(0xFF687386)
 private const val PCM_DECODE_LIMIT_BYTES = 300L * 1024L * 1024L
 private const val MIX_OUTPUT_SAMPLE_RATE = 44_100
 private const val MIX_MAX_DURATION_SECONDS = 600
@@ -136,8 +136,8 @@ internal fun LinkTubeConverterScreen() {
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(color = Color(0xFF17345B), shape = RoundedCornerShape(50), modifier = Modifier.padding(4.dp)) {
-                    Text("♫", color = Color(0xFF78BEFF), fontSize = 30.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
+                Surface(color = Color(0xFFEAF1FF), shape = RoundedCornerShape(50), modifier = Modifier.padding(4.dp)) {
+                    Text("♫", color = Color(0xFF2674E8), fontSize = 30.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                 }
                 Text("VIDEO TO AUDIO", color = AudioToolText, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
                 Text("Extract and convert the video's audio track.", color = AudioToolMuted, fontSize = 11.sp)
@@ -147,7 +147,7 @@ internal fun LinkTubeConverterScreen() {
         Surface(
             color = AudioToolPanel,
             shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C405D))
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE4E9F1))
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(selectedName, color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -155,15 +155,15 @@ internal fun LinkTubeConverterScreen() {
                     onClick = { picker.launch(arrayOf("video/*")) },
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(10.dp),
-                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18385F))
+                    colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF075CE5))
                 ) { Text("SELECT VIDEO", fontWeight = FontWeight.Bold) }
             }
         }
         Text("OUTPUT FORMAT", color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Surface(
-            color = Color(0xFF14243B),
+            color = Color(0xFFEAF1FF),
             shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF347BC7))
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2674E8))
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(13.dp),
@@ -174,7 +174,7 @@ internal fun LinkTubeConverterScreen() {
                     Text("M4A Audio · AAC", color = AudioToolText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                     Text("Encoded audio · up to 192 kbps", color = AudioToolMuted, fontSize = 10.sp)
                 }
-                Text("SELECTED", color = Color(0xFF67B8FF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                Text("SELECTED", color = Color(0xFF2674E8), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
             }
         }
         Button(
@@ -553,7 +553,7 @@ internal fun LinkTubeRemixScreen() {
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.spacedBy(6.dp)
             ) {
-                Text("♫", color = Color(0xFF68B8FF), fontSize = 30.sp)
+                Text("♫", color = Color(0xFF2674E8), fontSize = 30.sp)
                 Text("CREATE YOUR MIX", color = AudioToolText, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Layer multiple audio sources on one timeline.", color = AudioToolMuted, fontSize = 11.sp)
             }
@@ -570,7 +570,7 @@ internal fun LinkTubeRemixScreen() {
             onClick = { picker.launch(arrayOf("audio/*")) },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18385F))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF075CE5))
         ) { Text("+  ADD AUDIO TRACKS", fontWeight = FontWeight.Bold) }
 
         if (tracks.isEmpty()) {
@@ -584,7 +584,7 @@ internal fun LinkTubeRemixScreen() {
             Surface(
                 color = AudioToolPanel,
                 shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2C405D))
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE4E9F1))
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(11.dp),
@@ -596,7 +596,7 @@ internal fun LinkTubeRemixScreen() {
                         horizontalArrangement = Arrangement.SpaceBetween
                     ) {
                         Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text("Track ${index + 1}", color = Color(0xFF76BFFF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("Track ${index + 1}", color = Color(0xFF2674E8), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                             Text(track.name, color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
                             Text(
                                 if (track.durationSeconds > 0f) "Duration · ${formatSeconds(track.durationSeconds)}" else "Reading duration…",
@@ -607,7 +607,7 @@ internal fun LinkTubeRemixScreen() {
                         Button(
                             onClick = { stopPreview(); tracks.removeAt(index) },
                             shape = RoundedCornerShape(8.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF3A2430)),
+                            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFFFE9EC), contentColor = Color(0xFFB42336)),
                             contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 5.dp)
                         ) { Text("REMOVE", fontSize = 9.sp) }
                     }
@@ -692,7 +692,7 @@ internal fun LinkTubeRemixScreen() {
             },
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(10.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF18385F))
+            colors = ButtonDefaults.buttonColors(containerColor = Color(0xFF075CE5))
         ) {
             Text(if (previewing) "■  STOP PREVIEW" else if (busy) "PREPARING…" else "▶  PREVIEW MIX", fontWeight = FontWeight.Bold)
         }
