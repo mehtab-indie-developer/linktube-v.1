@@ -401,6 +401,54 @@ private fun DemoVideo.toDemoShort() = DemoShort(
     contentCodeOverride = contentCode
 )
 
+private fun LinkTubeCreatorContent.toDemoShort(
+    creatorName: String,
+    aspectRatioOverride: Float? = null
+): DemoShort {
+    val playableUrl = mediaUrl?.takeIf { it.isNotBlank() }
+        ?: sourceUrl?.takeIf { it.isNotBlank() }
+    val detectedRatio = videoAspectRatioHint(playableUrl)
+    val reelRatio = aspectRatioOverride
+        ?.takeIf { isNonLandscapeAspectRatio(it) }
+        ?: detectedRatio.takeIf { isNonLandscapeAspectRatio(it) }
+        ?: DEFAULT_SHORT_ASPECT_RATIO
+    return DemoShort(
+        id = contentCode.hashCode(),
+        creator = creatorName.ifBlank { "Creator" },
+        title = title.ifBlank { "Untitled Shot" },
+        views = "Creator upload",
+        age = "Recently added",
+        thumbnail = R.drawable.short_creator,
+        avatar = R.drawable.short_creator,
+        connectedPlatforms = listOf(playerPlatform).filter { it.isNotBlank() }.distinct(),
+        ratingVotes = listOf(0, 0, 0, 0, 0),
+        contentUrl = playableUrl,
+        aspectRatio = reelRatio,
+        contentCodeOverride = contentCode
+    )
+}
+
+private fun LinkTubeSavedContent.toDemoShort(): DemoShort {
+    val detectedRatio = videoAspectRatioHint(contentUrl)
+    val reelRatio = detectedRatio.takeIf { isNonLandscapeAspectRatio(it) }
+        ?: DEFAULT_SHORT_ASPECT_RATIO
+    return DemoShort(
+        id = contentCode.hashCode(),
+        creator = creatorName.ifBlank { "Creator" },
+        title = title.ifBlank { "Untitled Shot" },
+        views = "Saved Shot",
+        age = "Watch Later",
+        thumbnail = R.drawable.short_creator,
+        avatar = R.drawable.short_creator,
+        connectedPlatforms = listOf(sourcePlatform).filter { it.isNotBlank() }.distinct(),
+        ratingVotes = listOf(0, 0, 0, 0, 0),
+        contentUrl = contentUrl,
+        downloadUrl = downloadUrl,
+        aspectRatio = reelRatio,
+        contentCodeOverride = contentCode
+    )
+}
+
 private fun DemoShort.toDemoVideo() = DemoVideo(
     id = 400_000 + id,
     creator = creator,
@@ -598,18 +646,37 @@ private fun LinkTubeRoot() {
             }
         }
     }
+    var signedInUser by remember { mutableStateOf<UserInfo?>(null) }
+    var creatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
+    var creatorStudioContent by remember { mutableStateOf<List<LinkTubeCreatorContent>>(emptyList()) }
+    var additionalShorts by remember { mutableStateOf<List<DemoShort>>(emptyList()) }
     var selectedCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
     var videoItems by remember {
         mutableStateOf(demoVideos + demoShorts.filterNot { it.isShortForm }.map { it.toDemoVideo() })
     }
     val aspectRatioOverrides = remember { mutableStateMapOf<String, Float>() }
-    val shortFeedItems = remember(videoItems, aspectRatioOverrides.toMap()) {
+    val creatorChannelName = creatorBundle.profile?.channelName
+        ?.takeIf { it.isNotBlank() } ?: "Creator"
+    val shortFeedItems = remember(
+        videoItems,
+        aspectRatioOverrides.toMap(),
+        creatorStudioContent,
+        creatorChannelName,
+        additionalShorts
+    ) {
         val savedShortSamples = demoShorts.map { short ->
             aspectRatioOverrides[short.contentCode]?.let { short.copy(aspectRatio = it) } ?: short
         }.filter { it.isShortForm }
         val portraitVideos = videoItems.filter { it.isShortForm }.map { it.toDemoShort() }
-        (savedShortSamples + portraitVideos).distinctBy { it.contentCode }
+        val creatorUploads = creatorStudioContent
+            .filter { it.isShort && it.contentCode.isNotBlank() }
+            .map { item -> item.toDemoShort(creatorChannelName, aspectRatioOverrides[item.contentCode]) }
+        val importedShorts = additionalShorts.map { short ->
+            aspectRatioOverrides[short.contentCode]?.let { short.copy(aspectRatio = it) } ?: short
+        }
+        (savedShortSamples + portraitVideos + creatorUploads + importedShorts)
+            .distinctBy { it.contentCode }
     }
     var selectedWatchVideo by remember { mutableStateOf<DemoVideo?>(null) }
     var autoPlaySelectedWatchVideo by remember { mutableStateOf(false) }
@@ -729,13 +796,10 @@ private fun LinkTubeRoot() {
     }
     var accountSignedIn by remember { mutableStateOf(false) }
     var accountAuthReady by remember { mutableStateOf(false) }
-    var signedInUser by remember { mutableStateOf<UserInfo?>(null) }
     var savedWatchLater by remember { mutableStateOf<List<LinkTubeSavedContent>>(emptyList()) }
     var cloudPlaylists by remember { mutableStateOf<List<LinkTubePlaylist>>(emptyList()) }
     var videoSaveLoading by remember { mutableStateOf(false) }
     var videoSaveError by remember { mutableStateOf<String?>(null) }
-    var creatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
-    var creatorStudioContent by remember { mutableStateOf<List<LinkTubeCreatorContent>>(emptyList()) }
     var creatorStudioLoading by remember { mutableStateOf(false) }
     var creatorStudioError by remember { mutableStateOf<String?>(null) }
     var profileDataLoading by remember { mutableStateOf(false) }
@@ -940,6 +1004,12 @@ private fun LinkTubeRoot() {
                 selectedWatchVideo = video
                 watchReturnTab = activeTab
                 activeTab = "Watch"
+            }
+            saved.contentType.equals("shot", ignoreCase = true) &&
+                !saved.contentUrl.isNullOrBlank() -> {
+                additionalShorts = (additionalShorts + saved.toDemoShort())
+                    .distinctBy { it.contentCode }
+                pendingShortContentCode = saved.contentCode
             }
             !saved.contentUrl.isNullOrBlank() -> {
                 runCatching {
@@ -1428,8 +1498,12 @@ private fun LinkTubeRoot() {
                                 ) {
                                     aspectRatioOverrides[watchVideo.contentCode] = ratio
                                     val updatedVideo = watchVideo.copy(aspectRatio = ratio)
-                                    videoItems = videoItems.map { item ->
-                                        if (item.contentCode == watchVideo.contentCode) updatedVideo else item
+                                    videoItems = if (videoItems.any { it.contentCode == watchVideo.contentCode }) {
+                                        videoItems.map { item ->
+                                            if (item.contentCode == watchVideo.contentCode) updatedVideo else item
+                                        }
+                                    } else {
+                                        videoItems + updatedVideo
                                     }
                                     selectedWatchVideo = updatedVideo
                                     if (isNonLandscapeAspectRatio(ratio)) {
@@ -1514,9 +1588,22 @@ private fun LinkTubeRoot() {
                             },
                             onCreate = { activeTab = "Create" },
                             onOpenContent = { item ->
-                                val playableUrl = item.mediaUrl ?: item.sourceUrl
+                                val playableUrl = item.mediaUrl?.takeIf { it.isNotBlank() }
+                                    ?: item.sourceUrl?.takeIf { it.isNotBlank() }
                                 if (playableUrl.isNullOrBlank()) {
                                     Toast.makeText(context, "This upload does not have a playable link.", Toast.LENGTH_SHORT).show()
+                                } else if (item.isShort) {
+                                    val existingIndex = shortFeedItems.indexOfFirst { it.contentCode == item.contentCode }
+                                    if (existingIndex >= 0) {
+                                        selectedShortIndex = existingIndex
+                                        activeTab = "Shorts"
+                                    } else {
+                                        additionalShorts = (additionalShorts + item.toDemoShort(
+                                            creatorBundle.profile?.channelName ?: "Creator",
+                                            aspectRatioOverrides[item.contentCode]
+                                        )).distinctBy { it.contentCode }
+                                        pendingShortContentCode = item.contentCode
+                                    }
                                 } else {
                                     val creatorName = creatorBundle.profile?.channelName ?: "Creator"
                                     val studioVideo = DemoVideo(
@@ -1525,7 +1612,7 @@ private fun LinkTubeRoot() {
                                         title = item.title,
                                         views = "Saved in Creator Studio",
                                         age = "Creator upload",
-                                        category = if (item.isShort) "Shorts" else "Creator",
+                                        category = "Creator",
                                         source = item.playerPlatform,
                                         duration = "--:--",
                                         live = false,
@@ -1536,7 +1623,7 @@ private fun LinkTubeRoot() {
                                         ratingVotes = listOf(0, 0, 0, 0, 0),
                                         connectedPlatforms = (creatorBundle.links.map { it.platform } + item.playerPlatform).distinct(),
                                         contentUrl = playableUrl,
-                                        aspectRatio = if (item.isShort) (9f / 16f) else (16f / 9f),
+                                        aspectRatio = 16f / 9f,
                                         contentCodeOverride = item.contentCode,
                                         description = item.description
                                     )
@@ -1643,7 +1730,7 @@ private fun LinkTubeRoot() {
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        LinkTubeHeader(
+                        if (activeTab != "Shorts") LinkTubeHeader(
                             onSearch = { activeTab = "Search"; platformPanelOpen = false },
                             onNotifications = { activeTab = "Notifications" },
                             onProfile = openProfile,
@@ -1659,7 +1746,7 @@ private fun LinkTubeRoot() {
                             isShorts = activeTab == "Shorts"
                         )
     
-                        if (!online) {
+                        if (!online && activeTab != "Shorts") {
                             OfflineNotice()
                         }
 
@@ -1740,6 +1827,7 @@ private fun LinkTubeRoot() {
                             "Shorts" -> ShortsPage(
                                 shorts = shortFeedItems,
                                 initialPage = selectedShortIndex,
+                                onBack = { activeTab = "Home" },
                                 availablePlatforms = availablePlatforms,
                                 onPageChanged = { page ->
                                     if (page != selectedShortIndex) {
@@ -4800,6 +4888,7 @@ internal fun isShortPagePlaybackActive(
 private fun ShortsPage(
     shorts: List<DemoShort>,
     initialPage: Int,
+    onBack: () -> Unit,
     availablePlatforms: List<LinkTubePlatform>,
     onPageChanged: (Int) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
@@ -4822,10 +4911,17 @@ private fun ShortsPage(
         pageCount = { shorts.size }
     )
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
+    LaunchedEffect(initialPage, shorts.size) {
+        val targetPage = initialPage.coerceIn(0, shorts.lastIndex)
+        if (pagerState.currentPage != targetPage) {
+            pagerState.scrollToPage(targetPage)
+        }
+    }
     val reelPagerScope = rememberCoroutineScope()
     val requestReelPage: (Int) -> Unit = { direction ->
-        val targetPage = (pagerState.currentPage + direction).coerceIn(0, shorts.lastIndex)
-        if (targetPage != pagerState.currentPage && !pagerState.isScrollInProgress) {
+        val settledPage = pagerState.settledPage
+        val targetPage = (settledPage + direction).coerceIn(0, shorts.lastIndex)
+        if (targetPage != settledPage && !pagerState.isScrollInProgress) {
             reelPagerScope.launch {
                 pagerState.animateScrollToPage(targetPage)
             }
@@ -4842,7 +4938,8 @@ private fun ShortsPage(
             }
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+        Column(modifier = Modifier.fillMaxSize()) {
         VerticalPager(
             state = pagerState,
             modifier = Modifier.weight(1f),
@@ -4864,215 +4961,50 @@ private fun ShortsPage(
                 animationSpec = tween(160),
                 label = "short-rating-stars"
             )
-            if (short.contentUrl.isNullOrBlank()) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                Image(
-                    painter = painterResource(short.thumbnail),
-                    contentDescription = short.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    modifier = Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Black.copy(alpha = 0.12f),
-                                0.38f to Color.Transparent,
-                                0.62f to Color.Black.copy(alpha = 0.18f),
-                                1.0f to Color.Black.copy(alpha = 0.91f)
-                            )
-                        )
-                    )
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-                    shape = RoundedCornerShape(15.dp),
-                    color = Color.Black.copy(alpha = 0.48f)
-                ) {
-                    Text("${page + 1} / ${shorts.size}", color = Color.White, fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                }
-                Column(
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp, top = 54.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    IconOnlyActionButton(
-                        icon = if (short.contentCode in savedContentCodes) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        description = if (short.contentCode in savedContentCodes) "Remove Shot from Watch Later" else "Save Shot to Watch Later",
-                        selected = short.contentCode in savedContentCodes,
-                        dark = true,
-                        onClick = { onToggleWatchLater(short) }
-                    )
-                    IconOnlyActionButton(
-                        icon = Icons.Filled.VideoLibrary,
-                        description = "Save Shot to playlist",
-                        dark = true,
-                        onClick = { playlistShort = short }
-                    )
-                    IconOnlyActionButton(
-                        icon = Icons.Filled.Download,
-                        description = if (short.downloadUrl.isNullOrBlank()) "Download unavailable for this Shot" else "Download Shot",
-                        available = !short.downloadUrl.isNullOrBlank(),
-                        dark = true,
-                        onClick = { onDownload(short) }
-                    )
-                }
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = "Short video preview",
-                    tint = Color.White.copy(alpha = 0.94f),
-                    modifier = Modifier.align(Alignment.Center).size(54.dp)
-                )
-                Column(
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(0.60f)
-                        .padding(start = 14.dp, end = 4.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(short.avatar),
-                            contentDescription = "${short.creator} profile",
-                            modifier = Modifier.size(43.dp).clip(CircleShape).border(2.dp, Color.White, CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                        Spacer(modifier = Modifier.width(9.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(short.creator, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("${short.views}  •  ${short.age}", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                        }
-                    }
-                    Text(
-                        short.title,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 19.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val creatorPlatforms = short.connectedPlatforms.mapNotNull { name ->
-                        availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                    }
-                    if (creatorPlatforms.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            creatorPlatforms.forEach { platform ->
-                                CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
-                            }
-                        }
-                    }
-                }
-            }
-
-            Box(modifier = Modifier.fillMaxSize()) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd)
-                        .padding(end = 12.dp, bottom = 13.dp)
-                        .width(154.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = Color.Black.copy(alpha = 0.62f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        if (pageSelectedRating in 1..5) "YOUR RATING" else "SLIDE TO RATE",
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        (1..5).forEach { star ->
-                            val starColor by animateColorAsState(
-                                targetValue = if (animatedRating >= star) Color(0xFFFFC83D) else Color.White.copy(alpha = 0.38f),
-                                animationSpec = tween(120),
-                                label = "reel-star-color-$star"
-                            )
-                            Text(
-                                "★",
-                                color = starColor,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                    }
-                    Slider(
-                        value = sliderRating,
-                        onValueChange = {
-                            sliderRating = it
-                            ratingTouched = true
-                        },
-                        onValueChangeFinished = {
-                            val finalRating = sliderRating.toInt().coerceIn(1, 5)
-                            selectedRatings[short.id] = finalRating
-                            sliderRating = finalRating.toFloat()
-                            ratingTouched = true
-                        },
-                        valueRange = 1f..5f,
-                        steps = 0,
-                        modifier = Modifier.fillMaxWidth().height(27.dp),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color(0xFFFFC83D),
-                            inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                            activeTickColor = Color(0xFFFFC83D),
-                            inactiveTickColor = Color.White.copy(alpha = 0.4f)
-                        )
-                    )
-                    Text(
-                        if (ratingTouched) "${sliderRating.toInt().coerceIn(1, 5)} / 5 stars" else "Move the slider",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold
-                    )
-                }
-            }
-            }
-            } else {
-                YouTubeShortFeedPage(
-                    short = short,
-                    isActive = isActiveShortPage,
-                    pageNumber = page + 1,
-                    totalPages = shorts.size,
-                    sliderRating = sliderRating,
-                    ratingTouched = ratingTouched,
-                    animatedRating = animatedRating,
-                    availablePlatforms = availablePlatforms,
-                    saved = short.contentCode in savedContentCodes,
-                    downloadAvailable = !short.downloadUrl.isNullOrBlank(),
-                    onRatingChange = {
-                        sliderRating = it
-                        ratingTouched = true
-                    },
-                    onRatingFinished = {
-                        val finalRating = sliderRating.toInt().coerceIn(1, 5)
-                        selectedRatings[short.id] = finalRating
-                        sliderRating = finalRating.toFloat()
-                        ratingTouched = true
-                    },
-                    onToggleWatchLater = { onToggleWatchLater(short) },
-                    onSaveToPlaylist = { playlistShort = short },
-                    onDownload = { onDownload(short) },
-                    onPlatformClick = onPlatformClick,
-                    onReelSwipe = requestReelPage,
-                    onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
-                )
-            }
+            YouTubeShortFeedPage(
+                short = short,
+                isActive = isActiveShortPage,
+                pageNumber = page + 1,
+                totalPages = shorts.size,
+                sliderRating = sliderRating,
+                ratingTouched = ratingTouched,
+                animatedRating = animatedRating,
+                availablePlatforms = availablePlatforms,
+                saved = short.contentCode in savedContentCodes,
+                downloadAvailable = !short.downloadUrl.isNullOrBlank(),
+                onRatingChange = {
+                    sliderRating = it
+                    ratingTouched = true
+                },
+                onRatingFinished = {
+                    val finalRating = sliderRating.toInt().coerceIn(1, 5)
+                    selectedRatings[short.id] = finalRating
+                    sliderRating = finalRating.toFloat()
+                    ratingTouched = true
+                },
+                onToggleWatchLater = { onToggleWatchLater(short) },
+                onSaveToPlaylist = { playlistShort = short },
+                onDownload = { onDownload(short) },
+                onPlatformClick = onPlatformClick,
+                onReelSwipe = requestReelPage,
+                onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
+            )
         }
 
         // Persistent small anchored banner below the Shorts player.
         LinkTubeBannerAd(modifier = Modifier.fillMaxWidth())
+        }
+        IconButton(
+            onClick = onBack,
+            modifier = Modifier.align(Alignment.TopStart).padding(start = 5.dp, top = 2.dp).size(28.dp)
+        ) {
+            Icon(
+                imageVector = Icons.Filled.ArrowBack,
+                contentDescription = "Back to Home",
+                tint = Color.White,
+                modifier = Modifier.size(21.dp)
+            )
+        }
     }
     playlistShort?.let { short ->
         SaveToPlaylistDialog(
@@ -5124,7 +5056,7 @@ private fun YouTubeShortFeedPage(
             } else {
                 Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
             }
-            if (isActive) {
+            if (isActive && !short.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = short.contentUrl.orEmpty(),
                     modifier = playerModifier,

@@ -1022,7 +1022,12 @@ private class LinkTubeReelTouchOverlay(
     }
 
     private fun forward(event: MotionEvent) {
-        target.dispatchTouchEvent(MotionEvent.obtain(event))
+        val forwarded = MotionEvent.obtain(event)
+        try {
+            target.dispatchTouchEvent(forwarded)
+        } finally {
+            forwarded.recycle()
+        }
     }
 
     private fun cancelTarget(event: MotionEvent) {
