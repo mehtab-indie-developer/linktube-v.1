@@ -362,7 +362,8 @@ internal fun LinkTubeCreateScreen(
                             )
                         }
                     }
-CreateSectionCard(number = "03", heading = "Review & publish") {
+                    item {
+                        CreateSectionCard(number = "03", heading = "Review & publish") {
                             Text(
                                 "Open the selected video and play it for 30 seconds. LinkTube counts actual HTML5 video playback where the platform exposes its player state.",
                                 color = CreateMuted,
@@ -406,7 +407,8 @@ CreateSectionCard(number = "03", heading = "Review & publish") {
                             }
                         }
                     }
-if (!isLoggedIn) {
+                    item {
+                        if (!isLoggedIn) {
                             Surface(
                                 shape = RoundedCornerShape(12.dp),
                                 color = Color(0xFFFFF1F2),
