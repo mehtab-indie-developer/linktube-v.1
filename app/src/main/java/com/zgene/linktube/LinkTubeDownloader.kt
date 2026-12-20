@@ -270,7 +270,7 @@ internal fun LinkTubeDownloaderScreen() {
     val selectedCandidate = candidates.firstOrNull { it.url == selectedUrl }
 
     Column(
-        modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
+        modifier = Modifier.fillMaxWidth().background(DownloaderBackground).verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         LinkTubeBlackHoleAnimation()
@@ -292,7 +292,7 @@ internal fun LinkTubeDownloaderScreen() {
                 focusedTextColor = DownloaderText,
                 unfocusedTextColor = DownloaderText,
                 focusedBorderColor = Color(0xFF3297FF),
-                unfocusedBorderColor = Color(0xFF31435E),
+                unfocusedBorderColor = Color(0xFFE1E7EF),
                 cursorColor = Color(0xFF69B8FF),
                 focusedLabelColor = Color(0xFF69B8FF),
                 unfocusedLabelColor = DownloaderMuted
@@ -522,15 +522,15 @@ private fun LinkTubeBlackHoleAnimation() {
     Box(
         modifier = Modifier.fillMaxWidth().height(194.dp)
             .clip(RoundedCornerShape(18.dp))
-            .background(Color(0xFF050914)),
+            .background(Color.White),
         contentAlignment = Alignment.Center
     ) {
         Canvas(Modifier.fillMaxWidth().height(194.dp)) {
-            drawRect(Brush.radialGradient(listOf(Color(0xFF172B4A), Color(0xFF0B1425), Color(0xFF050914))))
+            drawRect(Brush.radialGradient(listOf(Color(0xFFF0F5FF), Color(0xFFFAFCFF), Color.White)))
             for (i in 0 until 44) {
                 val x = (i * 73 % size.width.toInt().coerceAtLeast(1)).toFloat()
                 val y = (i * 41 % size.height.toInt().coerceAtLeast(1)).toFloat()
-                drawCircle(Color.White.copy(alpha = if (i % 3 == 0) 0.50f else 0.22f), radius = if (i % 5 == 0) 1.5f else 0.8f, center = androidx.compose.ui.geometry.Offset(x, y))
+                drawCircle(Color(0xFF64748B).copy(alpha = if (i % 3 == 0) 0.45f else 0.18f), radius = if (i % 5 == 0) 1.5f else 0.8f, center = androidx.compose.ui.geometry.Offset(x, y))
             }
             val c = androidx.compose.ui.geometry.Offset(size.width / 2f, size.height / 2f)
             val outer = androidx.compose.ui.geometry.Size(size.width * 0.70f, size.height * 0.55f)
@@ -574,8 +574,8 @@ private fun LinkTubeBlackHoleAnimation() {
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.spacedBy(2.dp)
         ) {
-            Text("LINKTUBE", color = Color.White.copy(alpha = 0.86f), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
-            Text("VIDEO DOWNLOADER", color = Color(0xFF9FB4D4), fontSize = 9.sp, letterSpacing = 1.6.sp)
+            Text("LINKTUBE", color = Color(0xFF172033), fontSize = 8.sp, fontWeight = FontWeight.Bold, letterSpacing = 3.sp)
+            Text("VIDEO DOWNLOADER", color = Color(0xFF687386), fontSize = 9.sp, letterSpacing = 1.6.sp)
         }
     }
 }
