@@ -491,7 +491,6 @@ internal fun LinkTubeCreateScreen(
                             Spacer(Modifier.width(8.dp))
                             Text(if (isUploading) "Publishing…" else "Publish $contentType", fontWeight = FontWeight.ExtraBold)
                         }
-                        Text(
                     }
                 }
             }
