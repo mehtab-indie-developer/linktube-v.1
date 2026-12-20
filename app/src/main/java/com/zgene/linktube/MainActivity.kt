@@ -1660,8 +1660,27 @@ private fun LinkTubeRoot() {
                     )
                 }
 
-                // Floating platform launcher stays above bottom navigation on the Home experience.
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor") {
+                // The YouTube launcher is shown only on Home and performs one short bounce every five seconds.
+                if (browserPlatform == null && activeTab == "Home") {
+                    val youtubeBounceY by rememberInfiniteTransition(label = "youtubeLauncherBounce")
+                        .animateFloat(
+                            initialValue = 0f,
+                            targetValue = 0f,
+                            animationSpec = infiniteRepeatable(
+                                animation = keyframes {
+                                    durationMillis = 5000
+                                    0f at 0
+                                    0f at 4300
+                                    -16f at 4440 with FastOutSlowInEasing
+                                    0f at 4590 with FastOutSlowInEasing
+                                    -7f at 4720 with FastOutSlowInEasing
+                                    0f at 4860 with FastOutSlowInEasing
+                                    0f at 5000
+                                },
+                                repeatMode = RepeatMode.Restart
+                            ),
+                            label = "youtubeLauncherBounceY"
+                        )
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
@@ -1670,10 +1689,12 @@ private fun LinkTubeRoot() {
                             horizontalAlignment = Alignment.CenterHorizontally
                         ) {
                             Surface(
-                                modifier = Modifier.size(58.dp).clickable {
-                                    
-                                    openPlatform(platforms.first())
-                                },
+                                modifier = Modifier
+                                    .size(58.dp)
+                                    .graphicsLayer { translationY = youtubeBounceY.dp.toPx() }
+                                    .clickable {
+                                        openPlatform(platforms.first())
+                                    },
                                 shape = CircleShape,
                                 color = Color.White,
                                 shadowElevation = 12.dp
