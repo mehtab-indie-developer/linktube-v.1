@@ -1410,7 +1410,7 @@ private fun UniverseEmptyCard(icon: String, title: String, detail: String) {
     }
 }
 
-Composable
+@Composable
 internal fun LinkTubeShopEditorScreen(client: SupabaseClient, userId: String, onBack: () -> Unit, onSaved: () -> Unit) {
     var title by remember { mutableStateOf("") }
     var affiliateUrl by remember { mutableStateOf("") }
