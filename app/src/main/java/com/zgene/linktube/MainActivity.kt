@@ -4692,6 +4692,7 @@ private fun ShortsGestureOverlay(
                 var lastPosition = down.position
                 var totalDelta = Offset.Zero
                 var verticalSwipe = false
+                var touchMoved = false
                 var finished = false
                 var upTime = down.uptimeMillis
 
@@ -4703,6 +4704,11 @@ private fun ShortsGestureOverlay(
                     lastPosition = change.position
                     upTime = change.uptimeMillis
 
+                    if (kotlin.math.abs(totalDelta.x) > touchSlop ||
+                        kotlin.math.abs(totalDelta.y) > touchSlop
+                    ) {
+                        touchMoved = true
+                    }
                     if (!verticalSwipe &&
                         kotlin.math.abs(totalDelta.y) > touchSlop &&
                         kotlin.math.abs(totalDelta.y) > kotlin.math.abs(totalDelta.x) * 1.2f
@@ -4725,7 +4731,7 @@ private fun ShortsGestureOverlay(
                         latestOnSwipe(if (totalDelta.y < 0f) 1 else -1)
                     }
                     previousTapTime = 0L
-                } else if (finished) {
+                } else if (finished && !touchMoved) {
                     val elapsed = upTime - previousTapTime
                     val dx = down.position.x - previousTapPosition.x
                     val dy = down.position.y - previousTapPosition.y
