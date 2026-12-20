@@ -215,7 +215,7 @@ internal fun LinkTubeAccountDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("G", color = LinkTubeAppTheme.surface, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("G", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
                         Spacer(Modifier.padding(horizontal = 5.dp))
                         Text("Login with Google", fontWeight = FontWeight.Bold)
                     }
