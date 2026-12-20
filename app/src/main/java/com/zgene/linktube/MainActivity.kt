@@ -2742,24 +2742,11 @@ private fun LinkTubeHomeYouTubeLogo(
 
     LaunchedEffect(Unit) {
         while (true) {
-            // Keep the logo still for five seconds, then perform one visible bounce.
             delay(5_000L)
-            bounce.animateTo(
-                targetValue = -24f,
-                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
-            )
-            bounce.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = 190, easing = FastOutSlowInEasing)
-            )
-            bounce.animateTo(
-                targetValue = -9f,
-                animationSpec = tween(durationMillis = 110, easing = FastOutSlowInEasing)
-            )
-            bounce.animateTo(
-                targetValue = 0f,
-                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
-            )
+            bounce.animateTo(-24f, tween(durationMillis = 150, easing = FastOutSlowInEasing))
+            bounce.animateTo(0f, tween(durationMillis = 190, easing = FastOutSlowInEasing))
+            bounce.animateTo(-9f, tween(durationMillis = 110, easing = FastOutSlowInEasing))
+            bounce.animateTo(0f, tween(durationMillis = 150, easing = FastOutSlowInEasing))
         }
     }
 
@@ -2886,7 +2873,7 @@ private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit)
 @androidx.media3.common.util.UnstableApi
 /**
  * The single production Watch-page renderer.
- * The complete page, including header and full-width player, scrolls vertically.
+ * Header, full-width 16:9 player, details, and recommendations scroll together.
  * The player is intentionally not sticky or fixed in this version.
  */
 @Composable
@@ -2925,7 +2912,8 @@ private fun LinkTubeWatchPage(
         watchScrollState.scrollTo(0)
     }
 
-    Column(modifier = Modifier.fillMaxSize().background(PageBackgrou        Column(
+    Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
+        Column(
             modifier = Modifier
                 .weight(1f)
                 .fillMaxWidth()
@@ -2950,30 +2938,30 @@ private fun LinkTubeWatchPage(
             }
         }
 
-        // YouTube-style responsive player: always fills the available screen width
-        // inside a standard 16:9 frame. The provider/native player fits the source
-        // video inside this frame, preserving its original ratio without stretching.
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .background(Color.Black),
+        BoxWithConstraints(
+            modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f).background(Color.Black),
             contentAlignment = Alignment.Center
         ) {
+            val containerRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else video.aspectRatio
+            val fittedPlayerModifier = if (video.aspectRatio >= containerRatio) {
+                Modifier.fillMaxWidth().aspectRatio(video.aspectRatio)
+            } else {
+                Modifier.fillMaxHeight().aspectRatio(video.aspectRatio)
+            }
             if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
-                    modifier = Modifier.fillMaxSize(),
+                    modifier = fittedPlayerModifier,
                     autoPlay = autoPlaySelectedVideo,
                     onAspectRatioDetected = onAspectRatioDetected
                 )
             } else {
-                Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+                Box(modifier = fittedPlayerModifier.background(Color.Black)) {
                     Image(
                         painter = painterResource(video.thumbnail),
                         contentDescription = "${video.title} video poster",
                         modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Fit
+                        contentScale = ContentScale.Crop
                     )
                     Box(
                         modifier = Modifier.fillMaxSize().background(
@@ -3173,7 +3161,7 @@ private fun LinkTubeWatchPage(
                 }
             }
 
-            // Exactly two real uploads from this creator. No generated/demo recommendations.
+            // Show up to two real creator uploads; demo placeholders are layout-only when empty.
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -3202,7 +3190,7 @@ private fun LinkTubeWatchPage(
 
             Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE7EAF0)))
 
-            // The rest of the real LinkTube library follows below the creator's two videos.
+            // Show real library uploads; use clearly labelled layout placeholders when the library is empty.
             Column(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(9.dp)
@@ -3350,7 +3338,10 @@ private fun LinkTubeWatchDemoCard(
                 .background(Color(0xFF202B3B)),
             contentAlignment = Alignment.Center
         ) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
                 Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
                 Text("DEMO THUMBNAIL", color = Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
             }
