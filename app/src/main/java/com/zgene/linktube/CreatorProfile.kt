@@ -333,7 +333,6 @@ private val linkTubeSocialPlatforms = listOf(
     "YouTube", "Instagram", "Facebook", "TikTok", "X", "LinkedIn", "Twitch", "Discord"
 )
 
-
 private suspend fun uploadLinkTubeProfileAvatar(
     client: SupabaseClient,
     context: Context,
@@ -1392,7 +1391,6 @@ private fun CreatorSocialBadge(platform: String, onClick: () -> Unit) {
     }
 }
 
-@Composable
 private fun UniverseSectionTitle(title: String, subtitle: String) {
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(title, color = Color.White, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
@@ -1400,7 +1398,6 @@ private fun UniverseSectionTitle(title: String, subtitle: String) {
     }
 }
 
-@Composable
 private fun UniverseModuleCard(key: String, title: String, detail: String, onClick: () -> Unit) {
     val icon = when (key) {
         "videos" -> Icons.Filled.VideoLibrary
@@ -1433,7 +1430,6 @@ private fun UniverseModuleCard(key: String, title: String, detail: String, onCli
     }
 }
 
-@Composable
 private fun UniverseSectionCard(title: String, detail: String) {
     Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182946)), shape = RoundedCornerShape(17.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))) {
         Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
