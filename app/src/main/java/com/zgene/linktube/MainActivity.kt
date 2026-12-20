@@ -2204,21 +2204,21 @@ private fun LinkTubeHomeVideoCard(
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
-            modifier = Modifier.fillMaxWidth().padding(9.dp),
-            verticalArrangement = Arrangement.spacedBy(9.dp)
+            modifier = Modifier.fillMaxWidth().padding(7.dp),
+            verticalArrangement = Arrangement.spacedBy(6.dp)
         ) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 3.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(56.dp).background(Color(0xFFE3EDFF), CircleShape),
+                    modifier = Modifier.size(40.dp).background(Color(0xFFE3EDFF), CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
                     Text(
                         video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
                         color = Color(0xFF0753B6),
-                        fontSize = 31.sp,
+                        fontSize = 23.sp,
                         fontWeight = FontWeight.ExtraBold
                     )
                 }
@@ -2228,7 +2228,7 @@ private fun LinkTubeHomeVideoCard(
                         Text(
                             video.creator,
                             color = Color(0xFF151B33),
-                            fontSize = 17.sp,
+                            fontSize = 11.sp,
                             fontWeight = FontWeight.ExtraBold,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -2262,32 +2262,32 @@ private fun LinkTubeHomeVideoCard(
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Box(
-                            Modifier.size(width = 36.dp, height = 26.dp)
+                            Modifier.size(width = 29.dp, height = 21.dp)
                                 .clip(RoundedCornerShape(7.dp))
                                 .background(Color(0xFFFF101B)),
                             contentAlignment = Alignment.Center
                         ) {
-                            Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(23.dp))
+                            Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(19.dp))
                         }
                         Spacer(Modifier.width(4.dp))
-                        Text("YouTube", color = Color.Black, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("YouTube", color = Color.Black, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
                     }
-                    Text("★★★★★", color = Color(0xFFFFA800), fontSize = 19.sp, lineHeight = 20.sp)
+                    Text("★★★★★", color = Color(0xFFFFA800), fontSize = 15.sp, lineHeight = 16.sp)
                 }
             }
             Text(
                 displayTitle,
                 color = Color(0xFF151B33),
-                fontSize = 25.sp,
-                lineHeight = 30.sp,
+                fontSize = 18.sp,
+                lineHeight = 22.sp,
                 fontWeight = FontWeight.ExtraBold,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.padding(horizontal = 4.dp)
             )
             Box(
-                modifier = Modifier.fillMaxWidth().aspectRatio(1.31f)
-                    .clip(RoundedCornerShape(21.dp)).background(Color.Black)
+                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(14.dp)).background(Color.Black)
             ) {
                 if (video.contentUrl.isNullOrBlank()) {
                     Image(
@@ -2312,34 +2312,34 @@ private fun LinkTubeHomeVideoCard(
                     )
                 )
                 Surface(
-                    Modifier.align(Alignment.Center).size(66.dp)
+                    Modifier.align(Alignment.Center).size(48.dp)
                         .border(2.dp, Color.White.copy(alpha = 0.78f), CircleShape),
                     shape = CircleShape,
                     color = Color.Black.copy(alpha = 0.40f)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.PlayArrow, "Play preview", tint = Color.White, modifier = Modifier.size(43.dp))
+                        Icon(Icons.Filled.PlayArrow, "Play preview", tint = Color.White, modifier = Modifier.size(32.dp))
                     }
                 }
                 Surface(
-                    Modifier.align(Alignment.TopEnd).padding(8.dp),
+                    Modifier.align(Alignment.TopEnd).padding(6.dp),
                     shape = RoundedCornerShape(20.dp),
                     color = Color(0xD91A2B48)
                 ) {
                     Text(
                         video.duration.ifBlank { "VIDEO" },
                         color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 6.dp)
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
                     )
                 }
             }
             Box(
-                modifier = Modifier.fillMaxWidth().height(57.dp)
-                    .clip(RoundedCornerShape(22.dp))
+                modifier = Modifier.fillMaxWidth().height(44.dp)
+                    .clip(RoundedCornerShape(14.dp))
                     .background(Brush.linearGradient(listOf(Color(0xFF0879F9), Color(0xFF0755D7), Color(0xFF0648B9))))
-                    .border(1.5.dp, Color(0xFF36C8FF), RoundedCornerShape(22.dp))
+                    .border(1.5.dp, Color(0xFF36C8FF), RoundedCornerShape(14.dp))
                     .clickable { onSelectClick(video) },
                 contentAlignment = Alignment.Center
             ) {
@@ -2362,17 +2362,17 @@ private fun LinkTubeHomeVideoCard(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center
                 ) {
-                    Box(Modifier.size(40.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.PlayArrow, null, tint = Color(0xFF0755D7), modifier = Modifier.size(29.dp))
+                    Box(Modifier.size(31.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
+                        Icon(Icons.Filled.PlayArrow, null, tint = Color(0xFF0755D7), modifier = Modifier.size(23.dp))
                     }
+                    Spacer(Modifier.width(8.dp))
+                    Text("SELECT VIDEO", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                     Spacer(Modifier.width(12.dp))
-                    Text("SELECT VIDEO", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                    Spacer(Modifier.width(12.dp))
-                    Text("→", color = Color.White, fontSize = 31.sp, fontWeight = FontWeight.Medium)
+                    Text("→", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
                 }
             }
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 7.dp, vertical = 1.dp),
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(9.dp)
             ) {
@@ -2380,7 +2380,7 @@ private fun LinkTubeHomeVideoCard(
                 Text(
                     "High Quality • YouTube Video",
                     color = Color(0xFF7B8499),
-                    fontSize = 12.sp,
+                    fontSize = 10.sp,
                     fontWeight = FontWeight.Medium,
                     maxLines = 1
                 )
