@@ -3304,6 +3304,7 @@ private fun LinkTubeVideoWatchScreen(
                 }
                 }
             }
+        }
 
         Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
 
