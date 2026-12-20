@@ -3857,7 +3857,8 @@ private fun YouTubeShortFeedPage(
                         url = short.contentUrl.orEmpty(),
                         modifier = Modifier.fillMaxSize(),
                         autoPlay = true,
-                        onAspectRatioDetected = onAspectRatioDetected
+                        onAspectRatioDetected = onAspectRatioDetected,
+                        onVerticalSwipe = onVerticalSwipe
                     )
                 } else {
                     LinkTubeVideoThumbnail(
