@@ -87,7 +87,6 @@ private fun OpenToolCard(title: String, description: String, icon: ImageVector, 
     }
 }
 
-@Composable
 private fun OutputAdNotice(buttonText: String, detail: String) {
     Column(Modifier.fillMaxWidth()) {
         Button(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth().height(52.dp), colors = ButtonDefaults.buttonColors(disabledContainerColor = OpenBlue, disabledContentColor = Color.White), shape = RoundedCornerShape(14.dp)) {
