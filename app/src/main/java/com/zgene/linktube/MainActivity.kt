@@ -1760,7 +1760,7 @@ private fun LinkTubeRoot() {
 }
 
 @Composable
-private fun LinkTubeOfficialLogo(
+internal fun LinkTubeOfficialLogo(
     modifier: Modifier = Modifier,
     cornerRadiusDp: Float = 13f
 ) {
