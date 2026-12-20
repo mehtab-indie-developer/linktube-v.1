@@ -1646,6 +1646,19 @@ private fun LinkTubeRoot() {
                                 }.onFailure {
                                     profileDataError = it.message ?: "Could not open this link."
                                 }
+                            },
+                            onShareProfile = {
+                                val shareTarget = profile.websiteUrl
+                                    ?: creatorBundle.links.firstOrNull { it.isVisible && it.platform == "YouTube" }?.url
+                                val shareText = buildString {
+                                    append("Find ${profile.channelName} on LinkTube")
+                                    if (!shareTarget.isNullOrBlank()) append("\n").append(shareTarget)
+                                }
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share profile"))
                             }
                         )
                     }
