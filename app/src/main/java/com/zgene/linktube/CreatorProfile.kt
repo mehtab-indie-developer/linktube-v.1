@@ -769,12 +769,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, "Back", tint = UniverseInk)
                 }
-                Image(
-                    painter = painterResource(R.drawable.linktube_official_logo),
-                    contentDescription = "Official LinkTube logo",
-                    modifier = Modifier.size(56.dp),
-                    contentScale = ContentScale.Fit
-                )
+                LinkTubeOfficialLogo(modifier = Modifier.size(56.dp))
                 Spacer(Modifier.weight(1f))
             }
 
