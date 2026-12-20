@@ -438,52 +438,6 @@ internal fun LinkTubeDownloaderScreen() {
             }
         }
 
-        Button(
-            enabled = activeDownloadId == null,
-            onClick = {
-                val candidate = selectedCandidate
-                if (candidate == null) {
-                    pageStatus = if (isYouTubePageUrl(address)) {
-                        "YouTube does not provide a direct media file to this downloader. Use YouTube’s official Download option when available."
-                    } else {
-                        "Paste a public direct MP4/WebM link and tap CHECK LINK first, or open a page that exposes a direct HTML5 video source."
-                    }
-                    return@Button
-                }
-                val host = activity
-                if (host == null) {
-                    pageStatus = "Could not open the rewarded download action. Try again from the app screen."
-                    return@Button
-                }
-                pageStatus = "Preparing download…"
-                val started = LinkTubeAds.showRewarded(
-                    host,
-                    onRewardEarned = { _, _ ->
-                        val id = enqueueLinkTubeDownload(context, candidate) { message ->
-                            pageStatus = message
-                        }
-                        if (id != null) {
-                            activeDownloadId = id
-                            downloadProgress = 0f
-                            downloadLabel = candidate.displayName ?: candidate.qualityLabel
-                            pageStatus = "Download added to Android’s download queue."
-                        }
-                    },
-                    onDismissedWithoutReward = {
-                        pageStatus = "Reward not completed. Download was not started."
-                    }
-                )
-                if (!started) {
-                    pageStatus = "Rewarded ad is loading. Tap WATCH TO DOWNLOAD again when it is ready."
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
-        ) {
-            Text("▶  WATCH TO DOWNLOAD", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-        }
-
         if (activeDownloadId != null || downloadProgress >= 1f) {
             Column(
                 modifier = Modifier.fillMaxWidth().background(DownloaderPanel, RoundedCornerShape(12.dp)).padding(12.dp),
