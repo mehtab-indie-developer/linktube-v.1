@@ -36,12 +36,12 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
-private val OpenBackground = Color(0xFFF7F8FC)
-private val OpenPanel = Color.White
+private val OpenBackground get() = LinkTubeAppTheme.background
+private val OpenPanel get() = LinkTubeAppTheme.surface
 private val OpenBlue = Color(0xFF075CE5)
 private val OpenRed = Color(0xFFED102B)
-private val OpenInk = Color(0xFF111827)
-private val OpenMuted = Color(0xFF687386)
+private val OpenInk get() = LinkTubeAppTheme.text
+private val OpenMuted get() = LinkTubeAppTheme.mutedText
 
 @Composable
 internal fun LinkTubeOpenToolsScreen() {
