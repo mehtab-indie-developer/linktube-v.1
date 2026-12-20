@@ -2312,16 +2312,6 @@ private fun LinkTubeHomeVideoCard(
                     )
                 )
                 Surface(
-                    Modifier.align(Alignment.Center).size(48.dp)
-                        .border(2.dp, Color.White.copy(alpha = 0.78f), CircleShape),
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.40f)
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.PlayArrow, "Play preview", tint = Color.White, modifier = Modifier.size(32.dp))
-                    }
-                }
-                Surface(
                     Modifier.align(Alignment.TopEnd).padding(6.dp),
                     shape = RoundedCornerShape(20.dp),
                     color = Color(0xD91A2B48)
