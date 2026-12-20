@@ -1,6 +1,7 @@
 package com.zgene.linktube
 
 import android.content.Context
+import android.content.res.Configuration
 import android.app.DownloadManager
 import android.os.Environment
 import android.widget.Toast
@@ -395,6 +396,26 @@ class MainActivity : ComponentActivity() {
         setContent {
             LinktubeTheme {
                 LinkTubeRoot()
+            }
+        }
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+
+        // Keep the existing Compose tree and attached video WebView alive during
+        // rotation. Re-measure the Activity window and its direct WebView children
+        // instead of recreating MainActivity and restarting the current video.
+        window.decorView.post {
+            val decor = window.decorView as? ViewGroup ?: return@post
+            decor.requestLayout()
+            decor.invalidate()
+            for (index in 0 until decor.childCount) {
+                val child = decor.getChildAt(index)
+                if (child is WebView) {
+                    child.requestLayout()
+                    child.invalidate()
+                }
             }
         }
     }
