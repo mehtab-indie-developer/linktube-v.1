@@ -1,8 +1,10 @@
 package com.zgene.linktube
 
+import android.app.Activity
 import android.app.DownloadManager
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.ContextWrapper
 import android.net.Uri
 import android.os.Environment
 import android.webkit.CookieManager
@@ -110,6 +112,7 @@ internal fun LinkTubeDownloaderScreen() {
     var pageStatus by remember { mutableStateOf("Paste a direct media URL or check a page that exposes a downloadable HTML5 video source.") }
     var working by remember { mutableStateOf(false) }
     var activeDownloadId by remember { mutableStateOf<Long?>(null) }
+    var rewardFlowActive by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf(0f) }
     var downloadLabel by remember { mutableStateOf("") }
     var history by remember { mutableStateOf(emptyList<String>()) }
@@ -222,20 +225,7 @@ internal fun LinkTubeDownloaderScreen() {
                 )
                 page.post {
                     inspectPageCandidate(candidate)
-                    val normalized = normalizeLinkTubeMediaUrl(candidate.url)
-                    if (normalized != null &&
-                        isDownloadableDirectMedia(normalized, candidate.mimeType, candidate.displayName) &&
-                        activeDownloadId == null
-                    ) {
-                        val readyCandidate = candidate.copy(url = normalized)
-                        val id = enqueueLinkTubeDownload(context, readyCandidate) { message -> pageStatus = message }
-                        if (id != null) {
-                            activeDownloadId = id
-                            downloadProgress = 0f
-                            downloadLabel = readyCandidate.displayName ?: readyCandidate.qualityLabel
-                            pageStatus = "Browser download started. Android will show progress in notifications."
-                        }
-                    }
+                    pageStatus = "Video source detected. Choose it and watch the rewarded ad to start downloading."
                 }
             })
             webViewClient = object : WebViewClient() {
@@ -455,7 +445,7 @@ internal fun LinkTubeDownloaderScreen() {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("VIDEO DOWNLOADER", color = Color(0xFF65B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
             Text("Save accessible videos", color = DownloaderText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Choose from the media sources the webpage actually makes available.", color = DownloaderMuted, fontSize = 12.sp)
+            Text("Choose a detected source, watch the rewarded ad, then the download starts.", color = DownloaderMuted, fontSize = 12.sp)
         }
 
         OutlinedTextField(
@@ -513,24 +503,53 @@ internal fun LinkTubeDownloaderScreen() {
         }
 
         Button(
-            enabled = selectedCandidate != null && activeDownloadId == null,
+            enabled = selectedCandidate != null && activeDownloadId == null && !rewardFlowActive,
             onClick = {
                 val candidate = selectedCandidate ?: return@Button
-                val id = enqueueLinkTubeDownload(context, candidate) { message ->
-                    pageStatus = message
+                val hostActivity = context.findLinkTubeActivity()
+                if (hostActivity == null) {
+                    pageStatus = "Could not open the rewarded ad from this screen. Reopen the downloader and try again."
+                    return@Button
                 }
-                if (id != null) {
-                    activeDownloadId = id
-                    downloadProgress = 0f
-                    downloadLabel = candidate.displayName ?: candidate.qualityLabel
-                    pageStatus = "Download started. Android will show progress in notifications."
+
+                rewardFlowActive = true
+                pageStatus = "Watch the rewarded ad to unlock this download."
+                val adStarted = LinkTubeAds.showRewardedAndWaitForDismissal(
+                    activity = hostActivity,
+                    onCompleted = {
+                        rewardFlowActive = false
+                        val id = enqueueLinkTubeDownload(context, candidate) { message ->
+                            pageStatus = message
+                        }
+                        if (id != null) {
+                            activeDownloadId = id
+                            downloadProgress = 0f
+                            downloadLabel = candidate.displayName ?: candidate.qualityLabel
+                            pageStatus = "Reward earned. Download started in the background."
+                        }
+                    },
+                    onDismissedWithoutReward = {
+                        rewardFlowActive = false
+                        pageStatus = "Download locked. Watch the rewarded ad to completion to unlock it."
+                    }
+                )
+                if (!adStarted) {
+                    rewardFlowActive = false
+                    pageStatus = "Rewarded ad is loading or unavailable. Try again when it is ready."
                 }
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
         ) {
-            Text("⬇  DOWNLOAD VIDEO", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+            Text(
+                when {
+                    rewardFlowActive -> "AD IN PROGRESS…"
+                    else -> "▶  WATCH AD TO DOWNLOAD"
+                },
+                fontSize = 14.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
         }
 
         Surface(color = DownloaderPanel, shape = RoundedCornerShape(12.dp)) {
@@ -814,6 +833,18 @@ private fun probeDirectMediaUrl(
 
     // Some hosts reject HEAD; retry with a one-byte Range GET without reading the file.
     return probe("HEAD") ?: probe("GET")
+}
+
+
+private fun Context.findLinkTubeActivity(): Activity? {
+    var current: Context = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        val next = current.baseContext
+        if (next === current) break
+        current = next
+    }
+    return current as? Activity
 }
 
 private fun enqueueLinkTubeDownload(
