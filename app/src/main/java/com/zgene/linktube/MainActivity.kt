@@ -62,6 +62,8 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.DrawerValue
 import androidx.compose.material3.ModalDrawerSheet
 import androidx.compose.material3.ModalNavigationDrawer
@@ -4757,180 +4759,55 @@ private fun ShortsPage(
                 label = "short-rating-stars"
             )
             if (short.contentUrl.isNullOrBlank()) {
-            Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
-                Image(
-                    painter = painterResource(short.thumbnail),
-                    contentDescription = short.title,
-                    modifier = Modifier.fillMaxSize(),
-                    contentScale = ContentScale.Crop
-                )
-                Box(
-                    modifier = Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            colorStops = arrayOf(
-                                0.0f to Color.Black.copy(alpha = 0.12f),
-                                0.38f to Color.Transparent,
-                                0.62f to Color.Black.copy(alpha = 0.18f),
-                                1.0f to Color.Black.copy(alpha = 0.91f)
+                Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+                    Image(
+                        painter = painterResource(short.thumbnail),
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                    Box(
+                        modifier = Modifier.fillMaxSize().background(
+                            Brush.verticalGradient(
+                                listOf(
+                                    Color.Black.copy(alpha = 0.25f),
+                                    Color.Transparent,
+                                    Color.Black.copy(alpha = 0.72f)
+                                )
                             )
                         )
                     )
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.TopEnd).padding(12.dp),
-                    shape = RoundedCornerShape(15.dp),
-                    color = Color.Black.copy(alpha = 0.48f)
-                ) {
-                    Text("${page + 1} / ${shorts.size}", color = Color.White, fontSize = 10.sp,
-                        fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                }
-                Column(
-                    modifier = Modifier.align(Alignment.CenterEnd).padding(end = 12.dp, top = 54.dp),
-                    verticalArrangement = Arrangement.spacedBy(9.dp)
-                ) {
-                    IconOnlyActionButton(
-                        icon = if (short.contentCode in savedContentCodes) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                        description = if (short.contentCode in savedContentCodes) "Remove Shot from Watch Later" else "Save Shot to Watch Later",
-                        selected = short.contentCode in savedContentCodes,
-                        dark = true,
-                        onClick = { onToggleWatchLater(short) }
+                    ShortsActionMenu(
+                        modifier = Modifier.align(Alignment.TopCenter),
+                        avatar = short.avatar,
+                        saved = short.contentCode in savedContentCodes,
+                        downloadAvailable = !short.downloadUrl.isNullOrBlank(),
+                        onDownload = { onDownload(short) },
+                        onSave = { playlistShort = short },
+                        onWatchLater = { onToggleWatchLater(short) }
                     )
-                    IconOnlyActionButton(
-                        icon = Icons.Filled.VideoLibrary,
-                        description = "Save Shot to playlist",
-                        dark = true,
-                        onClick = { playlistShort = short }
+                    Icon(
+                        Icons.Filled.PlayArrow,
+                        contentDescription = null,
+                        tint = Color.White.copy(alpha = 0.92f),
+                        modifier = Modifier.align(Alignment.Center).size(54.dp)
                     )
-                    IconOnlyActionButton(
-                        icon = Icons.Filled.Download,
-                        description = if (short.downloadUrl.isNullOrBlank()) "Download unavailable for this Shot" else "Download Shot",
-                        available = !short.downloadUrl.isNullOrBlank(),
-                        dark = true,
-                        onClick = { onDownload(short) }
-                    )
-                }
-                Icon(
-                    Icons.Filled.PlayArrow,
-                    contentDescription = "Short video preview",
-                    tint = Color.White.copy(alpha = 0.94f),
-                    modifier = Modifier.align(Alignment.Center).size(54.dp)
-                )
-                Column(
-                    modifier = Modifier.align(Alignment.BottomStart).fillMaxWidth(0.60f)
-                        .padding(start = 14.dp, end = 4.dp, bottom = 16.dp),
-                    verticalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Image(
-                            painter = painterResource(short.avatar),
-                            contentDescription = "${short.creator} profile",
-                            modifier = Modifier.size(43.dp).clip(CircleShape).border(2.dp, Color.White, CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                        Spacer(modifier = Modifier.width(9.dp))
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(short.creator, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
-                            Text("${short.views}  •  ${short.age}", color = Color.White.copy(alpha = 0.85f), fontSize = 10.sp)
-                        }
-                    }
-                    Text(
-                        short.title,
-                        color = Color.White,
-                        fontSize = 14.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        lineHeight = 19.sp,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                    val creatorPlatforms = short.connectedPlatforms.mapNotNull { name ->
-                        availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                    }
-                    if (creatorPlatforms.isNotEmpty()) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                            horizontalArrangement = Arrangement.spacedBy(8.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            creatorPlatforms.forEach { platform ->
-                                CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
-                            }
-                        }
-                    }
-                }
-            }
-
-            Box(modifier = Modifier.fillMaxSize()) {
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd)
-                        .padding(end = 12.dp, bottom = 13.dp)
-                        .width(154.dp),
-                shape = RoundedCornerShape(18.dp),
-                color = Color.Black.copy(alpha = 0.62f),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.22f))
-            ) {
-                Column(
-                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Text(
-                        if (pageSelectedRating in 1..5) "YOUR RATING" else "SLIDE TO RATE",
-                        color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp
-                    )
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.SpaceBetween,
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        (1..5).forEach { star ->
-                            val starColor by animateColorAsState(
-                                targetValue = if (animatedRating >= star) Color(0xFFFFC83D) else Color.White.copy(alpha = 0.38f),
-                                animationSpec = tween(120),
-                                label = "reel-star-color-$star"
-                            )
-                            Text(
-                                "★",
-                                color = starColor,
-                                fontSize = 19.sp,
-                                fontWeight = FontWeight.Black
-                            )
-                        }
-                    }
-                    Slider(
-                        value = sliderRating,
-                        onValueChange = {
+                    ShortsBottomLine(
+                        modifier = Modifier.align(Alignment.BottomCenter),
+                        views = short.views,
+                        rating = sliderRating,
+                        onRatingChange = {
                             sliderRating = it
                             ratingTouched = true
                         },
-                        onValueChangeFinished = {
+                        onRatingFinished = {
                             val finalRating = sliderRating.toInt().coerceIn(1, 5)
                             selectedRatings[short.id] = finalRating
                             sliderRating = finalRating.toFloat()
                             ratingTouched = true
-                        },
-                        valueRange = 1f..5f,
-                        steps = 0,
-                        modifier = Modifier.fillMaxWidth().height(27.dp),
-                        colors = SliderDefaults.colors(
-                            thumbColor = Color.White,
-                            activeTrackColor = Color(0xFFFFC83D),
-                            inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                            activeTickColor = Color(0xFFFFC83D),
-                            inactiveTickColor = Color.White.copy(alpha = 0.4f)
-                        )
-                    )
-                    Text(
-                        if (ratingTouched) "${sliderRating.toInt().coerceIn(1, 5)} / 5 stars" else "Move the slider",
-                        color = Color.White.copy(alpha = 0.9f),
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.SemiBold
+                        }
                     )
                 }
-            }
-            }
             } else {
                 YouTubeShortFeedPage(
                     short = short,
@@ -4979,6 +4856,136 @@ private fun ShortsPage(
 }
 
 
+@Composable
+private fun ShortsActionMenu(
+    modifier: Modifier = Modifier,
+    avatar: Int,
+    saved: Boolean,
+    downloadAvailable: Boolean,
+    onDownload: () -> Unit,
+    onSave: () -> Unit,
+    onWatchLater: () -> Unit
+) {
+    var menuExpanded by remember { mutableStateOf(false) }
+
+    Box(
+        modifier = modifier.fillMaxWidth()
+            .padding(start = 12.dp, end = 12.dp, top = 12.dp)
+            .height(46.dp)
+    ) {
+        Image(
+            painter = painterResource(avatar),
+            contentDescription = "Creator logo",
+            modifier = Modifier.align(Alignment.CenterStart)
+                .size(42.dp)
+                .clip(CircleShape)
+                .border(2.dp, Color.White, CircleShape),
+            contentScale = ContentScale.Crop
+        )
+
+        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+            Surface(
+                modifier = Modifier.size(42.dp).clickable { menuExpanded = true },
+                shape = CircleShape,
+                color = Color.Black.copy(alpha = 0.58f),
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.42f))
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        Icons.Filled.MoreVert,
+                        contentDescription = "Shorts menu",
+                        tint = Color.White,
+                        modifier = Modifier.size(24.dp)
+                    )
+                }
+            }
+
+            DropdownMenu(
+                expanded = menuExpanded,
+                onDismissRequest = { menuExpanded = false },
+                modifier = Modifier.background(Color(0xFF202630))
+            ) {
+                DropdownMenuItem(
+                    text = { Text("Download", color = Color.White, fontSize = 14.sp) },
+                    leadingIcon = { Icon(Icons.Filled.Download, null, tint = Color.White) },
+                    enabled = downloadAvailable,
+                    onClick = {
+                        menuExpanded = false
+                        onDownload()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text("Save", color = Color.White, fontSize = 14.sp) },
+                    leadingIcon = { Icon(Icons.Filled.VideoLibrary, null, tint = Color.White) },
+                    onClick = {
+                        menuExpanded = false
+                        onSave()
+                    }
+                )
+                DropdownMenuItem(
+                    text = { Text(if (saved) "Saved · Watch later" else "Watch later", color = Color.White, fontSize = 14.sp) },
+                    leadingIcon = {
+                        Icon(
+                            if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                            null,
+                            tint = Color.White
+                        )
+                    },
+                    onClick = {
+                        menuExpanded = false
+                        onWatchLater()
+                    }
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun ShortsBottomLine(
+    modifier: Modifier = Modifier,
+    views: String,
+    rating: Float,
+    onRatingChange: (Float) -> Unit,
+    onRatingFinished: () -> Unit
+) {
+    Row(
+        modifier = modifier.fillMaxWidth()
+            .background(
+                Brush.verticalGradient(
+                    listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))
+                )
+            )
+            .padding(horizontal = 14.dp, vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        Text(
+            views,
+            color = Color.White,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1
+        )
+        Spacer(Modifier.width(12.dp))
+        Text("★", color = Color(0xFFFFC83D), fontSize = 18.sp, fontWeight = FontWeight.Black)
+        Slider(
+            value = rating,
+            onValueChange = onRatingChange,
+            onValueChangeFinished = onRatingFinished,
+            valueRange = 1f..5f,
+            steps = 0,
+            modifier = Modifier.weight(1f).height(28.dp),
+            colors = SliderDefaults.colors(
+                thumbColor = Color.White,
+                activeTrackColor = Color(0xFFFFC83D),
+                inactiveTrackColor = Color.White.copy(alpha = 0.38f),
+                activeTickColor = Color(0xFFFFC83D),
+                inactiveTickColor = Color.White.copy(alpha = 0.38f)
+            )
+        )
+    }
+}
+
 @androidx.media3.common.util.UnstableApi
 @Composable
 private fun YouTubeShortFeedPage(
@@ -5000,12 +5007,12 @@ private fun YouTubeShortFeedPage(
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
-    Column(
+    Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF08090D)),
-        verticalArrangement = Arrangement.spacedBy(8.dp)
+        contentAlignment = Alignment.Center
     ) {
         BoxWithConstraints(
-            modifier = Modifier.fillMaxWidth().weight(1f),
+            modifier = Modifier.fillMaxSize(),
             contentAlignment = Alignment.Center
         ) {
             val availableRatio = if (maxHeight.value > 0f) maxWidth.value / maxHeight.value else short.aspectRatio
@@ -5014,142 +5021,42 @@ private fun YouTubeShortFeedPage(
             } else {
                 Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
             }
-            if (isActive) {
-                LinkTubeVideoPlayer(
-                    url = short.contentUrl.orEmpty(),
-                    modifier = playerModifier,
-                    autoPlay = true,
-                    onAspectRatioDetected = onAspectRatioDetected
-                )
-            } else {
-                LinkTubeVideoThumbnail(
-                    rawUrl = short.contentUrl,
-                    platformName = short.connectedPlatforms.firstOrNull() ?: "Video",
-                    contentDescription = short.title,
-                    modifier = playerModifier
-                )
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                "SHORT $pageNumber / $totalPages",
-                color = Color.White.copy(alpha = 0.76f),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Text(
-                short.creator,
-                color = Color.White,
-                fontSize = 11.sp,
-                fontWeight = FontWeight.Bold
-            )
-        }
-        Text(
-            short.title,
-            color = Color.White,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.ExtraBold,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-        )
-        Text(
-            "Embedded source player · original platform controls",
-            color = Color.White.copy(alpha = 0.66f),
-            fontSize = 9.sp,
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp)
-        )
-        Row(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp),
-            horizontalArrangement = Arrangement.spacedBy(10.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            IconOnlyActionButton(
-                icon = if (saved) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                description = if (saved) "Remove from Watch Later" else "Save to Watch Later",
-                selected = saved,
-                onClick = onToggleWatchLater
-            )
-            IconOnlyActionButton(
-                icon = Icons.Filled.VideoLibrary,
-                description = "Save Short to playlist",
-                onClick = onSaveToPlaylist
-            )
-            IconOnlyActionButton(
-                icon = Icons.Filled.Download,
-                description = if (downloadAvailable) "Download Short" else "Download unavailable for this source",
-                available = downloadAvailable,
-                onClick = onDownload
-            )
-            Spacer(modifier = Modifier.weight(1f))
-            Text("Swipe for next Short", color = Color.White.copy(alpha = 0.65f), fontSize = 9.sp)
-        }
-        val creatorPlatforms = short.connectedPlatforms.mapNotNull { name ->
-            availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-        }
-        if (creatorPlatforms.isNotEmpty()) {
-            Row(
-                modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
-                    .padding(horizontal = 12.dp),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                creatorPlatforms.forEach { platform ->
-                    CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
-                }
-            }
-        }
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
-            verticalArrangement = Arrangement.spacedBy(5.dp)
-        ) {
-            Text(
-                if (ratingTouched) "YOUR RATING" else "SLIDE TO RATE",
-                color = Color.White.copy(alpha = 0.85f),
-                fontSize = 8.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp
-            )
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                (1..5).forEach { star ->
-                    val starColor by animateColorAsState(
-                        targetValue = if (animatedRating >= star) Color(0xFFFFC83D) else Color.White.copy(alpha = 0.38f),
-                        animationSpec = tween(120),
-                        label = "youtube-short-rating-star-$star"
+
+            Box(modifier = playerModifier) {
+                if (isActive) {
+                    LinkTubeVideoPlayer(
+                        url = short.contentUrl.orEmpty(),
+                        modifier = Modifier.fillMaxSize(),
+                        autoPlay = true,
+                        onAspectRatioDetected = onAspectRatioDetected
                     )
-                    Text("★", color = starColor, fontSize = 18.sp, fontWeight = FontWeight.Black)
+                } else {
+                    LinkTubeVideoThumbnail(
+                        rawUrl = short.contentUrl,
+                        platformName = short.connectedPlatforms.firstOrNull() ?: "YouTube",
+                        contentDescription = null,
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
-            }
-            Slider(
-                value = sliderRating,
-                onValueChange = onRatingChange,
-                onValueChangeFinished = onRatingFinished,
-                valueRange = 1f..5f,
-                steps = 0,
-                modifier = Modifier.fillMaxWidth().height(25.dp),
-                colors = SliderDefaults.colors(
-                    thumbColor = Color.White,
-                    activeTrackColor = Color(0xFFFFC83D),
-                    inactiveTrackColor = Color.White.copy(alpha = 0.35f),
-                    activeTickColor = Color(0xFFFFC83D),
-                    inactiveTickColor = Color.White.copy(alpha = 0.4f)
+
+                ShortsActionMenu(
+                    modifier = Modifier.align(Alignment.TopCenter),
+                    avatar = short.avatar,
+                    saved = saved,
+                    downloadAvailable = downloadAvailable,
+                    onDownload = onDownload,
+                    onSave = onSaveToPlaylist,
+                    onWatchLater = onToggleWatchLater
                 )
-            )
-            Text(
-                if (ratingTouched) sliderRating.toInt().coerceIn(1, 5).toString() + " / 5 stars" else "Move the slider",
-                color = Color.White.copy(alpha = 0.9f),
-                fontSize = 9.sp,
-                fontWeight = FontWeight.SemiBold
-            )
+
+                ShortsBottomLine(
+                    modifier = Modifier.align(Alignment.BottomCenter),
+                    views = short.views,
+                    rating = sliderRating,
+                    onRatingChange = onRatingChange,
+                    onRatingFinished = onRatingFinished
+                )
+            }
         }
     }
 }
