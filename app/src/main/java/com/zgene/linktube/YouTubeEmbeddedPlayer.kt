@@ -4,7 +4,16 @@ import android.annotation.SuppressLint
 import android.content.Context
 import android.content.ContextWrapper
 import android.content.Intent
+import android.graphics.Canvas
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Color as AndroidColor
 import android.util.Log
+import android.view.MotionEvent
+import android.view.ViewConfiguration
+import android.widget.FrameLayout
+import kotlin.math.abs
 import android.net.Uri
 import android.view.LayoutInflater
 import android.view.View
@@ -110,6 +119,8 @@ internal fun LinkTubeVideoPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
+    enableReelOverlay: Boolean = false,
+    onReelSwipe: (Int) -> Unit = {},
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     if (isDirectMediaUrl(url)) {
@@ -117,6 +128,8 @@ internal fun LinkTubeVideoPlayer(
             url = url,
             modifier = modifier,
             autoPlay = autoPlay,
+            enableReelOverlay = enableReelOverlay,
+            onReelSwipe = onReelSwipe,
             onAspectRatioDetected = onAspectRatioDetected
         )
     } else {
@@ -124,6 +137,8 @@ internal fun LinkTubeVideoPlayer(
             url = url,
             modifier = modifier,
             autoPlay = autoPlay,
+            enableReelOverlay = enableReelOverlay,
+            onReelSwipe = onReelSwipe,
             onAspectRatioDetected = onAspectRatioDetected
         )
     }
@@ -135,10 +150,13 @@ private fun LinkTubeDirectMediaPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
+    enableReelOverlay: Boolean = false,
+    onReelSwipe: (Int) -> Unit = {},
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
+    val latestReelSwipe = rememberUpdatedState(onReelSwipe)
     val mimeType = mediaMimeType(url)
     val mediaItem = remember(url, mimeType) {
         MediaItem.Builder()
@@ -218,9 +236,9 @@ private fun LinkTubeDirectMediaPlayer(
         AndroidView(
             modifier = Modifier.fillMaxSize().clipToBounds(),
             factory = { viewContext ->
-                (LayoutInflater.from(viewContext)
+                val playerView = (LayoutInflater.from(viewContext)
                     .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
-                    setBackgroundColor(android.graphics.Color.BLACK)
+                    setBackgroundColor(AndroidColor.BLACK)
                     setDefaultArtwork(viewContext.getDrawable(R.drawable.linktube_mark))
                     useArtwork = true
                     useController = true
@@ -228,9 +246,41 @@ private fun LinkTubeDirectMediaPlayer(
                     keepScreenOn = true
                     player = exoPlayer
                 }
+                if (!enableReelOverlay) {
+                    playerView
+                } else {
+                    FrameLayout(viewContext).apply {
+                        addView(
+                            playerView,
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                        addView(
+                            LinkTubeReelTouchOverlay(
+                                context = viewContext,
+                                target = playerView,
+                                onSwipe = { latestReelSwipe.value(it) },
+                                onDoubleTap = {
+                                    if (exoPlayer.isPlaying) exoPlayer.pause() else exoPlayer.play()
+                                }
+                            ),
+                            FrameLayout.LayoutParams(
+                                FrameLayout.LayoutParams.MATCH_PARENT,
+                                FrameLayout.LayoutParams.MATCH_PARENT
+                            )
+                        )
+                    }
+                }
             },
-            update = { view ->
-                if (view.player !== exoPlayer) view.player = exoPlayer
+            update = { host ->
+                val playerView = when (host) {
+                    is PlayerView -> host
+                    is FrameLayout -> host.getChildAt(0) as? PlayerView
+                    else -> null
+                }
+                if (playerView != null && playerView.player !== exoPlayer) playerView.player = exoPlayer
             }
         )
 
@@ -365,10 +415,13 @@ private fun LinkTubeEmbeddedWebPlayer(
     url: String,
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
+    enableReelOverlay: Boolean = false,
+    onReelSwipe: (Int) -> Unit = {},
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
+    val latestReelSwipe = rememberUpdatedState(onReelSwipe)
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val target = remember(url, context.packageName, autoPlay) {
@@ -424,6 +477,8 @@ private fun LinkTubeEmbeddedWebPlayer(
     BackHandler(enabled = isFullscreen.value) {
         hideFullscreen()
     }
+
+    val reelOverlayView = remember { mutableStateOf<LinkTubeReelTouchOverlay?>(null) }
 
     val webView = remember(target.key, webViewGeneration.value, activity) {
         WebView(activity ?: context).apply {
@@ -644,9 +699,36 @@ private fun LinkTubeEmbeddedWebPlayer(
             // below reserves the exact inline player rectangle as its hit/scroll area.
             decorView.addView(
                 webView,
-                android.widget.FrameLayout.LayoutParams(1, 1)
+                FrameLayout.LayoutParams(1, 1)
             )
             webView.bringToFront()
+            if (enableReelOverlay) {
+                val touchOverlay = LinkTubeReelTouchOverlay(
+                    context = activity ?: context,
+                    target = webView,
+                    onSwipe = { latestReelSwipe.value(it) },
+                    onDoubleTap = {
+                        webView.evaluateJavascript(
+                            """
+                            (function() {
+                              var p = window.linkTubePlayer;
+                              if (p && typeof p.getPlayerState === 'function') {
+                                if (p.getPlayerState() === 1) p.pauseVideo();
+                                else p.playVideo();
+                                return;
+                              }
+                              var v = document.querySelector('video');
+                              if (v) { if (v.paused) v.play(); else v.pause(); }
+                            })();
+                            """.trimIndent(),
+                            null
+                        )
+                    }
+                )
+                decorView.addView(touchOverlay, FrameLayout.LayoutParams(1, 1))
+                touchOverlay.bringToFront()
+                reelOverlayView.value = touchOverlay
+            }
             webView.visibility = View.INVISIBLE
             webViewState.value = webView
             webView.addOnLayoutChangeListener(layoutListener)
@@ -660,6 +742,16 @@ private fun LinkTubeEmbeddedWebPlayer(
                     }
                     webView.translationX = bounds.left.toFloat()
                     webView.translationY = bounds.top.toFloat()
+                    reelOverlayView.value?.let { overlay ->
+                        val overlayParams = overlay.layoutParams
+                        if (overlayParams != null) {
+                            overlayParams.width = bounds.width()
+                            overlayParams.height = bounds.height()
+                            overlay.layoutParams = overlayParams
+                        }
+                        overlay.translationX = bounds.left.toFloat()
+                        overlay.translationY = bounds.top.toFloat()
+                    }
                 }
                 if (!targetLoadStarted.value && webView.width > 1 && webView.height > 1) {
                     webView.removeOnLayoutChangeListener(layoutListener)
@@ -679,6 +771,10 @@ private fun LinkTubeEmbeddedWebPlayer(
             fullscreenCallback.value?.onCustomViewHidden()
             fullscreenView.value = null
             fullscreenCallback.value = null
+            reelOverlayView.value?.let { overlay ->
+                (overlay.parent as? ViewGroup)?.removeView(overlay)
+            }
+            reelOverlayView.value = null
             (webView.parent as? ViewGroup)?.removeView(webView)
             runCatching { webView.stopLoading() }
             runCatching { webView.loadUrl("about:blank") }
@@ -712,10 +808,21 @@ private fun LinkTubeEmbeddedWebPlayer(
                         webView.translationX = left.toFloat()
                         webView.translationY = top.toFloat()
                     }
+                    reelOverlayView.value?.let { overlay ->
+                        val overlayParams = overlay.layoutParams
+                        if (overlayParams != null && (overlayParams.width != width || overlayParams.height != height)) {
+                            overlayParams.width = width
+                            overlayParams.height = height
+                            overlay.layoutParams = overlayParams
+                        }
+                        overlay.translationX = left.toFloat()
+                        overlay.translationY = top.toFloat()
+                    }
                 }
             }
     ) {
         val error = loadErrorState.value
+        reelOverlayView.value?.visibility = if (error == null && enableReelOverlay) View.VISIBLE else View.INVISIBLE
         if (target.platformName == "YouTube" && !youtubePlayerReadyState.value && error == null) {
             Column(
                 modifier = Modifier.align(Alignment.Center).padding(20.dp),
@@ -861,6 +968,144 @@ private fun platformPlayerHtml(playerUrl: String, title: String): String {
     """.trimIndent()
 }
 
+/**
+ * A native, transparent reel layer placed above the provider WebView/Media3 view.
+ * It paints the soft gradient, forwards ordinary taps to the provider controls,
+ * turns vertical swipes into pager changes, and uses a double tap for pause/play.
+ */
+private class LinkTubeReelTouchOverlay(
+    context: Context,
+    private val target: View,
+    private val onSwipe: (Int) -> Unit,
+    private val onDoubleTap: () -> Unit
+) : View(context) {
+    private val touchSlop = ViewConfiguration.get(context).scaledTouchSlop
+    private val doubleTapSlop = ViewConfiguration.get(context).scaledDoubleTapSlop
+    private val doubleTapTimeout = ViewConfiguration.getDoubleTapTimeout().toLong()
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private var downX = 0f
+    private var downY = 0f
+    private var verticalSwipe = false
+    private var secondTap = false
+    private var lastTapTime = 0L
+    private var lastTapX = 0f
+    private var lastTapY = 0f
+    private var lastEventTime = 0L
+
+    init {
+        isClickable = true
+        isFocusable = false
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
+    override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
+        super.onSizeChanged(w, h, oldw, oldh)
+        paint.shader = LinearGradient(
+            0f,
+            0f,
+            0f,
+            h.coerceAtLeast(1).toFloat(),
+            intArrayOf(
+                AndroidColor.argb(82, 0, 0, 0),
+                AndroidColor.TRANSPARENT,
+                AndroidColor.TRANSPARENT,
+                AndroidColor.argb(118, 0, 0, 0)
+            ),
+            floatArrayOf(0f, 0.28f, 0.68f, 1f),
+            Shader.TileMode.CLAMP
+        )
+    }
+
+    override fun onDraw(canvas: Canvas) {
+        super.onDraw(canvas)
+        canvas.drawRect(0f, 0f, width.toFloat(), height.toFloat(), paint)
+    }
+
+    private fun forward(event: MotionEvent) {
+        target.dispatchTouchEvent(MotionEvent.obtain(event))
+    }
+
+    private fun cancelTarget(event: MotionEvent) {
+        val cancel = MotionEvent.obtain(event).apply {
+            action = MotionEvent.ACTION_CANCEL
+        }
+        target.dispatchTouchEvent(cancel)
+        cancel.recycle()
+    }
+
+    override fun onTouchEvent(event: MotionEvent): Boolean {
+        when (event.actionMasked) {
+            MotionEvent.ACTION_DOWN -> {
+                downX = event.x
+                downY = event.y
+                verticalSwipe = false
+                val deltaTime = event.eventTime - lastTapTime
+                val tapDistance = kotlin.math.hypot(event.x - lastTapX, event.y - lastTapY)
+                secondTap = lastTapTime > 0L &&
+                    deltaTime in 0..doubleTapTimeout &&
+                    tapDistance <= doubleTapSlop
+                if (!secondTap) {
+                    forward(event)
+                } else {
+                    // Do not send the second tap into the provider (which may seek).
+                    lastTapTime = 0L
+                }
+                lastEventTime = event.eventTime
+                return true
+            }
+
+            MotionEvent.ACTION_MOVE -> {
+                if (event.pointerCount == 1 && !verticalSwipe) {
+                    val deltaX = event.x - downX
+                    val deltaY = event.y - downY
+                    if (abs(deltaY) > touchSlop && abs(deltaY) > abs(deltaX) * 1.18f) {
+                        verticalSwipe = true
+                        if (!secondTap) cancelTarget(event)
+                    }
+                }
+                if (!verticalSwipe && !secondTap) forward(event)
+                lastEventTime = event.eventTime
+                return true
+            }
+
+            MotionEvent.ACTION_UP -> {
+                if (verticalSwipe) {
+                    val deltaY = event.y - downY
+                    onSwipe(if (deltaY < 0f) 1 else -1)
+                    lastTapTime = 0L
+                } else if (secondTap) {
+                    onDoubleTap()
+                    lastTapTime = 0L
+                } else {
+                    forward(event)
+                    lastTapTime = event.eventTime
+                    lastTapX = event.x
+                    lastTapY = event.y
+                }
+                lastEventTime = event.eventTime
+                return true
+            }
+
+            MotionEvent.ACTION_CANCEL -> {
+                if (!verticalSwipe && !secondTap) forward(event)
+                lastTapTime = 0L
+                return true
+            }
+
+            else -> {
+                if (!verticalSwipe && !secondTap) forward(event)
+                lastEventTime = event.eventTime
+                return true
+            }
+        }
+    }
+
+    override fun performClick(): Boolean {
+        super.performClick()
+        return true
+    }
+}
+
 private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
     // The player must render an official embed or a LinkTube-owned message.
     // Never disguise the provider's full webpage as a video player.
@@ -973,7 +1218,7 @@ private fun createLinkTubeVideoTarget(
               <div id="player"></div>
               <script>
                 function onYouTubeIframeAPIReady() {
-                  new YT.Player('player', {
+                  window.linkTubePlayer = new YT.Player('player', {
                     width: '100%',
                     height: '100%',
                     videoId: '$youtubeId',
