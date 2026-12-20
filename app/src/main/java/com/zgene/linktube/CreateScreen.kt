@@ -550,7 +550,7 @@ internal fun LinkTubeCreateScreen(
                                     Text(description, color = CreateMuted, fontSize = 11.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 }
                                 if (showFollowLinks && followLinks.isNotEmpty()) {
-                                    Divider(Modifier.padding(vertical = 9.dp), color = Color(0xFFE5E7EB))
+                                    Divider(Modifier.padding(vertical = 9.dp), color = LinkTubeAppTheme.outline)
                                     Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                                         followLinks.take(9).forEach { FollowIcon(it) }
                                     }
@@ -646,7 +646,7 @@ internal fun LinkTubeCreateScreen(
 
 @Composable
 private fun CreateTopBar(onBack: () -> Unit, onClipboard: () -> Unit) {
-    Surface(color = Color.White, shadowElevation = 2.dp) {
+    Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
         Row(
             modifier = Modifier.fillMaxWidth().height(58.dp).padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
@@ -666,7 +666,7 @@ private fun CreateTopBar(onBack: () -> Unit, onClipboard: () -> Unit) {
 private fun CreatorAccountCard(isLoggedIn: Boolean, channelName: String, avatarUrl: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
@@ -765,7 +765,7 @@ private fun ContentTypeSelector(selected: String, onSelect: (String) -> Unit) {
 private fun CreateSectionCard(number: String, heading: String, content: @Composable ColumnScope.() -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
         shape = RoundedCornerShape(16.dp),
         elevation = CardDefaults.cardElevation(1.dp)
     ) {
@@ -915,7 +915,7 @@ private fun FollowIcon(link: CreatorFollowLink) {
     Surface(
         modifier = Modifier.size(29.dp),
         shape = CircleShape,
-        color = Color(0xFFF1F5F9)
+        color = LinkTubeAppTheme.surfaceMuted
     ) {
         Box(contentAlignment = Alignment.Center) {
             if (iconToShow.startsWith("https://")) {
