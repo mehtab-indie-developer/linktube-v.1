@@ -112,6 +112,7 @@ internal fun LinkTubeDownloaderScreen() {
     var pageStatus by remember { mutableStateOf("Paste a link or browse a website. Downloadable media appears here automatically.") }
     var working by remember { mutableStateOf(false) }
     var activeDownloadId by remember { mutableStateOf<Long?>(null) }
+    val queuedDownloadIds = remember { mutableStateListOf<Long>() }
     var downloadProgress by remember { mutableStateOf(0f) }
     var downloadLabel by remember { mutableStateOf("") }
     var autoStartAfterDetection by remember { mutableStateOf(false) }
@@ -146,13 +147,14 @@ internal fun LinkTubeDownloaderScreen() {
     }
 
     fun startDownloadWithAd(candidate: LinkTubeMediaCandidate) {
-        if (activeDownloadId != null) return
         autoStartAfterDetection = false
 
         // Queue the file first. The download runs independently underneath the video ad.
         val id = enqueueLinkTubeDownload(context, candidate) { message ->
             pageStatus = message
         } ?: return
+        queuedDownloadIds.remove(id)
+        queuedDownloadIds.add(id)
         activeDownloadId = id
         downloadProgress = 0f
         downloadLabel = candidate.displayName ?: candidate.qualityLabel
@@ -188,7 +190,7 @@ internal fun LinkTubeDownloaderScreen() {
 
     fun acceptDetectedCandidate(candidate: LinkTubeMediaCandidate) {
         addCandidate(candidate)
-        if (autoStartAfterDetection && activeDownloadId == null) {
+        if (autoStartAfterDetection) {
             startDownloadWithAd(candidate)
         }
     }
@@ -476,27 +478,50 @@ internal fun LinkTubeDownloaderScreen() {
                 }.getOrNull()
             }
             if (snapshot == null) {
-                pageStatus = "Download status is no longer available. Check your Downloads folder."
-                activeDownloadId = null
+                queuedDownloadIds.remove(id)
+                pageStatus = "Download status is no longer available. Checking the next queued download…"
+                activeDownloadId = queuedDownloadIds.lastOrNull()
+                if (activeDownloadId == null) {
+                    pageStatus = "Download status is no longer available. Check your Downloads folder."
+                } else {
+                    downloadProgress = 0f
+                    downloadLabel = "Next queued download"
+                }
                 break
             }
             if (snapshot.totalBytes > 0L) {
                 downloadProgress = (snapshot.downloadedBytes.toFloat() / snapshot.totalBytes).coerceIn(0f, 1f)
             }
             when (snapshot.status) {
-                DownloadManager.STATUS_PENDING -> pageStatus = "Download waiting in queue…"
+                DownloadManager.STATUS_PENDING -> pageStatus =
+                    "Download waiting in queue… (${queuedDownloadIds.size} tracked)"
                 DownloadManager.STATUS_RUNNING -> pageStatus =
                     "Downloading ${formatLinkTubeBytes(snapshot.downloadedBytes)} of ${formatLinkTubeBytes(snapshot.totalBytes)}"
-                DownloadManager.STATUS_PAUSED -> pageStatus = "Download paused by Android (reason ${snapshot.reason})."
+                DownloadManager.STATUS_PAUSED -> pageStatus =
+                    "Download paused by Android (reason ${snapshot.reason})."
                 DownloadManager.STATUS_SUCCESSFUL -> {
-                    downloadProgress = 1f
-                    pageStatus = "Download completed. Saved in Downloads/LinkTube."
-                    activeDownloadId = null
+                    queuedDownloadIds.remove(id)
+                    activeDownloadId = queuedDownloadIds.lastOrNull()
+                    if (activeDownloadId == null) {
+                        downloadProgress = 1f
+                        pageStatus = "Download completed. Saved in Downloads/LinkTube."
+                    } else {
+                        downloadProgress = 0f
+                        downloadLabel = "Next queued download"
+                        pageStatus = "One download completed. Checking the next queued download…"
+                    }
                     break
                 }
                 DownloadManager.STATUS_FAILED -> {
-                    pageStatus = "Download failed (Android reason ${snapshot.reason}). Check that the media link is public and directly downloadable."
-                    activeDownloadId = null
+                    queuedDownloadIds.remove(id)
+                    activeDownloadId = queuedDownloadIds.lastOrNull()
+                    downloadProgress = 0f
+                    pageStatus = if (activeDownloadId == null) {
+                        "Download failed (Android reason ${snapshot.reason}). Check that the media link is public and directly downloadable."
+                    } else {
+                        "One download failed (reason ${snapshot.reason}). Checking the next queued download…"
+                    }
+                    if (activeDownloadId != null) downloadLabel = "Next queued download"
                     break
                 }
                 else -> pageStatus = "Checking download status…"
@@ -701,7 +726,7 @@ internal fun LinkTubeDownloaderScreen() {
                     }
                 }
                 Button(
-                    enabled = address.isNotBlank() && activeDownloadId == null && !working,
+                    enabled = address.isNotBlank() && !working,
                     onClick = {
                         val candidate = selectedCandidate
                         if (candidate != null) {
@@ -740,6 +765,7 @@ internal fun LinkTubeDownloaderScreen() {
                         Text("${(downloadProgress * 100).toInt()}%", color = Color(0xFF63D69A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                     }
                     Text(downloadLabel.ifBlank { "Current video" }, color = secondaryText, fontSize = 11.sp, maxLines = 1)
+                    Text("Downloads tracked this session: ${queuedDownloadIds.size}", color = secondaryText, fontSize = 9.sp)
                     LinearProgressIndicator(
                         progress = { downloadProgress },
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
