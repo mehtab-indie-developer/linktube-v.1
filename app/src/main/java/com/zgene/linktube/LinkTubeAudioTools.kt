@@ -72,11 +72,11 @@ import kotlin.math.floor
 import kotlin.math.max
 import kotlin.math.min
 
-private val AudioToolBackground = Color(0xFFF7F8FC)
-private val AudioToolPanel = Color.White
+private val AudioToolBackground get() = LinkTubeAppTheme.background
+private val AudioToolPanel get() = LinkTubeAppTheme.surface
 private val AudioToolBlue = Color(0xFF075CE5)
-private val AudioToolText = Color(0xFF111827)
-private val AudioToolMuted = Color(0xFF687386)
+private val AudioToolText get() = LinkTubeAppTheme.text
+private val AudioToolMuted get() = LinkTubeAppTheme.mutedText
 private const val PCM_DECODE_LIMIT_BYTES = 300L * 1024L * 1024L
 private const val MIX_OUTPUT_SAMPLE_RATE = 44_100
 private const val MIX_MAX_DURATION_SECONDS = 600
@@ -136,7 +136,7 @@ internal fun LinkTubeConverterScreen() {
                 verticalArrangement = Arrangement.spacedBy(9.dp),
                 horizontalAlignment = Alignment.CenterHorizontally
             ) {
-                Surface(color = Color(0xFFEAF1FF), shape = RoundedCornerShape(50), modifier = Modifier.padding(4.dp)) {
+                Surface(color = LinkTubeAppTheme.selectedSurface, shape = RoundedCornerShape(50), modifier = Modifier.padding(4.dp)) {
                     Text("♫", color = Color(0xFF2674E8), fontSize = 30.sp, modifier = Modifier.padding(horizontal = 18.dp, vertical = 9.dp))
                 }
                 Text("VIDEO TO AUDIO", color = AudioToolText, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
@@ -147,7 +147,7 @@ internal fun LinkTubeConverterScreen() {
         Surface(
             color = AudioToolPanel,
             shape = RoundedCornerShape(12.dp),
-            border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE4E9F1))
+            border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
         ) {
             Column(modifier = Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Text(selectedName, color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.SemiBold)
@@ -161,7 +161,7 @@ internal fun LinkTubeConverterScreen() {
         }
         Text("OUTPUT FORMAT", color = AudioToolText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
         Surface(
-            color = Color(0xFFEAF1FF),
+            color = LinkTubeAppTheme.selectedSurface,
             shape = RoundedCornerShape(12.dp),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF2674E8))
         ) {
@@ -584,7 +584,7 @@ internal fun LinkTubeRemixScreen() {
             Surface(
                 color = AudioToolPanel,
                 shape = RoundedCornerShape(12.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFE4E9F1))
+                border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
             ) {
                 Column(
                     modifier = Modifier.fillMaxWidth().padding(11.dp),
