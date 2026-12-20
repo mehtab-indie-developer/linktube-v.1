@@ -1,6 +1,7 @@
 package com.zgene.linktube
 
 import android.app.DownloadManager
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.os.Environment
@@ -332,6 +333,55 @@ internal fun LinkTubeDownloaderScreen() {
             ?.let { put("Cookie", it) }
     }
 
+    fun checkLink(rawValue: String) {
+        val normalized = normalizeLinkTubeMediaUrl(rawValue)
+        if (normalized == null) {
+            pageStatus = "Enter a valid public HTTP or HTTPS video link."
+            return
+        }
+        address = normalized
+        candidates.clear()
+        probingUrls.clear()
+        selectedUrl = null
+        if (isYouTubePageUrl(normalized)) {
+            pageStatus = "Protected YouTube streams cannot be extracted. Use YouTube’s official Download option when available."
+            return
+        }
+        working = true
+        pageStatus = "Checking the link and its available video source…"
+        scope.launch {
+            val requestHeaders = headersForUrl(normalized)
+            val candidate = withContext(Dispatchers.IO) {
+                probeDirectMediaUrl(normalized, requestHeaders)
+            }
+            working = false
+            if (candidate != null) {
+                addCandidate(candidate)
+            } else {
+                pageStatus = "No direct file at that address. Opening the page and scanning its video player…"
+                browser.loadUrl(normalized)
+            }
+        }
+    }
+
+    fun pasteAndScan() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
+        val pasted = runCatching {
+            clipboard?.primaryClip
+                ?.takeIf { it.itemCount > 0 }
+                ?.getItemAt(0)
+                ?.coerceToText(context)
+                ?.toString()
+                ?.trim()
+                .orEmpty()
+        }.getOrDefault("")
+        if (pasted.isBlank()) {
+            pageStatus = "Copy a video link first, then tap PASTE & SCAN."
+            return
+        }
+        checkLink(pasted)
+    }
+
     DisposableEffect(browser) {
         onDispose {
             browser.stopLoading()
@@ -426,39 +476,22 @@ internal fun LinkTubeDownloaderScreen() {
                 unfocusedLabelColor = DownloaderMuted
             )
         )
-        Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            Button(
+        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            OutlinedButton(
                 enabled = !working,
-                onClick = {
-                    val normalized = normalizeLinkTubeMediaUrl(address)
-                    if (normalized == null) {
-                        pageStatus = "Enter a valid public HTTP or HTTPS URL."
-                    } else if (isYouTubePageUrl(normalized)) {
-                        candidates.clear()
-                        selectedUrl = null
-                        pageStatus = "YouTube does not expose a direct downloadable media file here. Open this video in YouTube and use its official Download option when available. LinkTube can download public direct MP4/WebM files you have permission to save."
-                    } else {
-                        candidates.clear()
-                        selectedUrl = null
-                        working = true
-                        pageStatus = "Checking the link…"
-                        scope.launch {
-                            val requestHeaders = headersForUrl(normalized)
-                            val candidate = withContext(Dispatchers.IO) { probeDirectMediaUrl(normalized, requestHeaders) }
-                            working = false
-                            if (candidate != null) {
-                                addCandidate(candidate)
-                            } else {
-                                pageStatus = "No direct media response found. Checking whether the page exposes an HTML5 video source…"
-                                browser.loadUrl(normalized)
-                            }
-                        }
-                    }
-                },
+                onClick = { pasteAndScan() },
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(10.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp)
+            ) { Text("PASTE & SCAN", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
+            Button(
+                enabled = !working,
+                onClick = { checkLink(address) },
+                modifier = Modifier.weight(1f),
+                shape = RoundedCornerShape(10.dp),
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
-            ) { Text(if (working) "CHECKING…" else "CHECK LINK", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+            ) { Text(if (working) "CHECKING…" else "CHECK", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
             OutlinedButton(
                 enabled = !working,
                 onClick = {
