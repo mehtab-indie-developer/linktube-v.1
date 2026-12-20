@@ -1764,7 +1764,7 @@ private fun LinkTubeOfficialLogo(modifier: Modifier = Modifier) {
             ImageView(context).apply {
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 contentDescription = "Official LinkTube logo"
-                val logoDrawable = context.getDrawable(R.drawable.linktube_official_logo)
+                val logoDrawable = context.getDrawable(R.drawable.linktube_mark)
                 if (logoDrawable != null) {
                     setImageDrawable(logoDrawable)
                     (logoDrawable as? android.graphics.drawable.Animatable)?.start()
