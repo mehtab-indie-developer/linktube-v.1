@@ -100,6 +100,7 @@ import androidx.compose.foundation.pager.VerticalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -4683,7 +4684,23 @@ private fun YouTubeShortFeedPage(
             } else {
                 Modifier.fillMaxWidth().aspectRatio(short.aspectRatio)
             }
-            Box(modifier = playerModifier) {
+            var heartAnimationTrigger by remember(short.id) { mutableIntStateOf(0) }
+            var showDoubleTapHeart by remember(short.id) { mutableStateOf(false) }
+            LaunchedEffect(heartAnimationTrigger) {
+                if (heartAnimationTrigger > 0) {
+                    showDoubleTapHeart = true
+                    delay(720)
+                    showDoubleTapHeart = false
+                }
+            }
+            val doubleTapModifier = if (isActive) {
+                Modifier.pointerInput(short.id) {
+                    detectTapGestures(onDoubleTap = { heartAnimationTrigger++ })
+                }
+            } else {
+                Modifier
+            }
+            Box(modifier = playerModifier.then(doubleTapModifier)) {
                 if (isActive) {
                     LinkTubeVideoPlayer(
                         url = short.contentUrl.orEmpty(),
@@ -4706,6 +4723,20 @@ private fun YouTubeShortFeedPage(
             // The swipe shield is behind the visible controls so the avatar and
             // rating slider remain visible and interactive.
             Box(modifier = Modifier.fillMaxSize()) {
+                AnimatedVisibility(
+                    visible = showDoubleTapHeart,
+                    modifier = Modifier.align(Alignment.Center),
+                    enter = scaleIn(initialScale = 0.45f, animationSpec = tween(150)) + fadeIn(tween(150)),
+                    exit = scaleOut(targetScale = 1.28f, animationSpec = tween(260)) + fadeOut(tween(260))
+                ) {
+                    Text(
+                        text = "♥",
+                        color = Color(0xFFFF3158),
+                        fontSize = 78.sp,
+                        fontWeight = FontWeight.Black,
+                        modifier = Modifier.graphicsLayer { shadowElevation = 18f }
+                    )
+                }
                 ShortsActionMenu(
                     modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
                     avatar = short.avatar,
