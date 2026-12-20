@@ -4808,7 +4808,7 @@ private fun ShortsPage(
                     )
                     ShortsBottomLine(
                         modifier = Modifier.align(Alignment.BottomCenter),
-                        views = short.views,
+                        views = shortsViewsLabel(short.views),
                         rating = sliderRating,
                         onRatingChange = {
                             sliderRating = it
