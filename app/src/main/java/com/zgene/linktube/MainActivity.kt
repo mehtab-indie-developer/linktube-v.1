@@ -4,6 +4,7 @@ import android.content.Context
 import android.app.DownloadManager
 import android.os.Environment
 import android.widget.Toast
+import android.widget.ImageView
 import android.content.Intent
 import android.net.Uri
 import android.net.ConnectivityManager
@@ -1130,11 +1131,8 @@ private fun LinkTubeRoot() {
                     drawerContainerColor = LinkTubeAppTheme.surface
                 ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
-                        Image(
-                            painter = painterResource(R.drawable.linktube_official_logo),
-                            contentDescription = "Official LinkTube logo",
-                            modifier = Modifier.size(58.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp),
-                            contentScale = ContentScale.Fit
+                        LinkTubeOfficialLogo(
+                            modifier = Modifier.size(58.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
                         listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
@@ -1760,6 +1758,24 @@ private fun LinkTubeRoot() {
 }
 
 @Composable
+private fun LinkTubeOfficialLogo(modifier: Modifier = Modifier) {
+    AndroidView(
+        factory = { context ->
+            ImageView(context).apply {
+                scaleType = ImageView.ScaleType.FIT_CENTER
+                contentDescription = "Official LinkTube logo"
+                val logoDrawable = context.getDrawable(R.drawable.linktube_official_logo)
+                if (logoDrawable != null) {
+                    setImageDrawable(logoDrawable)
+                    (logoDrawable as? android.graphics.drawable.Animatable)?.start()
+                }
+            }
+        },
+        modifier = modifier
+    )
+}
+
+@Composable
 private fun LinkTubeIntro() {
     var taglineVisible by remember { mutableStateOf(false) }
     val logoScale = remember { Animatable(0.88f) }
@@ -1779,16 +1795,13 @@ private fun LinkTubeIntro() {
         contentAlignment = Alignment.Center
     ) {
         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-            Image(
-                painter = painterResource(R.drawable.linktube_official_logo),
-                contentDescription = "Official LinkTube logo",
+            LinkTubeOfficialLogo(
                 modifier = Modifier
                     .size(236.dp)
                     .graphicsLayer {
                         scaleX = logoScale.value
                         scaleY = logoScale.value
-                    },
-                contentScale = ContentScale.Fit
+                    }
             )
             Spacer(modifier = Modifier.height(14.dp))
             AnimatedVisibility(
@@ -1831,12 +1844,7 @@ private fun LinkTubeHeader(
                     modifier = Modifier.size(27.dp)
                 )
             }
-            Image(
-                painter = painterResource(R.drawable.linktube_official_logo),
-                contentDescription = "Official LinkTube logo",
-                modifier = Modifier.size(54.dp),
-                contentScale = ContentScale.Fit
-            )
+            LinkTubeOfficialLogo(modifier = Modifier.size(54.dp))
             Spacer(modifier = Modifier.weight(1f))
             HeaderAction(Icons.Filled.Search, "Search", onSearch)
             Box {
@@ -2539,12 +2547,7 @@ private fun LinkTubeWatchPage(
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
                     Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
                 }
-                Image(
-                    painter = painterResource(R.drawable.linktube_official_logo),
-                    contentDescription = "Official LinkTube logo",
-                    modifier = Modifier.size(50.dp),
-                    contentScale = ContentScale.Fit
-                )
+                LinkTubeOfficialLogo(modifier = Modifier.size(50.dp))
                 Spacer(modifier = Modifier.weight(1f))
                 Text("WATCH", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
             }
