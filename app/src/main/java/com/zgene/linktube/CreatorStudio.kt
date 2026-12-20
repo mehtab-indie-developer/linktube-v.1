@@ -2,7 +2,6 @@ package com.zgene.linktube
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
-import io.github.jan.supabase.postgrest.query.filter.eq
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -220,7 +219,7 @@ internal fun LinkTubeCreatorStudioScreen(
     onCreate: () -> Unit,
     onOpenContent: (LinkTubeCreatorContent) -> Unit
 ) {
-    var selectedRangeState = remember { androidx.compose.runtime.mutableStateOf("All") }
+    val selectedRangeState = remember { androidx.compose.runtime.mutableStateOf("All") }
     val selectedRange = selectedRangeState.value
     val filteredContent = remember(content, selectedRange) {
         val days = when (selectedRange) {
