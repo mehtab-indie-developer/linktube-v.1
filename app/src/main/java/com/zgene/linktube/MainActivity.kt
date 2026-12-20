@@ -5704,7 +5704,7 @@ private fun LinkTubeBrowser(
                             .replace("; wv", "")
                             .replace(" Version/4.0", "")
                         val desktopAgent = mobileAgent
-                            .replace(Regex("""\\(Linux; Android [^)]+\\)"""), "(X11; Linux x86_64)")
+                            .replace(Regex("""\(Linux; Android [^)]+\)"""), "(X11; Linux x86_64)")
                             .replace(" Mobile", "")
                         settings.userAgentString = when (platform?.name) {
                             "YouTube" -> desktopAgent
