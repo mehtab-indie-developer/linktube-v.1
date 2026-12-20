@@ -36,37 +36,28 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
-import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
-import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
-import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.VideoLibrary
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
-import androidx.compose.material3.Divider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -86,7 +77,6 @@ import java.util.UUID
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
@@ -97,8 +87,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.compose.ui.window.Dialog
-import coil.ImageLoader
-import coil.decode.SvgDecoder
 import coil.compose.AsyncImage
 import kotlinx.coroutines.delay
 import org.json.JSONArray
@@ -134,27 +122,6 @@ private fun youtubeThumbnailUrl(rawUrl: String): String? {
         ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
         ?.let { "https://img.youtube.com/vi/$it/hqdefault.jpg" }
 }
-
-private data class CreatePlatform(
-    val label: String,
-    val hosts: List<String>,
-    val badge: String,
-    val iconUrl: String
-)
-
-private val videoSources = listOf(
-    CreatePlatform("YouTube", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033")
-)
-
-private val reelSources = listOf(
-    CreatePlatform("YouTube Shorts", listOf("youtube.com", "youtu.be"), "YT", "https://cdn.simpleicons.org/youtube/FF0033")
-)
-
-private data class CreatorFollowLink(
-    val name: String,
-    val url: String,
-    val iconUrl: String
-)
 
 @Composable
 internal fun LinkTubeCreateScreen(
@@ -332,13 +299,13 @@ internal fun LinkTubeCreateScreen(
                         }
                     }
                     item {
-                        CreateSectionCard(number = "01", heading = "Video details") {
+                        CreateSectionCard(number = "01", heading = "Content details") {
                             OutlinedTextField(
                                 value = title,
                                 onValueChange = { title = it; validationMessage = "" },
                                 modifier = Modifier.fillMaxWidth(),
-                                label = { Text("Video title") },
-                                placeholder = { Text("Give your video a clear title") },
+                                label = { Text("Title") },
+                                placeholder = { Text("Give your content a clear title") },
                                 singleLine = true,
                                 shape = RoundedCornerShape(13.dp)
                             )
@@ -532,12 +499,6 @@ internal fun LinkTubeCreateScreen(
                             Text(if (isUploading) "Publishing…" else "Publish $contentType", fontWeight = FontWeight.ExtraBold)
                         }
                         Text(
-                            "One YouTube link is used for playback and the creator post.",
-                            color = CreateMuted,
-                            fontSize = 10.sp,
-                            textAlign = TextAlign.Center,
-                            modifier = Modifier.fillMaxWidth().padding(top = 6.dp)
-                        )
                     }
                 }
             }
@@ -709,70 +670,6 @@ private fun CreateSectionCard(number: String, heading: String, content: @Composa
 }
 
 @Composable
-private fun PlatformPicker(
-    label: String,
-    options: List<CreatePlatform>,
-    imageLoader: ImageLoader,
-    selected: String,
-    onSelect: (String) -> Unit
-) {
-    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-        Text(label, color = CreateMuted, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-        options.chunked(3).forEach { rowOptions ->
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                rowOptions.forEach { platform ->
-                    val isSelected = selected == platform.label
-                    Surface(
-                        modifier = Modifier
-                            .weight(1f)
-                            .height(82.dp)
-                            .clickable { onSelect(platform.label) },
-                        shape = RoundedCornerShape(13.dp),
-                        color = if (isSelected) LinkTubeAppTheme.selectedSurface else LinkTubeAppTheme.surface,
-                        border = androidx.compose.foundation.BorderStroke(
-                            if (isSelected) 1.8.dp else 1.dp,
-                            if (isSelected) CreateBlue else Color(0xFFE2E8F0)
-                        ),
-                        shadowElevation = if (isSelected) 2.dp else 0.dp
-                    ) {
-                        Column(
-                            modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 7.dp),
-                            horizontalAlignment = Alignment.CenterHorizontally,
-                            verticalArrangement = Arrangement.Center
-                        ) {
-                            AsyncImage(
-                                model = platform.iconUrl,
-                                imageLoader = imageLoader,
-                                contentDescription = "${platform.label} logo",
-                                modifier = Modifier.size(31.dp).clip(RoundedCornerShape(7.dp)),
-                                contentScale = ContentScale.Fit
-                            )
-                            Spacer(Modifier.height(4.dp))
-                            Text(
-                                platform.label,
-                                color = if (isSelected) CreateBlue else CreateInk,
-                                fontSize = 10.sp,
-                                fontWeight = if (isSelected) FontWeight.Bold else FontWeight.Medium,
-                                maxLines = 1,
-                                overflow = TextOverflow.Ellipsis,
-                                textAlign = TextAlign.Center
-                            )
-                            if (isSelected) {
-                                Text("Selected", color = CreateBlue, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                            }
-                        }
-                    }
-                }
-                repeat(3 - rowOptions.size) { Spacer(Modifier.weight(1f)) }
-            }
-        }
-    }
-}
-
-@Composable
 private fun LinkInput(
     label: String,
     value: String,
@@ -802,56 +699,6 @@ private fun LinkInput(
                 }
             }
         )
-    }
-}
-
-@Composable
-private fun FollowIcon(link: CreatorFollowLink) {
-    val normalizedName = link.name.lowercase().replace(" ", "")
-    val resolvedBrandIcon = when {
-        normalizedName.contains("youtube") -> "https://cdn.simpleicons.org/youtube/FF0033"
-        normalizedName.contains("instagram") -> "https://cdn.simpleicons.org/instagram/E4405F"
-        normalizedName.contains("facebook") -> "https://cdn.simpleicons.org/facebook/0866FF"
-        normalizedName.contains("tiktok") -> "https://cdn.simpleicons.org/tiktok/111111"
-        normalizedName == "x" || normalizedName.contains("twitter") -> "https://cdn.simpleicons.org/x/111111"
-        normalizedName.contains("linkedin") -> "https://cdn.simpleicons.org/linkedin/0A66C2"
-        normalizedName.contains("reddit") -> "https://cdn.simpleicons.org/reddit/FF4500"
-        normalizedName.contains("twitch") -> "https://cdn.simpleicons.org/twitch/9146FF"
-        normalizedName.contains("vimeo") -> "https://cdn.simpleicons.org/vimeo/1AB7EA"
-        normalizedName.contains("discord") -> "https://cdn.simpleicons.org/discord/5865F2"
-        normalizedName.contains("whatsapp") -> "https://cdn.simpleicons.org/whatsapp/25D366"
-        normalizedName.contains("telegram") -> "https://cdn.simpleicons.org/telegram/26A5E4"
-        normalizedName.contains("moj") -> "https://play-lh.googleusercontent.com/LAroFz9Kjl8wHNTUqbkoeuec6klY7D3TvbEQpzO0UioaDuoNXIBEZcRSC90hQ-ZVE2xsWY6lXMQPYSQK1kamHJg=w256-h256"
-        normalizedName.contains("josh") -> "https://play-lh.googleusercontent.com/bwv3t-90pl8B0-sgrlle2ntdBT-jaWh5Pwwe_zwNof8k8qT6DHq2AWUI3sQq8zm_Hmt6kE0GC0uQC-kxIa46DA=w256-h256"
-        else -> ""
-    }
-    val iconToShow = link.iconUrl.ifBlank { resolvedBrandIcon }
-    val fallbackColor = when (link.name.lowercase()) {
-        "youtube" -> Color(0xFFFF0033)
-        "instagram" -> Color(0xFFE4405F)
-        "facebook" -> Color(0xFF0866FF)
-        "tiktok" -> Color(0xFF111111)
-        "x" -> Color(0xFF111111)
-        "linkedin" -> Color(0xFF0A66C2)
-        else -> CreateBlue
-    }
-    Surface(
-        modifier = Modifier.size(29.dp),
-        shape = CircleShape,
-        color = LinkTubeAppTheme.surfaceMuted
-    ) {
-        Box(contentAlignment = Alignment.Center) {
-            if (iconToShow.startsWith("https://")) {
-                AsyncImage(
-                    model = iconToShow,
-                    contentDescription = link.name,
-                    modifier = Modifier.size(20.dp),
-                    contentScale = ContentScale.Fit
-                )
-            } else {
-                Text(link.name.take(1).uppercase(), color = fallbackColor, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
-            }
-        }
     }
 }
 
