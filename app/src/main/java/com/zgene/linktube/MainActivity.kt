@@ -5095,7 +5095,6 @@ private fun YouTubeShortFeedPage(
                     )
                 }
             }
-            }
         }
     }
 }
