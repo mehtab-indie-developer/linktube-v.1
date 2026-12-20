@@ -302,11 +302,6 @@ private fun LinkTubeEmbeddedWebPlayer(
         WebView(activity ?: context).apply {
             tag = target.key
             setBackgroundColor(android.graphics.Color.BLACK)
-            if (onVerticalSwipe != null) {
-                attachVerticalSwipeNavigation(this) { direction ->
-                    latestVerticalSwipeCallback.value?.invoke(direction)
-                }
-            }
             isVerticalScrollBarEnabled = false
             isHorizontalScrollBarEnabled = false
             overScrollMode = View.OVER_SCROLL_NEVER
@@ -495,7 +490,32 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    DisposableEffect(webView, decorView, target.key) {
+    // A separate transparent Android view sits above the YouTube WebView.
+    // It consumes every touch so the embedded video never receives taps.
+    val gestureOverlay = remember(webView, decorView, onVerticalSwipe != null) {
+        if (onVerticalSwipe == null || decorView == null) {
+            null
+        } else {
+            android.widget.FrameLayout(context).apply {
+                setBackgroundColor(android.graphics.Color.TRANSPARENT)
+                isClickable = true
+                isFocusable = false
+                attachVerticalSwipeNavigation(this) { direction ->
+                    latestVerticalSwipeCallback.value?.invoke(direction)
+                }
+            }
+        }
+    }
+
+    LaunchedEffect(gestureOverlay, isFullscreen.value, playerBounds.value) {
+        gestureOverlay?.visibility = when {
+            isFullscreen.value -> View.GONE
+            playerBounds.value == null -> View.INVISIBLE
+            else -> View.VISIBLE
+        }
+    }
+
+    DisposableEffect(webView, decorView, target.key, gestureOverlay) {
         val layoutListener = object : View.OnLayoutChangeListener {
             override fun onLayoutChange(
                 view: View,
@@ -526,6 +546,17 @@ private fun LinkTubeEmbeddedWebPlayer(
             )
             webView.bringToFront()
             webView.visibility = View.INVISIBLE
+
+            gestureOverlay?.let { overlay ->
+                (overlay.parent as? ViewGroup)?.removeView(overlay)
+                decorView.addView(
+                    overlay,
+                    android.widget.FrameLayout.LayoutParams(1, 1)
+                )
+                overlay.visibility = View.INVISIBLE
+                overlay.bringToFront()
+            }
+
             webViewState.value = webView
             webView.addOnLayoutChangeListener(layoutListener)
             webView.post {
@@ -538,6 +569,23 @@ private fun LinkTubeEmbeddedWebPlayer(
                     }
                     webView.translationX = bounds.left.toFloat()
                     webView.translationY = bounds.top.toFloat()
+
+                    gestureOverlay?.takeIf { it.parent === decor }?.let { overlay ->
+                        val overlayParams = overlay.layoutParams
+                        if (overlayParams != null &&
+                            (overlayParams.width != bounds.width() || overlayParams.height != bounds.height())
+                        ) {
+                            overlayParams.width = bounds.width()
+                            overlayParams.height = bounds.height()
+                            overlay.layoutParams = overlayParams
+                        }
+                        overlay.translationX = bounds.left.toFloat()
+                        overlay.translationY = bounds.top.toFloat()
+                        if (!isFullscreen.value) {
+                            overlay.visibility = View.VISIBLE
+                            overlay.bringToFront()
+                        }
+                    }
                 }
                 if (!targetLoadStarted.value && webView.width > 1 && webView.height > 1) {
                     webView.removeOnLayoutChangeListener(layoutListener)
@@ -557,6 +605,7 @@ private fun LinkTubeEmbeddedWebPlayer(
             fullscreenCallback.value?.onCustomViewHidden()
             fullscreenView.value = null
             fullscreenCallback.value = null
+            (gestureOverlay?.parent as? ViewGroup)?.removeView(gestureOverlay)
             (webView.parent as? ViewGroup)?.removeView(webView)
             runCatching { webView.stopLoading() }
             runCatching { webView.loadUrl("about:blank") }
@@ -589,6 +638,22 @@ private fun LinkTubeEmbeddedWebPlayer(
                         }
                         webView.translationX = left.toFloat()
                         webView.translationY = top.toFloat()
+                    }
+                    gestureOverlay?.takeIf { it.parent === decor }?.let { overlay ->
+                        val overlayParams = overlay.layoutParams
+                        if (overlayParams != null &&
+                            (overlayParams.width != width || overlayParams.height != height)
+                        ) {
+                            overlayParams.width = width
+                            overlayParams.height = height
+                            overlay.layoutParams = overlayParams
+                        }
+                        overlay.translationX = left.toFloat()
+                        overlay.translationY = top.toFloat()
+                        if (!isFullscreen.value) {
+                            overlay.visibility = View.VISIBLE
+                            overlay.bringToFront()
+                        }
                     }
                 }
             }
