@@ -424,7 +424,7 @@ internal fun LinkTubeCreatorStudioScreen(
                             "Choose another date range to see your saved uploads."
                         },
                         action = if (content.isEmpty()) "Publish your first video" else "Show all uploads",
-                        onAction = if (content.isEmpty()) onCreate else { { selectedRangeState.value = "All" } }
+                        onAction = if (content.isEmpty()) onCreate else { selectedRangeState.value = "All" }
                     )
                 }
             } else {
