@@ -3520,10 +3520,10 @@ private fun LinkTubeVideoWatchScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("More from ${video.creator}", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(modifier = Modifier.width(6.dp))
-                    Text("${creatorVideos.take(5).size} videos", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Text("${creatorVideos.take(2).size} videos", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
                 Spacer(modifier = Modifier.height(9.dp))
-                creatorVideos.take(5).forEach { related ->
+                creatorVideos.take(2).forEach { related ->
                     LinkTubeVideoCard(
                         video = related,
                         availablePlatforms = availablePlatforms,
