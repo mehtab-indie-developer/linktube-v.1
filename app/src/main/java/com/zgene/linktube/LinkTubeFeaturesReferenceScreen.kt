@@ -128,7 +128,7 @@ internal fun LinkTubeFeaturesReferenceScreen(
                                     modifier = Modifier.fillMaxSize().padding(12.dp),
                                     verticalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Surface(shape = RoundedCornerShape(11.dp), color = Color(0xFFEAF0FF)) {
+                                    Surface(shape = RoundedCornerShape(11.dp), color = LinkTubeAppTheme.selectedSurface) {
                                         Box(modifier = Modifier.size(38.dp), contentAlignment = Alignment.Center) {
                                             Icon(feature.third, contentDescription = feature.first, tint = CreatorBlue, modifier = Modifier.size(22.dp))
                                         }
