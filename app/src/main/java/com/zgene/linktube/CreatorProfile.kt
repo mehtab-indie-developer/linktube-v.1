@@ -161,7 +161,9 @@ internal data class LinkTubeProfileBundle(
     val profile: LinkTubeProfile? = null,
     val links: List<LinkTubeSocialLink> = emptyList(),
     val modules: List<LinkTubeProfileModule> = emptyList(),
-    val products: List<LinkTubeShopProduct> = emptyList()
+    val products: List<LinkTubeShopProduct> = emptyList(),
+    val publishedVideos: List<DemoVideo> = emptyList(),
+    val publishedShorts: List<DemoVideo> = emptyList()
 )
 
 private fun JsonObject.stringValue(key: String): String =
@@ -226,6 +228,52 @@ internal object LinkTubeProfileStore {
             .filter { it.isVisible }
             .sortedBy { it.sortOrder }
 
+        // Profile Videos and Shorts come from the same creator_content rows that Create publishes.
+        // This query is scoped to the signed-in creator and only displays public publications.
+        val creatorName = profileJson?.stringValue("channel_name")
+            ?.takeIf { it.isNotBlank() } ?: "LinkTube Creator"
+        val publishedContent = client.from("creator_content")
+            .select {
+                filter {
+                    eq("creator_id", userId)
+                    eq("visibility", "public")
+                }
+            }
+            .decodeList<JsonObject>()
+            .sortedByDescending { it.stringValue("created_at") }
+            .mapNotNull { item ->
+                val contentCode = item.stringValue("content_code").trim()
+                    .takeIf { it.isNotBlank() } ?: return@mapNotNull null
+                val sourceUrl = item.nullableStringValue("source_url")
+                    ?: item.nullableStringValue("media_url")
+                    ?: return@mapNotNull null
+                val contentType = item.stringValue("content_type").lowercase()
+                if (contentType != "video" && contentType != "shot") return@mapNotNull null
+
+                val isShot = contentType == "shot"
+                DemoVideo(
+                    id = contentCode.hashCode(),
+                    creator = creatorName,
+                    title = item.stringValue("title"),
+                    views = "",
+                    age = "",
+                    category = if (isShot) "Creator Shorts" else "Creator Uploads",
+                    source = item.stringValue("source_platform").ifBlank { "YouTube" },
+                    duration = "",
+                    live = false,
+                    first = Color(0xFF1B4B42),
+                    second = Color(0xFF4B9E77),
+                    thumbnail = R.drawable.home_featured,
+                    avatar = R.drawable.short_creator,
+                    ratingVotes = listOf(0, 0, 0, 0, 0),
+                    connectedPlatforms = listOf("YouTube"),
+                    contentUrl = sourceUrl,
+                    aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
+                    contentCodeOverride = contentCode,
+                    description = item.stringValue("description")
+                )
+            }
+
         val profile = profileJson?.let {
             LinkTubeProfile(
                 id = it.stringValue("id"),
@@ -240,7 +288,14 @@ internal object LinkTubeProfileStore {
             )
         }
 
-        return LinkTubeProfileBundle(profile, links, modules, products)
+        return LinkTubeProfileBundle(
+            profile = profile,
+            links = links,
+            modules = modules,
+            products = products,
+            publishedVideos = publishedContent.filterNot { it.isShortForm },
+            publishedShorts = publishedContent.filter { it.isShortForm }
+        )
     }
 
     suspend fun saveProfile(
@@ -670,7 +725,10 @@ private fun CreatorPlatformToken(platform: String, connected: Boolean) {
 @Composable
 internal fun LinkTubeCreatorUniverseScreen(
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
-    products: List<LinkTubeShopProduct>, onBack: () -> Unit, onEditProfile: () -> Unit,
+    products: List<LinkTubeShopProduct>, publishedVideos: List<DemoVideo>,
+    publishedShorts: List<DemoVideo>, availablePlatforms: List<LinkTubePlatform>,
+    onPlatformClick: (LinkTubePlatform) -> Unit, onOpenVideo: (DemoVideo) -> Unit,
+    onBack: () -> Unit, onEditProfile: () -> Unit,
     onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit,
     totalViews: Long? = profile.totalViews
 ) {
@@ -901,11 +959,33 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 "Videos" -> {
                     ProfileLightSectionHeading("Videos")
-                    ProfileLightEmptyCard("Your YouTube videos will appear here.")
+                    if (publishedVideos.isEmpty()) {
+                        ProfileLightEmptyCard("Your YouTube videos will appear here.")
+                    } else {
+                        publishedVideos.forEach { video ->
+                            LinkTubeVideoCard(
+                                video = video,
+                                availablePlatforms = availablePlatforms,
+                                onPlatformClick = onPlatformClick,
+                                onVideoClick = onOpenVideo
+                            )
+                        }
+                    }
                 }
                 "Shorts" -> {
                     ProfileLightSectionHeading("Shorts")
-                    ProfileLightEmptyCard("Your YouTube Shorts will appear here.")
+                    if (publishedShorts.isEmpty()) {
+                        ProfileLightEmptyCard("Your YouTube Shorts will appear here.")
+                    } else {
+                        publishedShorts.forEach { video ->
+                            LinkTubeVideoCard(
+                                video = video,
+                                availablePlatforms = availablePlatforms,
+                                onPlatformClick = onPlatformClick,
+                                onVideoClick = onOpenVideo
+                            )
+                        }
+                    }
                 }
                 "About" -> {
                     ProfileLightSectionHeading("About")
