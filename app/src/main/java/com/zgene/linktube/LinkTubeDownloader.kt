@@ -100,6 +100,7 @@ private data class LinkTubeDownloadSnapshot(
 @Composable
 internal fun LinkTubeDownloaderScreen() {
     val context = LocalContext.current
+    val activity = remember(context) { context.linkTubeActivity() }
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
     var pageStatus by remember { mutableStateOf("Paste a direct media URL or check a page that exposes a downloadable HTML5 video source.") }
@@ -113,7 +114,7 @@ internal fun LinkTubeDownloaderScreen() {
 
     fun addCandidate(candidate: LinkTubeMediaCandidate) {
         val normalized = normalizeLinkTubeMediaUrl(candidate.url) ?: return
-        if (!isDownloadableDirectMedia(normalized, candidate.mimeType)) return
+        if (!isDownloadableDirectMedia(normalized, candidate.mimeType, candidate.displayName)) return
         val index = candidates.indexOfFirst { it.url == normalized }
         if (index >= 0) {
             val old = candidates[index]
@@ -131,7 +132,7 @@ internal fun LinkTubeDownloaderScreen() {
         pageStatus = if (candidates.size > 1) {
             "${candidates.size} accessible media sources found. Choose the quality you want."
         } else {
-            "A direct media file is available. Choose it below to download."
+            "A direct media file is available. Tap WATCH TO DOWNLOAD below."
         }
     }
 
@@ -304,6 +305,10 @@ internal fun LinkTubeDownloaderScreen() {
                     val normalized = normalizeLinkTubeMediaUrl(address)
                     if (normalized == null) {
                         pageStatus = "Enter a valid public HTTP or HTTPS URL."
+                    } else if (isYouTubePageUrl(normalized)) {
+                        candidates.clear()
+                        selectedUrl = null
+                        pageStatus = "YouTube does not expose a direct downloadable media file here. Open this video in YouTube and use its official Download option when available. LinkTube can download public direct MP4/WebM files you have permission to save."
                     } else {
                         candidates.clear()
                         selectedUrl = null
@@ -331,6 +336,8 @@ internal fun LinkTubeDownloaderScreen() {
                     val normalized = normalizeLinkTubeMediaUrl(address)
                     if (normalized == null) {
                         pageStatus = "Enter a valid public HTTP or HTTPS URL."
+                    } else if (isYouTubePageUrl(normalized)) {
+                        pageStatus = "YouTube downloads must use YouTube’s own Download feature when offered. Protected YouTube streams are not extracted by LinkTube."
                     } else {
                         candidates.clear()
                         selectedUrl = null
@@ -341,6 +348,52 @@ internal fun LinkTubeDownloaderScreen() {
                 modifier = Modifier.weight(1f),
                 shape = RoundedCornerShape(10.dp)
             ) { Text("OPEN PAGE", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
+        }
+
+        Button(
+            enabled = activeDownloadId == null,
+            onClick = {
+                val candidate = selectedCandidate
+                if (candidate == null) {
+                    pageStatus = if (isYouTubePageUrl(address)) {
+                        "YouTube does not provide a direct media file to this downloader. Use YouTube’s official Download option when available."
+                    } else {
+                        "Paste a public direct MP4/WebM link and tap CHECK LINK first, or open a page that exposes a direct HTML5 video source."
+                    }
+                    return@Button
+                }
+                val host = activity
+                if (host == null) {
+                    pageStatus = "Could not open the rewarded download action. Try again from the app screen."
+                    return@Button
+                }
+                pageStatus = "Preparing download…"
+                val started = LinkTubeAds.showRewarded(
+                    host,
+                    onRewardEarned = { _, _ ->
+                        val id = enqueueLinkTubeDownload(context, candidate) { message ->
+                            pageStatus = message
+                        }
+                        if (id != null) {
+                            activeDownloadId = id
+                            downloadProgress = 0f
+                            downloadLabel = candidate.displayName ?: candidate.qualityLabel
+                            pageStatus = "Download added to Android’s download queue."
+                        }
+                    },
+                    onDismissedWithoutReward = {
+                        pageStatus = "Reward not completed. Download was not started."
+                    }
+                )
+                if (!started) {
+                    pageStatus = "Rewarded ad is loading. Tap WATCH TO DOWNLOAD again when it is ready."
+                }
+            },
+            modifier = Modifier.fillMaxWidth().height(52.dp),
+            shape = RoundedCornerShape(12.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
+        ) {
+            Text("▶  WATCH TO DOWNLOAD", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
 
         Surface(color = DownloaderPanel, shape = RoundedCornerShape(12.dp)) {
@@ -386,24 +439,49 @@ internal fun LinkTubeDownloaderScreen() {
         }
 
         Button(
-            enabled = selectedCandidate != null && activeDownloadId == null,
+            enabled = activeDownloadId == null,
             onClick = {
-                val candidate = selectedCandidate ?: return@Button
-                val id = enqueueLinkTubeDownload(context, candidate) { message ->
-                    pageStatus = message
+                val candidate = selectedCandidate
+                if (candidate == null) {
+                    pageStatus = if (isYouTubePageUrl(address)) {
+                        "YouTube does not provide a direct media file to this downloader. Use YouTube’s official Download option when available."
+                    } else {
+                        "Paste a public direct MP4/WebM link and tap CHECK LINK first, or open a page that exposes a direct HTML5 video source."
+                    }
+                    return@Button
                 }
-                if (id != null) {
-                    activeDownloadId = id
-                    downloadProgress = 0f
-                    downloadLabel = candidate.displayName ?: candidate.qualityLabel
-                    pageStatus = "Download added to Android's download queue."
+                val host = activity
+                if (host == null) {
+                    pageStatus = "Could not open the rewarded download action. Try again from the app screen."
+                    return@Button
+                }
+                pageStatus = "Preparing download…"
+                val started = LinkTubeAds.showRewarded(
+                    host,
+                    onRewardEarned = { _, _ ->
+                        val id = enqueueLinkTubeDownload(context, candidate) { message ->
+                            pageStatus = message
+                        }
+                        if (id != null) {
+                            activeDownloadId = id
+                            downloadProgress = 0f
+                            downloadLabel = candidate.displayName ?: candidate.qualityLabel
+                            pageStatus = "Download added to Android’s download queue."
+                        }
+                    },
+                    onDismissedWithoutReward = {
+                        pageStatus = "Reward not completed. Download was not started."
+                    }
+                )
+                if (!started) {
+                    pageStatus = "Rewarded ad is loading. Tap WATCH TO DOWNLOAD again when it is ready."
                 }
             },
-            modifier = Modifier.fillMaxWidth().height(50.dp),
+            modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
         ) {
-            Text("⬇  DOWNLOAD VIDEO", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
+            Text("▶  WATCH TO DOWNLOAD", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
 
         if (activeDownloadId != null || downloadProgress >= 1f) {
@@ -560,44 +638,73 @@ private fun normalizeLinkTubeMediaUrl(value: String): String? {
     }.getOrNull()
 }
 
-private fun isDownloadableDirectMedia(value: String, mimeType: String = ""): Boolean {
+private fun isYouTubePageUrl(value: String): Boolean {
+    val host = runCatching { Uri.parse(value).host.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
+    return host == "youtu.be" ||
+        host == "youtube.com" ||
+        host.endsWith(".youtube.com") ||
+        host == "youtube-nocookie.com" ||
+        host.endsWith(".youtube-nocookie.com")
+}
+
+private fun isDownloadableDirectMedia(
+    value: String,
+    mimeType: String = "",
+    displayName: String? = null
+): Boolean {
+    if (isYouTubePageUrl(value)) return false
     val path = runCatching { Uri.parse(value).path.orEmpty().lowercase(Locale.ROOT) }.getOrDefault("")
     if (path.endsWith(".m3u8") || path.endsWith(".mpd") || path.endsWith(".ts")) return false
     val extension = listOf(
         ".mp4", ".m4v", ".mov", ".webm", ".3gp",
         ".mp3", ".m4a", ".aac", ".wav", ".ogg", ".flac"
-    ).any { path.endsWith(it) }
+    ).any { path.endsWith(it) || displayName.orEmpty().lowercase(Locale.ROOT).endsWith(it) }
     val mime = mimeType.substringBefore(';').trim().lowercase(Locale.ROOT)
+    if (mime.contains("mpegurl") || mime.contains("dash+xml")) return false
     return extension || mime.startsWith("video/") || mime.startsWith("audio/")
 }
 
 private fun probeDirectMediaUrl(value: String): LinkTubeMediaCandidate? {
-    var connection: HttpURLConnection? = null
-    return try {
-        connection = (URL(value).openConnection() as HttpURLConnection).apply {
-            requestMethod = "HEAD"
-            instanceFollowRedirects = true
-            connectTimeout = 9000
-            readTimeout = 9000
-            setRequestProperty("User-Agent", "LinkTube Android")
+    if (isYouTubePageUrl(value)) return null
+
+    fun probe(method: String): LinkTubeMediaCandidate? {
+        val connection = (URL(value).openConnection() as HttpURLConnection)
+        return try {
+            connection.requestMethod = method
+            connection.instanceFollowRedirects = true
+            connection.connectTimeout = 9000
+            connection.readTimeout = 9000
+            connection.setRequestProperty("User-Agent", "LinkTube Android")
+            connection.setRequestProperty("Accept", "video/*,audio/*,application/octet-stream;q=0.9,*/*;q=0.5")
+            if (method == "GET") connection.setRequestProperty("Range", "bytes=0-0")
+
+            val response = connection.responseCode
+            val type = connection.contentType.orEmpty()
+            val finalUrl = connection.url.toString()
+            val disposition = connection.getHeaderField("Content-Disposition")
+            val filename = disposition
+                ?.substringAfter("filename=", "")
+                ?.substringBefore(';')
+                ?.trim()
+                ?.trim('"')
+                ?.takeIf { it.isNotBlank() }
+
+            if (response in 200..299 && isDownloadableDirectMedia(finalUrl, type, filename)) {
+                LinkTubeMediaCandidate(
+                    url = finalUrl,
+                    mimeType = type.substringBefore(';').ifBlank { "Direct media file" },
+                    displayName = filename
+                )
+            } else null
+        } catch (_: Throwable) {
+            null
+        } finally {
+            connection.disconnect()
         }
-        val response = connection.responseCode
-        val type = connection.contentType.orEmpty()
-        if (response in 200..299 && isDownloadableDirectMedia(connection.url.toString(), type)) {
-            LinkTubeMediaCandidate(
-                url = connection.url.toString(),
-                mimeType = type.substringBefore(';').ifBlank { "Direct media file" },
-                displayName = connection.getHeaderField("Content-Disposition")
-                    ?.substringAfter("filename=", "")
-                    ?.trim('"')
-                    ?.takeIf { it.isNotBlank() }
-            )
-        } else null
-    } catch (_: Throwable) {
-        null
-    } finally {
-        connection?.disconnect()
     }
+
+    // Some hosts reject HEAD; retry with a one-byte Range GET without reading the file.
+    return probe("HEAD") ?: probe("GET")
 }
 
 private fun enqueueLinkTubeDownload(
@@ -606,7 +713,7 @@ private fun enqueueLinkTubeDownload(
     report: (String) -> Unit
 ): Long? {
     val normalized = normalizeLinkTubeMediaUrl(candidate.url)
-    if (normalized == null || !isDownloadableDirectMedia(normalized, candidate.mimeType)) {
+    if (normalized == null || !isDownloadableDirectMedia(normalized, candidate.mimeType, candidate.displayName)) {
         report("The selected source is not a supported direct media file.")
         return null
     }
