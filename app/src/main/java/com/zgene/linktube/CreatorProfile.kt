@@ -6,6 +6,10 @@ import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
@@ -585,6 +589,15 @@ internal fun LinkTubeCreatorUniverseScreen(
     var selectedBanner by remember(profile.id) {
         mutableStateOf(bannerPreferences.getInt(profile.id, 0).coerceIn(0, 4))
     }
+    val premiumBannerPhase by rememberInfiniteTransition(label = "profile-pro-banners").animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600),
+            repeatMode = RepeatMode.Reverse
+        ),
+        label = "premium-banner-motion"
+    )
     var showBannerPicker by remember { mutableStateOf(false) }
     var showProBannerMessage by remember { mutableStateOf(false) }
     var selectedSection by remember { mutableStateOf("Profile") }
@@ -887,7 +900,8 @@ internal fun LinkTubeCreatorUniverseScreen(
                                             if (selectedBanner == bannerIndex) UniverseBlue else Color(0xFFE0E6EF)
                                         )
                                     ) {
-                                        Box(Modifier.fillMaxSize().background(profileBannerBrush(bannerIndex)), contentAlignment = Alignment.Center) {
+                                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                                            ProfileBannerSwatch(bannerIndex, premiumBannerPhase)
                                             Text(
                                                 if (locked) "PRO" else "B${bannerIndex + 1}",
                                                 color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold
@@ -902,6 +916,33 @@ internal fun LinkTubeCreatorUniverseScreen(
             }
             Spacer(Modifier.height(10.dp))
         }
+    }
+}
+
+@Composable
+private fun ProfileBannerSwatch(index: Int, phase: Float) {
+    if (index < 5) {
+        Box(Modifier.fillMaxSize().background(profileBannerBrush(index)))
+    } else {
+        val palette = listOf(
+            Color(0xFF173B6D), Color(0xFF9B2940), Color(0xFF245C68), Color(0xFF594477),
+            Color(0xFF304B83), Color(0xFFB05A32), Color(0xFF176B63), Color(0xFF503B8D),
+            Color(0xFF27364F), Color(0xFF9C4771), Color(0xFF1E6689), Color(0xFF76552A)
+        )
+        val colors = listOf(
+            palette[(index * 3) % palette.size],
+            palette[(index * 7 + 4) % palette.size],
+            palette[(index * 5 + 9) % palette.size]
+        )
+        Box(
+            Modifier.fillMaxSize().background(
+                Brush.linearGradient(
+                    colors = colors,
+                    start = androidx.compose.ui.geometry.Offset(-100f + phase * 120f, 0f),
+                    end = androidx.compose.ui.geometry.Offset(140f + phase * 220f, 95f)
+                )
+            )
+        )
     }
 }
 
@@ -983,18 +1024,23 @@ private fun CreatorSocialBadge(platform: String, onClick: () -> Unit) {
         "YouTube" -> "▶" to Color(0xFFE50920)
         "Instagram" -> "◎" to Color(0xFFD76DAD)
         "Facebook" -> "f" to Color(0xFF3478E5)
-        "TikTok" -> "♪" to Color(0xFF63D8D4)
-        "X" -> "X" to Color.White
+        "TikTok" -> "♪" to Color(0xFF252D3D)
+        "X" -> "X" to Color(0xFF252D3D)
         "LinkedIn" -> "in" to Color(0xFF3E9BE8)
-        "Twitch" -> "T" to Color(0xFF9B7AF0)
-        "Discord" -> "◉" to Color(0xFF7289DA)
-        else -> platform.take(1) to Color.White
+        "Twitch" -> "T" to Color(0xFF7952B3)
+        "Discord" -> "◉" to Color(0xFF5865F2)
+        else -> platform.take(1) to UniverseBlue
     }
-    Surface(shape = CircleShape, color = Color.White.copy(alpha = 0.09f), border = BorderStroke(1.dp, tint.copy(alpha = 0.38f)), modifier = Modifier.clickable(onClick = onClick)) {
+    Surface(
+        shape = RoundedCornerShape(10.dp),
+        color = Color.White,
+        border = BorderStroke(1.dp, Color(0xFFE2E8F1)),
+        modifier = Modifier.clickable(onClick = onClick)
+    ) {
         Row(Modifier.padding(horizontal = 11.dp, vertical = 8.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(initial, color = tint, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.width(5.dp))
-            Text(platform, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(platform, color = UniverseInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
         }
     }
 }
