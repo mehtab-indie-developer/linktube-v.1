@@ -1663,25 +1663,29 @@ private fun LinkTubeRoot() {
 
                 // The YouTube launcher is shown only on Home and performs one short bounce every five seconds.
                 if (browserPlatform == null && activeTab == "Home") {
-                    val youtubeBounceY by rememberInfiniteTransition(label = "youtubeLauncherBounce")
-                        .animateFloat(
-                            initialValue = 0f,
-                            targetValue = 0f,
-                            animationSpec = infiniteRepeatable(
-                                animation = keyframes {
-                                    durationMillis = 5000
-                                    0f at 0
-                                    0f at 4300
-                                    -16f at 4440 with FastOutSlowInEasing
-                                    0f at 4590 with FastOutSlowInEasing
-                                    -7f at 4720 with FastOutSlowInEasing
-                                    0f at 4860 with FastOutSlowInEasing
-                                    0f at 5000
-                                },
-                                repeatMode = RepeatMode.Restart
-                            ),
-                            label = "youtubeLauncherBounceY"
-                        )
+                    val youtubeBounceY = remember { Animatable(0f) }
+                    LaunchedEffect(Unit) {
+                        while (true) {
+                            delay(4300)
+                            youtubeBounceY.animateTo(
+                                targetValue = -16f,
+                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                            )
+                            youtubeBounceY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 150, easing = FastOutSlowInEasing)
+                            )
+                            youtubeBounceY.animateTo(
+                                targetValue = -7f,
+                                animationSpec = tween(durationMillis = 130, easing = FastOutSlowInEasing)
+                            )
+                            youtubeBounceY.animateTo(
+                                targetValue = 0f,
+                                animationSpec = tween(durationMillis = 140, easing = FastOutSlowInEasing)
+                            )
+                            delay(140)
+                        }
+                    }
                     Box(modifier = Modifier.fillMaxSize()) {
                         Column(
                             modifier = Modifier
