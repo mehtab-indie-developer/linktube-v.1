@@ -1772,33 +1772,64 @@ private fun LinkTubeRoot() {
 @Composable
 internal fun LinkTubeOfficialLogo(
     modifier: Modifier = Modifier,
-    cornerRadiusDp: Float = 13f
+    cornerRadiusDp: Float = 10f,
+    wordColor: Color? = null
 ) {
-    AndroidView(
-        factory = { context ->
-            ImageView(context).apply {
-                scaleType = ImageView.ScaleType.FIT_CENTER
-                contentDescription = "Official LinkTube logo"
+    BoxWithConstraints(modifier = modifier) {
+        val iconSize = maxHeight * 0.82f
+        val wordSize = (maxHeight.value * 0.45f).coerceIn(15f, 50f).sp
+        Row(
+            modifier = Modifier.fillMaxSize(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(maxHeight * 0.10f)
+        ) {
+            AndroidView(
+                factory = { context ->
+                    ImageView(context).apply {
+                        scaleType = ImageView.ScaleType.FIT_CENTER
+                        contentDescription = "LinkTube logo mark"
 
-                // Round only the rendered image boundary. Keep the original LinkTube artwork intact.
-                val radiusPx = cornerRadiusDp * resources.displayMetrics.density
-                background = GradientDrawable().apply {
-                    shape = GradientDrawable.RECTANGLE
-                    setColor(android.graphics.Color.TRANSPARENT)
-                    cornerRadius = radiusPx
-                }
-                outlineProvider = ViewOutlineProvider.BACKGROUND
-                clipToOutline = true
+                        // Keep the original, known-good LinkTube symbol and clip its visible
+                        // boundary with rounded corners. This does not alter the artwork file.
+                        val radiusPx = cornerRadiusDp * resources.displayMetrics.density
+                        background = GradientDrawable().apply {
+                            shape = GradientDrawable.RECTANGLE
+                            setColor(android.graphics.Color.TRANSPARENT)
+                            cornerRadius = radiusPx
+                        }
+                        outlineProvider = ViewOutlineProvider.BACKGROUND
+                        clipToOutline = true
 
-                val logoDrawable = context.getDrawable(R.drawable.linktube_official_logo)
-                if (logoDrawable != null) {
-                    setImageDrawable(logoDrawable)
-                    (logoDrawable as? android.graphics.drawable.Animatable)?.start()
-                }
+                        val logoDrawable = context.getDrawable(R.drawable.linktube_mark)
+                        if (logoDrawable != null) {
+                            setImageDrawable(logoDrawable)
+                            (logoDrawable as? android.graphics.drawable.Animatable)?.start()
+                        }
+                    }
+                },
+                modifier = Modifier.size(iconSize).clip(RoundedCornerShape(cornerRadiusDp.dp))
+            )
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(0.dp)
+            ) {
+                Text(
+                    "Link",
+                    color = wordColor ?: LinkRed,
+                    fontSize = wordSize,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
+                Text(
+                    "Tube",
+                    color = wordColor ?: LinkBlue,
+                    fontSize = wordSize,
+                    fontWeight = FontWeight.ExtraBold,
+                    maxLines = 1
+                )
             }
-        },
-        modifier = modifier.clip(RoundedCornerShape(cornerRadiusDp.dp))
-    )
+        }
+    }
 }
 
 @Composable
@@ -1829,7 +1860,8 @@ private fun LinkTubeIntro() {
                         scaleX = logoScale.value
                         scaleY = logoScale.value
                     },
-                cornerRadiusDp = 25f
+                cornerRadiusDp = 17f,
+                wordColor = Color.White
             )
             Spacer(modifier = Modifier.height(14.dp))
             AnimatedVisibility(
