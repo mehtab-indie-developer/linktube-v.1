@@ -2674,19 +2674,24 @@ private fun LinkTubeCompactHomeVideoCard(
                 // Keep the existing provider logos and their tap actions above the frame.
                 Row(
                     modifier = Modifier.fillMaxWidth().height(19.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    video.connectedPlatforms
-                        .mapNotNull { name ->
-                            availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                        }
-                        .forEach { platform ->
-                            LinkTubeHomePlatformIcon(
-                                platform = platform,
-                                onClick = { onPlatformClick(platform) }
-                            )
-                        }
+                    Row(
+                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
+                        horizontalArrangement = Arrangement.spacedBy(3.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        video.connectedPlatforms
+                            .mapNotNull { name ->
+                                availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                            }
+                            .forEach { platform ->
+                                LinkTubeHomePlatformIcon(
+                                    platform = platform,
+                                    onClick = { onPlatformClick(platform) }
+                                )
+                            }
+                    }
                 }
             }
 
