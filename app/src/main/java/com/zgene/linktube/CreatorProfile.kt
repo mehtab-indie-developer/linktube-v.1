@@ -631,9 +631,10 @@ internal fun LinkTubeCreatorUniverseScreen(
                 Image(
                     painter = painterResource(R.drawable.linktube_wordmark),
                     contentDescription = "LinkTube",
-                    modifier = Modifier.width(132.dp).height(38.dp).weight(1f),
+                    modifier = Modifier.width(158.dp).height(42.dp),
                     contentScale = ContentScale.Fit
                 )
+                Spacer(Modifier.weight(1f))
                 IconButton(onClick = onEditProfile) {
                     Icon(Icons.Filled.Edit, "Edit profile", tint = UniverseBlue)
                 }
@@ -645,12 +646,12 @@ internal fun LinkTubeCreatorUniverseScreen(
                     .clickable { showBannerPicker = !showBannerPicker },
                 contentAlignment = Alignment.Center
             ) {
-                Box(
-                    Modifier.size(44.dp).clip(RoundedCornerShape(13.dp)).background(UniverseRed),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("▶", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.Black)
-                }
+                Image(
+                    painter = painterResource(R.drawable.linktube_logo),
+                    contentDescription = "LinkTube logo",
+                    modifier = Modifier.size(44.dp),
+                    contentScale = ContentScale.Fit
+                )
                 Surface(
                     Modifier.align(Alignment.BottomEnd).padding(8.dp),
                     shape = RoundedCornerShape(9.dp),
