@@ -112,7 +112,6 @@ internal fun LinkTubeDownloaderScreen() {
     var pageStatus by remember { mutableStateOf("Paste a direct media URL or check a page that exposes a downloadable HTML5 video source.") }
     var working by remember { mutableStateOf(false) }
     var activeDownloadId by remember { mutableStateOf<Long?>(null) }
-    var rewardFlowActive by remember { mutableStateOf(false) }
     var downloadProgress by remember { mutableStateOf(0f) }
     var downloadLabel by remember { mutableStateOf("") }
     var history by remember { mutableStateOf(emptyList<String>()) }
@@ -445,7 +444,7 @@ internal fun LinkTubeDownloaderScreen() {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("VIDEO DOWNLOADER", color = Color(0xFF65B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
             Text("Save accessible videos", color = DownloaderText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Choose a detected source, watch the rewarded ad, then the download starts.", color = DownloaderMuted, fontSize = 12.sp)
+            Text("Download starts in the background. An ad appears while it downloads; progress is shown when you return.", color = DownloaderMuted, fontSize = 12.sp)
         }
 
         OutlinedTextField(
@@ -503,53 +502,42 @@ internal fun LinkTubeDownloaderScreen() {
         }
 
         Button(
-            enabled = selectedCandidate != null && activeDownloadId == null && !rewardFlowActive,
+            enabled = selectedCandidate != null && activeDownloadId == null,
             onClick = {
                 val candidate = selectedCandidate ?: return@Button
-                val hostActivity = context.findLinkTubeActivity()
-                if (hostActivity == null) {
-                    pageStatus = "Could not open the rewarded ad from this screen. Reopen the downloader and try again."
-                    return@Button
-                }
 
-                rewardFlowActive = true
-                pageStatus = "Watch the rewarded ad to unlock this download."
-                val adStarted = LinkTubeAds.showRewardedAndWaitForDismissal(
-                    activity = hostActivity,
-                    onCompleted = {
-                        rewardFlowActive = false
-                        val id = enqueueLinkTubeDownload(context, candidate) { message ->
-                            pageStatus = message
+                // Start DownloadManager first. The ad covers the app while this runs.
+                val id = enqueueLinkTubeDownload(context, candidate) { message ->
+                    pageStatus = message
+                }
+                if (id != null) {
+                    activeDownloadId = id
+                    downloadProgress = 0f
+                    downloadLabel = candidate.displayName ?: candidate.qualityLabel
+                    pageStatus = "Download started in the background. Showing ad…"
+
+                    val hostActivity = context.findLinkTubeActivity()
+                    if (hostActivity != null) {
+                        val adShown = LinkTubeAds.showInterstitialAfterDownload(hostActivity) {
+                            pageStatus = if (downloadProgress >= 1f) {
+                                "Downloaded successfully. Saved in Downloads/LinkTube."
+                            } else {
+                                "Ad closed. Your download is continuing in the background."
+                            }
                         }
-                        if (id != null) {
-                            activeDownloadId = id
-                            downloadProgress = 0f
-                            downloadLabel = candidate.displayName ?: candidate.qualityLabel
-                            pageStatus = "Reward earned. Download started in the background."
+                        if (!adShown) {
+                            pageStatus = "Download is running. An ad was not ready; check progress below."
                         }
-                    },
-                    onDismissedWithoutReward = {
-                        rewardFlowActive = false
-                        pageStatus = "Download locked. Watch the rewarded ad to completion to unlock it."
+                    } else {
+                        pageStatus = "Download is running in the background. Check progress below."
                     }
-                )
-                if (!adStarted) {
-                    rewardFlowActive = false
-                    pageStatus = "Rewarded ad is loading or unavailable. Try again when it is ready."
                 }
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),
             shape = RoundedCornerShape(12.dp),
             colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
         ) {
-            Text(
-                when {
-                    rewardFlowActive -> "AD IN PROGRESS…"
-                    else -> "▶  WATCH AD TO DOWNLOAD"
-                },
-                fontSize = 14.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
+            Text("⬇  DOWNLOAD VIDEO", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
         }
 
         Surface(color = DownloaderPanel, shape = RoundedCornerShape(12.dp)) {
