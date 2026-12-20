@@ -114,6 +114,7 @@ internal fun LinkTubeDownloaderScreen() {
     var activeDownloadId by remember { mutableStateOf<Long?>(null) }
     var downloadProgress by remember { mutableStateOf(0f) }
     var downloadLabel by remember { mutableStateOf("") }
+    var autoStartAfterDetection by remember { mutableStateOf(false) }
     var history by remember { mutableStateOf(emptyList<String>()) }
     val candidates = remember { mutableStateListOf<LinkTubeMediaCandidate>() }
     val probingUrls = remember { mutableSetOf<String>() }
@@ -144,12 +145,60 @@ internal fun LinkTubeDownloaderScreen() {
         }
     }
 
+    fun startDownloadWithAd(candidate: LinkTubeMediaCandidate) {
+        if (activeDownloadId != null) return
+        autoStartAfterDetection = false
+
+        // Queue the file first. The download runs independently underneath the video ad.
+        val id = enqueueLinkTubeDownload(context, candidate) { message ->
+            pageStatus = message
+        } ?: return
+        activeDownloadId = id
+        downloadProgress = 0f
+        downloadLabel = candidate.displayName ?: candidate.qualityLabel
+        pageStatus = "Download started in the background. Playing video ad…"
+
+        val hostActivity = context.findLinkTubeActivity()
+        if (hostActivity == null) {
+            pageStatus = "Download is running in the background. Return to see its progress."
+            return
+        }
+
+        val adStarted = LinkTubeAds.showRewardedAndWaitForDismissal(
+            activity = hostActivity,
+            onCompleted = {
+                pageStatus = if (downloadProgress >= 1f) {
+                    "Downloaded successfully. Saved in Downloads/LinkTube."
+                } else {
+                    "Ad finished. Your download is continuing in the background."
+                }
+            },
+            onDismissedWithoutReward = {
+                pageStatus = if (downloadProgress >= 1f) {
+                    "Downloaded successfully. Saved in Downloads/LinkTube."
+                } else {
+                    "Ad closed. Your download is continuing in the background."
+                }
+            }
+        )
+        if (!adStarted) {
+            pageStatus = "Download is running. Video ad is loading; it will not stop the download."
+        }
+    }
+
+    fun acceptDetectedCandidate(candidate: LinkTubeMediaCandidate) {
+        addCandidate(candidate)
+        if (autoStartAfterDetection && activeDownloadId == null) {
+            startDownloadWithAd(candidate)
+        }
+    }
+
     fun inspectPageCandidate(candidate: LinkTubeMediaCandidate) {
         val normalized = normalizeLinkTubeMediaUrl(candidate.url) ?: return
         if (isManifestOrSegmentUrl(normalized)) return
         val normalizedCandidate = candidate.copy(url = normalized)
         if (isDownloadableDirectMedia(normalized, candidate.mimeType, candidate.displayName)) {
-            addCandidate(normalizedCandidate)
+            acceptDetectedCandidate(normalizedCandidate)
             return
         }
         if (candidates.any { it.url == normalized } || !probingUrls.add(normalized)) return
@@ -159,7 +208,7 @@ internal fun LinkTubeDownloaderScreen() {
             }
             probingUrls.remove(normalized)
             if (verified != null) {
-                addCandidate(
+                acceptDetectedCandidate(
                     verified.copy(
                         width = maxOf(verified.width, candidate.width),
                         height = maxOf(verified.height, candidate.height),
@@ -322,7 +371,8 @@ internal fun LinkTubeDownloaderScreen() {
             ?.let { put("Cookie", it) }
     }
 
-    fun checkLink(rawValue: String) {
+    fun checkLink(rawValue: String, startWhenDetected: Boolean = false) {
+        autoStartAfterDetection = startWhenDetected
         val normalized = normalizeLinkTubeMediaUrl(rawValue)
         if (normalized == null) {
             pageStatus = "Enter a valid public HTTP or HTTPS video link."
@@ -333,6 +383,7 @@ internal fun LinkTubeDownloaderScreen() {
         probingUrls.clear()
         selectedUrl = null
         if (isYouTubePageUrl(normalized)) {
+            autoStartAfterDetection = false
             pageStatus = "Protected YouTube streams cannot be extracted. Use YouTube’s official Download option when available."
             return
         }
@@ -345,7 +396,7 @@ internal fun LinkTubeDownloaderScreen() {
             }
             working = false
             if (candidate != null) {
-                addCandidate(candidate)
+                acceptDetectedCandidate(candidate)
             } else {
                 pageStatus = "No direct file at that address. Opening the page and scanning its video player…"
                 browser.loadUrl(normalized)
@@ -368,7 +419,7 @@ internal fun LinkTubeDownloaderScreen() {
             pageStatus = "Copy a video link first, then tap PASTE & SCAN."
             return
         }
-        checkLink(pasted)
+        checkLink(pasted, startWhenDetected = true)
     }
 
     DisposableEffect(browser) {
@@ -444,12 +495,17 @@ internal fun LinkTubeDownloaderScreen() {
         Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
             Text("VIDEO DOWNLOADER", color = Color(0xFF65B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
             Text("Save accessible videos", color = DownloaderText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Download starts in the background. An ad appears while it downloads; progress is shown when you return.", color = DownloaderMuted, fontSize = 12.sp)
+            Text("Paste a link and tap Download. The download starts first; a video ad plays over it, then you return to progress or completion.", color = DownloaderMuted, fontSize = 12.sp)
         }
 
         OutlinedTextField(
             value = address,
-            onValueChange = { address = it },
+            onValueChange = {
+                address = it
+                candidates.clear()
+                selectedUrl = null
+                autoStartAfterDetection = false
+            },
             modifier = Modifier.fillMaxWidth(),
             label = { Text("Video URL", color = DownloaderMuted) },
             placeholder = { Text("Paste a public video or webpage link", color = DownloaderMuted) },
@@ -502,35 +558,13 @@ internal fun LinkTubeDownloaderScreen() {
         }
 
         Button(
-            enabled = selectedCandidate != null && activeDownloadId == null,
+            enabled = address.isNotBlank() && activeDownloadId == null && !working,
             onClick = {
-                val candidate = selectedCandidate ?: return@Button
-
-                // Start DownloadManager first. The ad covers the app while this runs.
-                val id = enqueueLinkTubeDownload(context, candidate) { message ->
-                    pageStatus = message
-                }
-                if (id != null) {
-                    activeDownloadId = id
-                    downloadProgress = 0f
-                    downloadLabel = candidate.displayName ?: candidate.qualityLabel
-                    pageStatus = "Download started in the background. Showing ad…"
-
-                    val hostActivity = context.findLinkTubeActivity()
-                    if (hostActivity != null) {
-                        val adShown = LinkTubeAds.showInterstitialAfterDownload(hostActivity) {
-                            pageStatus = if (downloadProgress >= 1f) {
-                                "Downloaded successfully. Saved in Downloads/LinkTube."
-                            } else {
-                                "Ad closed. Your download is continuing in the background."
-                            }
-                        }
-                        if (!adShown) {
-                            pageStatus = "Download is running. An ad was not ready; check progress below."
-                        }
-                    } else {
-                        pageStatus = "Download is running in the background. Check progress below."
-                    }
+                val candidate = selectedCandidate
+                if (candidate != null) {
+                    startDownloadWithAd(candidate)
+                } else {
+                    checkLink(address, startWhenDetected = true)
                 }
             },
             modifier = Modifier.fillMaxWidth().height(52.dp),

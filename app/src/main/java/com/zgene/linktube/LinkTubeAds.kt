@@ -236,46 +236,6 @@ internal object LinkTubeAds {
     }
 
 
-    /**
-     * Shows an interstitial after a download has already been queued.
-     * Ad availability and ad completion never gate the download.
-     */
-    fun showInterstitialAfterDownload(activity: Activity, onAdClosed: () -> Unit = {}): Boolean {
-        val ad = interstitialAd
-        if (ad == null) {
-            loadInterstitial(activity.applicationContext)
-            onAdClosed()
-            return false
-        }
-
-        interstitialAd = null
-        var continued = false
-        val continueOnce = {
-            if (!continued) {
-                continued = true
-                onAdClosed()
-            }
-        }
-        ad.fullScreenContentCallback = object : FullScreenContentCallback() {
-            override fun onAdDismissedFullScreenContent() {
-                continueOnce()
-                loadInterstitial(activity.applicationContext)
-            }
-
-            override fun onAdFailedToShowFullScreenContent(error: com.google.android.gms.ads.AdError) {
-                continueOnce()
-                loadInterstitial(activity.applicationContext)
-            }
-        }
-
-        val showResult = runCatching { ad.show(activity) }
-        showResult.onFailure {
-            continueOnce()
-            loadInterstitial(activity.applicationContext)
-        }
-        return showResult.isSuccess
-    }
-
     fun showRewardedAndWaitForDismissal(
         activity: Activity,
         onCompleted: () -> Unit,
