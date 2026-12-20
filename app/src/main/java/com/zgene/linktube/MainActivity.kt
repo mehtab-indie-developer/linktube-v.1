@@ -979,7 +979,6 @@ private fun LinkTubeRoot() {
             activeTab = "Creator Studio"
             platformPanelOpen = false
         } else {
-            pendingCreatorStudioOpen = false
             activeTab = "Profile Setup"
             platformPanelOpen = false
         }
@@ -1286,7 +1285,6 @@ private fun LinkTubeRoot() {
                     creatorStudioContent = emptyList()
                     creatorStudioError = null
                     creatorStudioLoading = false
-                    pendingCreatorStudioOpen = false
                     profileDataLoading = false
                     profileDataError = null
                     if (profileOpenRequested) {
@@ -1496,7 +1494,10 @@ private fun LinkTubeRoot() {
                             initialProfile = creatorBundle.profile,
                             initialLinks = creatorBundle.links,
                             isFirstSetup = activeTab == "Profile Setup",
-                            onBack = { activeTab = if (activeTab == "Profile Edit") "Profile" else "Home" },
+                            onBack = {
+                                if (activeTab == "Profile Setup") pendingCreatorStudioOpen = false
+                                activeTab = if (activeTab == "Profile Edit") "Profile" else "Home"
+                            },
                             onSaved = {
                                 scope.launch {
                                     try {
@@ -2102,6 +2103,7 @@ private fun LinkTubeRoot() {
                 errorMessage = accountAuthError,
                 onDismiss = {
                     showAccountDialog = false
+                    pendingCreatorStudioOpen = false
                     authPreferences.edit().remove("pending_auth_mode").apply()
                 },
                 onLogin = { startGoogleAuth("login") },
