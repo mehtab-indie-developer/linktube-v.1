@@ -2142,16 +2142,6 @@ private fun LinkTubeHomeVideoCard(
         .ifBlank { "YouTube video" }
     val verified = video.creator.equals("Blender", true) ||
         video.creator.equals("LinkTube Creators", true)
-    val youtubeLogoBounce = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            delay(5_000L)
-            youtubeLogoBounce.animateTo(-24f, tween(150, easing = FastOutSlowInEasing))
-            youtubeLogoBounce.animateTo(0f, tween(190, easing = FastOutSlowInEasing))
-            youtubeLogoBounce.animateTo(-9f, tween(110, easing = FastOutSlowInEasing))
-            youtubeLogoBounce.animateTo(0f, tween(150, easing = FastOutSlowInEasing))
-        }
-    }
     val shine = rememberInfiniteTransition()
     val shineX by shine.animateFloat(
         initialValue = -0.3f,
@@ -2219,13 +2209,7 @@ private fun LinkTubeHomeVideoCard(
                 Spacer(Modifier.width(5.dp))
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .graphicsLayer {
-                            translationY = youtubeLogoBounce.value
-                            scaleX = if (youtubeLogoBounce.value < -5f) 1.06f else 1f
-                            scaleY = if (youtubeLogoBounce.value < -5f) 0.96f else 1f
-                        }
-                        .clickable {
+                    modifier = Modifier.clickable {
                         availablePlatforms.firstOrNull { it.name.equals("YouTube", true) }
                             ?.let(onPlatformClick)
                     }
@@ -2638,12 +2622,6 @@ private fun LinkTubeWatchPage(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        Column(
-            modifier = Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .verticalScroll(watchScrollState)
-        ) {
         Surface(color = Color.White, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
@@ -2709,6 +2687,13 @@ private fun LinkTubeWatchPage(
             }
         }
 
+        // Keep the player pinned while the details and recommendations scroll underneath.
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .fillMaxWidth()
+                .verticalScroll(watchScrollState)
+        ) {
             if (playlistPosition != null && playlistSize > 0) {
                 Column(
                     modifier = Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 14.dp, vertical = 9.dp)
@@ -2886,23 +2871,13 @@ private fun LinkTubeWatchPage(
                 }
             }
 
-            // Show up to two real creator uploads; demo placeholders are layout-only when empty.
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                Text("More from this creator", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                if (creatorVideos.isEmpty()) {
-                    LinkTubeWatchDemoCard(
-                        title = "Creator video preview 1",
-                        detail = "Demo layout • YouTube upload"
-                    )
-                    LinkTubeWatchDemoCard(
-                        title = "Creator video preview 2",
-                        detail = "Demo layout • YouTube upload"
-                    )
-                } else {
-                    creatorVideos.take(2).forEach { related ->
+            if (creatorVideos.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text("More from this creator", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                    creatorVideos.take(5).forEach { related ->
                         LinkTubeWatchSelectCard(
                             video = related,
                             availablePlatforms = availablePlatforms,
@@ -2913,24 +2888,15 @@ private fun LinkTubeWatchPage(
                 }
             }
 
-            Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE7EAF0)))
-
-            // Show real library uploads; use clearly labelled layout placeholders when the library is empty.
-            Column(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
-                Text("All Library", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
-                if (otherVideos.isEmpty()) {
-                    LinkTubeWatchDemoCard(
-                        title = "Library video preview 1",
-                        detail = "Demo layout • YouTube upload"
-                    )
-                    LinkTubeWatchDemoCard(
-                        title = "Library video preview 2",
-                        detail = "Demo layout • YouTube upload"
-                    )
-                } else {
+            if (otherVideos.isNotEmpty()) {
+                if (creatorVideos.isNotEmpty()) {
+                    Box(Modifier.fillMaxWidth().height(1.dp).background(Color(0xFFE7EAF0)))
+                }
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Text("All Library", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                     otherVideos.forEach { item ->
                         LinkTubeWatchSelectCard(
                             video = item,
@@ -3043,60 +3009,6 @@ private fun LinkTubeWatchAction(
             maxLines = 1,
             softWrap = false
         )
-    }
-}
-
-@Composable
-private fun LinkTubeWatchDemoCard(
-    title: String,
-    detail: String
-) {
-    Column(
-        modifier = Modifier.fillMaxWidth(),
-        verticalArrangement = Arrangement.spacedBy(5.dp)
-    ) {
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .aspectRatio(16f / 9f)
-                .clip(RoundedCornerShape(9.dp))
-                .background(Color(0xFF202B3B)),
-            contentAlignment = Alignment.Center
-        ) {
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(4.dp)
-            ) {
-                Icon(Icons.Filled.PlayArrow, contentDescription = null, tint = Color.White, modifier = Modifier.size(30.dp))
-                Text("DEMO THUMBNAIL", color = Color.White.copy(alpha = 0.82f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            }
-        }
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                Text(detail, color = Muted, fontSize = 9.sp, maxLines = 1)
-            }
-            Text("YouTube", color = Color(0xFFE62117), fontSize = 10.sp, fontWeight = FontWeight.Bold)
-        }
-        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-            Surface(
-                shape = RoundedCornerShape(8.dp),
-                color = Color(0xFFE9EEF7),
-                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFFD4DDEB))
-            ) {
-                Text(
-                    "SELECT",
-                    modifier = Modifier.padding(horizontal = 22.dp, vertical = 8.dp),
-                    color = Color(0xFF7A879B),
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-            }
-        }
-        Text("Layout preview only — waiting for a real upload.", color = Muted, fontSize = 9.sp)
     }
 }
 
