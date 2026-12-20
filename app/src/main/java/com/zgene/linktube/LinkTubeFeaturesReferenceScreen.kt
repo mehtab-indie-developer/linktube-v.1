@@ -42,9 +42,9 @@ import androidx.compose.ui.unit.sp
 
 private val CreatorBlue = Color(0xFF075FEA)
 private val CreatorRed = Color(0xFFE50920)
-private val CreatorInk = Color(0xFF151B2B)
-private val CreatorMuted = Color(0xFF778196)
-private val CreatorBackground = Color(0xFFF5F7FB)
+private val CreatorInk get() = LinkTubeAppTheme.text
+private val CreatorMuted get() = LinkTubeAppTheme.mutedText
+private val CreatorBackground get() = LinkTubeAppTheme.background
 
 @Composable
 internal fun LinkTubeFeaturesReferenceScreen(
@@ -65,7 +65,7 @@ internal fun LinkTubeFeaturesReferenceScreen(
     Column(
         modifier = Modifier.fillMaxSize().background(CreatorBackground)
     ) {
-        Surface(color = Color.White, shadowElevation = 1.dp) {
+        Surface(color = LinkTubeAppTheme.surfaceElevated, shadowElevation = 1.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -105,10 +105,10 @@ internal fun LinkTubeFeaturesReferenceScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Image(
-                        painter = painterResource(R.drawable.linktube_wordmark),
-                        contentDescription = "LinkTube",
+                        painter = painterResource(R.drawable.linktube_official_logo),
+                        contentDescription = "Official LinkTube logo",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.width(194.dp).height(54.dp)
+                        modifier = Modifier.size(92.dp)
                     )
                     Text("More Than Just a Video Platform", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
@@ -121,7 +121,7 @@ internal fun LinkTubeFeaturesReferenceScreen(
                             Card(
                                 modifier = Modifier.weight(1f).height(137.dp),
                                 shape = RoundedCornerShape(15.dp),
-                                colors = CardDefaults.cardColors(containerColor = Color.White),
+                                colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
                                 elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
                             ) {
                                 Column(
