@@ -626,13 +626,12 @@ internal fun LinkTubeCreatorUniverseScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, "Back", tint = UniverseInk)
                 }
-                Box(
-                    Modifier.size(31.dp).clip(RoundedCornerShape(9.dp)).background(UniverseRed),
-                    contentAlignment = Alignment.Center
-                ) {
-                    Text("▶", color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 15.sp)
-                }
-                Text("LinkTube", modifier = Modifier.padding(start = 8.dp).weight(1f), color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                Image(
+                    painter = painterResource(R.drawable.linktube_wordmark),
+                    contentDescription = "LinkTube",
+                    modifier = Modifier.width(132.dp).height(38.dp).weight(1f),
+                    contentScale = ContentScale.Fit
+                )
                 IconButton(onClick = onEditProfile) {
                     Icon(Icons.Filled.Edit, "Edit profile", tint = UniverseBlue)
                 }
