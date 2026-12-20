@@ -813,28 +813,25 @@ private fun LinkTubeEmbeddedWebPlayer(
                 }) {
                     Text("Retry video")
                 }
-                Button(onClick = {
-                    runCatching {
-                        context.startActivity(
-                            Intent(Intent.ACTION_VIEW, Uri.parse(target.sourceUrl))
-                        )
+                if (target.platformName == "YouTube") {
+                    Button(onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Intent.ACTION_VIEW, Uri.parse(target.sourceUrl))
+                            )
+                        }
+                    }) {
+                        Text("Open in YouTube")
                     }
-                }) {
-                    Text("Open in " + target.platformName)
                 }
             }
         }
     }
 }
-/**
- * Renders a creator-pasted Reddit post using Reddit's official embed widget.
- * Reddit's widget creates the embedded post/media frame and keeps attribution.
- */
 private fun loadLinkTubeTarget(webView: WebView, target: LinkTubeVideoTarget) {
-    // The player must render an official embed or a LinkTube-owned message.
-    // Never disguise the provider's full webpage as a video player.
+    // Only the official YouTube IFrame player or a LinkTube-owned rejection message is loaded.
     val html = target.html ?: unsupportedPlatformPlayerHtml(
-        "This platform does not provide a supported in-app video embed for this link."
+        "Only YouTube video and YouTube Shorts links are supported."
     )
     webView.loadDataWithBaseURL(
         target.baseUrl ?: "https://linktube.invalid/",
