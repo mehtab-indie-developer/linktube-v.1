@@ -231,7 +231,7 @@ private val PageBackground get() = LinkTubeAppTheme.background
 private val Ink get() = LinkTubeAppTheme.text
 private val Muted get() = LinkTubeAppTheme.mutedText
 
-private data class LinkTubePlatform(
+internal data class LinkTubePlatform(
     val name: String,
     val color: Color,
     val url: String,
@@ -262,7 +262,7 @@ private object PlatformIconImageLoader {
     }
 }
 
-private data class DemoVideo(
+internal data class DemoVideo(
     val id: Int,
     val creator: String,
     val title: String,
@@ -1472,6 +1472,18 @@ private fun LinkTubeRoot() {
                             links = creatorBundle.links,
                             modules = creatorBundle.modules,
                             products = creatorBundle.products,
+                            publishedVideos = creatorBundle.publishedVideos,
+                            publishedShorts = creatorBundle.publishedShorts,
+                            availablePlatforms = availablePlatforms,
+                            onPlatformClick = openPlatform,
+                            onOpenVideo = { video ->
+                                playlistQueueIds = emptyList()
+                                playlistQueueIndex = -1
+                                autoPlaySelectedWatchVideo = false
+                                watchReturnTab = "Profile"
+                                selectedWatchVideo = video
+                                activeTab = "Watch"
+                            },
                             onBack = { activeTab = "Home" },
                             onEditProfile = { activeTab = "Profile Edit" },
                             onAddProduct = { activeTab = "Shop Editor" },
@@ -1511,7 +1523,35 @@ private fun LinkTubeRoot() {
                             ?: signedInUser?.metadataString("full_name", "name").orEmpty(),
                         creatorAvatarUrl = creatorBundle.profile?.avatarUrl
                             ?: signedInUser?.metadataString("avatar_url", "picture").orEmpty(),
-                        onBack = { activeTab = "Home" }
+                        onBack = { activeTab = "Home" },
+                        onPublished = {
+                            val publishedByUserId = signedInUser?.id
+                            if (publishedByUserId == null) {
+                                activeTab = "Profile"
+                            } else {
+                                scope.launch {
+                                    profileDataLoading = true
+                                    try {
+                                        creatorBundle = LinkTubeProfileStore.load(
+                                            LinkTubeAuth.client,
+                                            publishedByUserId
+                                        )
+                                        profileDataError = null
+                                    } catch (error: Exception) {
+                                        profileDataError = error.message?.take(260)
+                                            ?: "Published successfully, but the profile could not refresh."
+                                    } finally {
+                                        profileDataLoading = false
+                                        activeTab = "Profile"
+                                        Toast.makeText(
+                                            context,
+                                            "Published successfully",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                }
+                            }
+                        }
                     )
                 } else {
                     Column(
@@ -2312,7 +2352,7 @@ private fun LinkTubeHomeVideoCard(
 }
 
 @Composable
-private fun LinkTubeVideoCard(
+internal fun LinkTubeVideoCard(
     video: DemoVideo,
     availablePlatforms: List<LinkTubePlatform>,
     onPlatformClick: (LinkTubePlatform) -> Unit,
