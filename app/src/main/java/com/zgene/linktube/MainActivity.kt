@@ -3660,6 +3660,22 @@ internal fun isShortPagePlaybackActive(
     currentPage: Int
 ): Boolean = page == currentPage
 
+internal fun shortsVerticalSwipeDirection(
+    deltaX: Float,
+    deltaY: Float,
+    touchSlop: Float
+): Int? {
+    if (!deltaX.isFinite() || !deltaY.isFinite() || !touchSlop.isFinite() || touchSlop < 0f) {
+        return null
+    }
+    val verticalDistance = kotlin.math.abs(deltaY)
+    val horizontalDistance = kotlin.math.abs(deltaX)
+    if (verticalDistance <= touchSlop || verticalDistance <= horizontalDistance * 1.2f) {
+        return null
+    }
+    return if (deltaY < 0f) 1 else -1
+}
+
 internal fun shortsViewsLabel(rawViews: String): String {
     val value = rawViews.trim()
     val withViews = Regex("""(?i)^([0-9]+(?:[.,][0-9]+)?\s*[KMB]?)\s*views?$""")
@@ -4015,8 +4031,11 @@ private fun ShortsGestureOverlay(
                         touchMoved = true
                     }
                     if (!verticalSwipe &&
-                        kotlin.math.abs(totalDelta.y) > touchSlop &&
-                        kotlin.math.abs(totalDelta.y) > kotlin.math.abs(totalDelta.x) * 1.2f
+                        shortsVerticalSwipeDirection(
+                            deltaX = totalDelta.x,
+                            deltaY = totalDelta.y,
+                            touchSlop = touchSlop
+                        ) != null
                     ) {
                         verticalSwipe = true
                         previousTapTime = 0L
