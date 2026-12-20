@@ -36,13 +36,13 @@ internal object LinkTubeAppTheme {
         get() = if (isDark) Color(0xFF101318) else Color(0xFFF7F8FC)
 
     val surface: Color
-        get() = if (isDark) Color(0xFF1A202B) else Color.White
+        get() = if (isDark) Color(0xFF1B2431) else Color.White
 
     val surfaceElevated: Color
-        get() = if (isDark) Color(0xFF222B38) else Color.White
+        get() = if (isDark) Color(0xFF283444) else Color.White
 
     val surfaceMuted: Color
-        get() = if (isDark) Color(0xFF263244) else Color(0xFFEEF2F7)
+        get() = if (isDark) Color(0xFF202B3A) else Color(0xFFEEF2F7)
 
     val text: Color
         get() = if (isDark) Color(0xFFF3F6FB) else Color(0xFF111827)
@@ -51,8 +51,8 @@ internal object LinkTubeAppTheme {
         get() = if (isDark) Color(0xFFAAB5C5) else Color(0xFF687386)
 
     val outline: Color
-        get() = if (isDark) Color(0xFF394658) else Color(0xFFE3E8F0)
+        get() = if (isDark) Color(0xFF43536A) else Color(0xFFE3E8F0)
 
     val selectedSurface: Color
-        get() = if (isDark) Color(0xFF18365F) else Color(0xFFEAF1FF)
+        get() = if (isDark) Color(0xFF17375F) else Color(0xFFEAF1FF)
 }
