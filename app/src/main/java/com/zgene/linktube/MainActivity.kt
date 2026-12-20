@@ -1505,6 +1505,12 @@ private fun LinkTubeRoot() {
                 } else if (activeTab == "Create") {
                     LinkTubeCreateScreen(
                         online = online,
+                        client = LinkTubeAuth.client,
+                        creatorId = signedInUser?.id,
+                        creatorChannelName = creatorBundle.profile?.channelName
+                            ?: signedInUser?.metadataString("full_name", "name").orEmpty(),
+                        creatorAvatarUrl = creatorBundle.profile?.avatarUrl
+                            ?: signedInUser?.metadataString("avatar_url", "picture").orEmpty(),
                         onBack = { activeTab = "Home" }
                     )
                 } else {
