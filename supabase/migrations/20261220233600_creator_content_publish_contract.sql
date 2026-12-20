@@ -3,7 +3,9 @@
 
 alter table public.creator_content
   alter column source_url set not null,
-  alter column media_url set not null;
+  alter column media_url set not null,
+  alter column featured_url set not null,
+  alter column thumbnail_url set not null;
 
 do $$
 begin
