@@ -1577,22 +1577,26 @@ private fun LinkTubeRoot() {
                                 context.startActivity(Intent.createChooser(shareIntent, "Share video"))
                             },
                             onVideoClick = { nextVideo ->
-                                val continueToNextVideo = {
-                                    playlistQueueIds = emptyList()
-                                    playlistQueueIndex = -1
-                                    val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == nextVideo.contentCode }
-                                    if (shortIndex >= 0) {
-                                        selectedShortIndex = shortIndex
-                                        selectedWatchVideo = null
-                                        activeTab = "Shorts"
-                                    } else {
-                                        selectedWatchVideo = nextVideo
-                                    }
-                                }
-                                if (watchVideo.contentUrl.isNullOrBlank() && nextVideo.contentUrl.isNullOrBlank()) {
-                                    runVideoTransition("Watch", continueToNextVideo)
+                                val adHost = linkTubeActivity
+                                if (adHost == null) {
+                                    Toast.makeText(context, "Unable to open the rewarded ad.", Toast.LENGTH_SHORT).show()
                                 } else {
-                                    continueToNextVideo()
+                                    LinkTubeAds.showRewardedAndWaitForDismissal(
+                                        activity = adHost,
+                                        onCompleted = {
+                                            // Keep the current Watch page open; only replace its fixed player.
+                                            playlistQueueIds = emptyList()
+                                            playlistQueueIndex = -1
+                                            selectedWatchVideo = nextVideo
+                                        },
+                                        onDismissedWithoutReward = {
+                                            Toast.makeText(
+                                                context,
+                                                "Complete the rewarded ad to unlock this video.",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+                                        }
+                                    )
                                 }
                             },
                             onPlatformClick = openPlatform,
@@ -3229,7 +3233,6 @@ private fun LinkTubeVideoWatchScreen(
             }
         }
 
-        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
             if (!video.contentUrl.isNullOrBlank()) {
                 LinkTubeVideoPlayer(
                     url = video.contentUrl.orEmpty(),
@@ -3274,6 +3277,8 @@ private fun LinkTubeVideoWatchScreen(
                 }
                 }
             }
+
+        Column(modifier = Modifier.weight(1f).fillMaxWidth().verticalScroll(watchScrollState)) {
 
 
 
@@ -3437,40 +3442,29 @@ private fun LinkTubeVideoWatchScreen(
                 }
                 Spacer(modifier = Modifier.height(9.dp))
                 creatorVideos.take(5).forEach { related ->
-                    Card(
-                        modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp).clickable { onVideoClick(related) },
-                        shape = RoundedCornerShape(11.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White),
-                        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
-                    ) {
-                        Row(modifier = Modifier.padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(modifier = Modifier.width(124.dp).aspectRatio(16f / 9f).clip(RoundedCornerShape(8.dp))) {
-                                Image(painter = painterResource(related.thumbnail), contentDescription = null, modifier = Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                Surface(modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp), shape = RoundedCornerShape(3.dp), color = Color.Black.copy(alpha = 0.8f)) {
-                                    Text(related.duration, color = Color.White, fontSize = 8.sp, modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
-                                }
-                            }
-                            Spacer(modifier = Modifier.width(9.dp))
-                            Column(modifier = Modifier.weight(1f)) {
-                                Text(related.title, color = Ink, fontSize = 11.sp, lineHeight = 15.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Spacer(modifier = Modifier.height(4.dp))
-                                Text("${related.views}  •  ${related.age}", color = Muted, fontSize = 9.sp)
-                                RatingStars(related.topRating, fontSize = 12)
-                            }
-                        }
-                    }
+                    LinkTubeVideoCard(
+                        video = related,
+                        availablePlatforms = availablePlatforms,
+                        onPlatformClick = onPlatformClick,
+                        onVideoClick = onVideoClick,
+                        onSelectClick = onVideoClick,
+                        cardClickable = false
+                    )
+                    Spacer(modifier = Modifier.height(10.dp))
                 }
             }
 
             Column(modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
-                Text("Videos from other creators", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
+                Text("All Library", color = Ink, fontSize = 15.sp, fontWeight = FontWeight.ExtraBold)
                 Spacer(modifier = Modifier.height(9.dp))
                 otherVideos.forEach { other ->
                     LinkTubeVideoCard(
                         video = other,
                         availablePlatforms = availablePlatforms,
                         onPlatformClick = onPlatformClick,
-                        onVideoClick = onVideoClick
+                        onVideoClick = onVideoClick,
+                        onSelectClick = onVideoClick,
+                        cardClickable = false
                     )
                     Spacer(modifier = Modifier.height(12.dp))
                 }
