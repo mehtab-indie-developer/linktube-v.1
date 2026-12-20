@@ -102,6 +102,7 @@ private val CreateBackground get() = LinkTubeAppTheme.background
 private fun youtubeThumbnailUrl(rawUrl: String): String? {
     val normalized = normalizeWebAddress(rawUrl) ?: return null
     val uri = runCatching { URI(normalized) }.getOrNull() ?: return null
+    if (!uri.scheme.equals("https", ignoreCase = true)) return null
     val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
     val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
     val videoId = when {
@@ -232,15 +233,7 @@ internal fun LinkTubeCreateScreen(
         validationMessage = ""
     }
 
-    fun youtubeUrlIsValid(rawUrl: String): Boolean {
-        val normalized = normalizeWebAddress(rawUrl) ?: return false
-        val uri = runCatching { URI(normalized) }.getOrNull() ?: return false
-        if (uri.scheme?.equals("https", ignoreCase = true) != true) return false
-        val host = uri.host?.lowercase()?.removePrefix("www.") ?: return false
-        return host == "youtube.com" || host.endsWith(".youtube.com") || host == "youtu.be"
-    }
-
-    val sourceValid = youtubeUrlIsValid(sourceUrl)
+    val sourceValid = youtubeThumbnailUrl(sourceUrl) != null
     val descriptionLines = if (description.isBlank()) 0 else description.lines().size
     BackHandler(enabled = true, onBack = onBack)
 
