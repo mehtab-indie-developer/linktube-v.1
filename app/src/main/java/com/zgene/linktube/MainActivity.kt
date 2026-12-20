@@ -3870,14 +3870,8 @@ private fun YouTubeShortFeedPage(
                 }
             }
 
-            // Transparent gesture surface: owns vertical navigation and double-tap heart.
-            // The player itself receives no single-tap controls, and the pager is driven here.
-            ShortsGestureOverlay(
-                modifier = Modifier.fillMaxSize(),
-                enabled = isActive,
-                onVerticalSwipe = onVerticalSwipe
-            )
-
+            // Player touches are intercepted by the native transparent overlay
+            // positioned directly above the YouTube WebView.
             ShortsActionMenu(
                 modifier = Modifier.align(Alignment.TopCenter).fillMaxWidth(),
                 saved = saved,
