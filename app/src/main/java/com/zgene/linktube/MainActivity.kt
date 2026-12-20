@@ -305,89 +305,8 @@ private val demoVideos = listOf(
         listOf(0, 0, 0, 0, 0),
         listOf("YouTube"),
         contentUrl = "https://youtu.be/YE7VzlLtp-4"
-    ),
-    DemoVideo(
-        201, "Instagram Test", "[EMBED TEST] Instagram — public video post",
-        "Public external test link • Instagram embed", "Platform test", "Platform Tests",
-        "Instagram", "Test", false,
-        Color(0xFF5B244B), Color(0xFFE4405F),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Instagram"),
-        contentUrl = "https://www.instagram.com/reel/CqA3AkDvGVD/"
-    ),
-    DemoVideo(
-        202, "Facebook Developers", "[EMBED TEST] Facebook — public video",
-        "Meta's public embed example • external link", "Platform test", "Platform Tests",
-        "Facebook", "Test", false,
-        Color(0xFF163D77), Color(0xFF0866FF),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Facebook"),
-        contentUrl = "https://www.facebook.com/FacebookDevelopers/videos/10152454700553553/"
-    ),
-    DemoVideo(
-        203, "Scout, Suki & Stella", "[EMBED TEST] TikTok — public video",
-        "TikTok developer's official embed example • external link", "Platform test", "Platform Tests",
-        "TikTok", "00:10", false,
-        Color(0xFF111111), Color(0xFF34343A),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("TikTok"),
-        contentUrl = "https://www.tiktok.com/@scout2015/video/6718335390845095173"
-    ),
-    DemoVideo(
-        204, "NASA", "[EMBED TEST] X — public video post",
-        "Public external test link • X post embed", "Platform test", "Platform Tests",
-        "X", "01:40", false,
-        Color(0xFF152538), Color(0xFF4D6E91),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("X"),
-        contentUrl = "https://x.com/NASA/status/2123798314843787300"
-    ),
-    DemoVideo(
-        205, "Vimeo Test", "[EMBED TEST] Vimeo — public video",
-        "Vimeo Help Center's player example • external link", "Platform test", "Platform Tests",
-        "Vimeo", "Test", false,
-        Color(0xFF104D6A), Color(0xFF1AB7EA),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Vimeo"),
-        contentUrl = "https://vimeo.com/76979871"
-    ),
-    DemoVideo(
-        206, "Reddit Community", "[EMBED TEST] Reddit — public video post",
-        "Reddit official embedded post/player • creator pastes the post link", "Platform test", "Platform Tests",
-        "Reddit", "Test", false,
-        Color(0xFF6A2F13), Color(0xFFFF4500),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Reddit"),
-        contentUrl = "https://www.reddit.com/r/nextfuckinglevel/comments/mnouq4/learning_to_sing/"
-    ),
-    DemoVideo(
-        207, "Twitch Test", "[WEB FALLBACK TEST] Twitch — public VOD",
-        "In-app Twitch page fallback • no dedicated app embed yet", "Platform test", "Platform Tests",
-        "Twitch", "Test", false,
-        Color(0xFF3D2867), Color(0xFF9146FF),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Twitch"),
-        contentUrl = "https://www.twitch.tv/videos/1952244075"
-    ),
-    DemoVideo(
-        208, "Moj Test", "[WEB FALLBACK TEST] Moj — public video link",
-        "External Moj link • current LinkTube player uses page fallback", "Platform test", "Platform Tests",
-        "Moj", "Test", false,
-        Color(0xFF6A5113), Color(0xFFFFC21C),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Moj"),
-        contentUrl = "https://mojapp.in/video/2584755910"
-    ),
-    DemoVideo(
-        209, "Josh Test", "[WEB FALLBACK TEST] Josh — public share link",
-        "External Josh share link • current LinkTube player uses page fallback", "Platform test", "Platform Tests",
-        "Josh", "Test", false,
-        Color(0xFF202124), Color(0xFF4A4D52),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Josh"),
-        contentUrl = "https://share.myjosh.in/video/78a5b33c-b4e7-446a-8c37-49a7c42c9bed"
     )
-).filter { it.source == "YouTube" }
+)
 
 private data class DemoPlaylist(
     val id: Long,
@@ -510,79 +429,8 @@ private val demoShorts = listOf(
         R.drawable.short_creator, R.drawable.short_creator,
         listOf("YouTube"), listOf(0, 0, 0, 0, 0),
         contentUrl = "https://www.youtube.com/shorts/Lk_oI04WKpg"
-    ),
-    DemoShort(
-        101, "LinkTube Test", "[NATIVE TEST] Direct MP4 — Media3",
-        "Direct MP4 test • not a platform upload", "Playback test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("LinkTube"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
-    ),
-    DemoShort(
-        201, "Instagram Test", "[EMBED TEST] Instagram Reels",
-        "Public external Reel • Instagram embed", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Instagram"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.instagram.com/reel/DLHx_WNoXoY/"
-    ),
-    DemoShort(
-        202, "Facebook Test", "[EMBED TEST] Facebook Reels",
-        "Public Meta embed example • external link", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Facebook"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.facebook.com/reel/2202394560311119/"
-    ),
-    DemoShort(
-        203, "Scout, Suki & Stella", "[EMBED TEST] TikTok short video",
-        "Official TikTok player example • external link", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("TikTok"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.tiktok.com/@scout2015/video/6718335390845095173"
-    ),
-    DemoShort(
-        204, "Moj Test", "[WEB FALLBACK TEST] Moj short video",
-        "Public Moj link • current app uses platform-page fallback", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Moj"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://mojapp.in/@moj/video/3629256923"
-    ),
-    DemoShort(
-        205, "Josh Test", "[WEB FALLBACK TEST] Josh short video",
-        "Public share-link test • current app uses platform-page fallback", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Josh"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://share.myjosh.in/video/78a5b33c-b4e7-446a-8c37-49a7c42c9bed"
-    ),
-    DemoShort(
-        206, "NASA", "[EMBED TEST] X — short video post",
-        "Public vertical X video • external embed test", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("X"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://x.com/NASA/status/2112560723603632217",
-        aspectRatio = DEFAULT_SHORT_ASPECT_RATIO
-    ),
-    DemoShort(
-        207, "Vimeo Test", "[EMBED TEST] Vimeo — one-minute short film",
-        "Public Vimeo short-film test • external embed", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Vimeo"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://vimeo.com/74510359"
-    ),
-    DemoShort(
-        208, "Reddit Community", "[EMBED TEST] Reddit — short video post",
-        "Reddit official embedded post/player • creator pastes the post link", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Reddit"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.reddit.com/r/Damnthatsinteresting/comments/n9l5ry/truce_between_insects_each_with_a_line_of_its_own/"
-    ),
-    DemoShort(
-        209, "Twitch Test", "[WEB FALLBACK TEST] Twitch — clip",
-        "Short public Twitch clip • in-app page fallback", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Twitch"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.twitch.tv/ninja/clip/AcceptableAlluringLorisMcaT-qkHNSM8cqCiyuc1v"
     )
-).filter { short -> short.connectedPlatforms.any { it.equals("YouTube", ignoreCase = true) } && youtubeVideoId(short.contentUrl) != null }
+)
 
 private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
     contentCode = contentCode,
@@ -730,18 +578,7 @@ private fun LinkTubeRoot() {
         }
     }
 
-    val platformPrefs = remember {
-        context.getSharedPreferences("linktube_custom_platforms", Context.MODE_PRIVATE)
-    }
-    // YouTube is the only supported external platform. Clear legacy custom entries.
-    val customPlatforms = remember {
-        mutableStateListOf<LinkTubePlatform>()
-    }
-    SideEffect {
-        if (platformPrefs.getString("items", "[]") != "[]") {
-            platformPrefs.edit().putString("items", "[]").apply()
-        }
-    }
+    val availablePlatforms = platforms
 
     val playlistPrefs = remember {
         context.getSharedPreferences("linktube_playlists", Context.MODE_PRIVATE)
@@ -835,7 +672,6 @@ private fun LinkTubeRoot() {
         }
     }
     val subscribedCreators = remember { mutableStateListOf<String>() }
-    var platformPanelOpen by remember { mutableStateOf(false) }
     var showIntro by remember { mutableStateOf(true) }
     var showNativeTestShort by remember { mutableStateOf(false) }
     var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
@@ -844,7 +680,6 @@ private fun LinkTubeRoot() {
     val likedIds = remember { mutableStateListOf<Int>() }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
-    val availablePlatforms = platforms + customPlatforms
 
     val savePlaylists: () -> Unit = {
         val saved = JSONArray()
@@ -1222,7 +1057,6 @@ private fun LinkTubeRoot() {
                                 } else if (shouldOpenProfile) {
                                     activeTab = "Profile"
                                     showAccountDialog = false
-                                    platformPanelOpen = false
                                 }
                                 accountAuthError = null
                                 authPreferences.edit().remove("pending_auth_mode").apply()
@@ -4419,7 +4253,7 @@ private fun LinkTubeSearchScreen(
                     onValueChange = onQueryChange,
                     modifier = Modifier.weight(1f),
                     singleLine = true,
-                    placeholder = { Text("Search videos, creators, platforms", fontSize = 13.sp) },
+                    placeholder = { Text("Search YouTube videos and creators", fontSize = 13.sp) },
                     leadingIcon = { Icon(Icons.Filled.Search, contentDescription = null, tint = Muted) },
                     trailingIcon = {
                         if (query.isNotEmpty()) {
@@ -4443,7 +4277,7 @@ private fun LinkTubeSearchScreen(
                     Text("Search LinkTube", color = Ink, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
                     Spacer(modifier = Modifier.height(5.dp))
                     Text(
-                        "Find videos, creators and connected platforms.",
+                        "Find YouTube videos and creators.",
                         color = Muted,
                         fontSize = 12.sp,
                         textAlign = TextAlign.Center
@@ -4481,179 +4315,6 @@ private fun LinkTubeSearchScreen(
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun PlatformPanel(
-    platforms: List<LinkTubePlatform>,
-    onPlatform: (LinkTubePlatform) -> Unit,
-    onAddPlatform: (String, String, String?) -> Unit,
-    onOpenWeb: () -> Unit
-) {
-    var showAddDialog by remember { mutableStateOf(false) }
-    var newPlatformName by remember { mutableStateOf("") }
-    var newPlatformUrl by remember { mutableStateOf("") }
-    var newPlatformIcon by remember { mutableStateOf("") }
-    var validationMessage by remember { mutableStateOf("") }
-    val context = LocalContext.current
-    val brandImageLoader = PlatformIconImageLoader.get(context)
-
-    Surface(
-        modifier = Modifier.width(266.dp),
-        shape = RoundedCornerShape(22.dp),
-        color = Color.White,
-        shadowElevation = 14.dp
-    ) {
-        Column(
-            modifier = Modifier
-                .padding(12.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("◎", color = LinkBlue, fontSize = 22.sp)
-                Spacer(modifier = Modifier.width(7.dp))
-                Text("Platforms", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
-                Spacer(modifier = Modifier.weight(1f))
-                Text("Swipe / tap to open", color = Muted, fontSize = 9.sp)
-            }
-            Spacer(modifier = Modifier.height(10.dp))
-            platforms.chunked(4).forEach { rowItems ->
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.SpaceBetween
-                ) {
-                    rowItems.forEach { platform ->
-                        PlatformShortcut(
-                            platform = platform,
-                            imageLoader = brandImageLoader,
-                            onClick = { onPlatform(platform) }
-                        )
-                    }
-                    repeat(4 - rowItems.size) { Spacer(modifier = Modifier.width(55.dp)) }
-                }
-                Spacer(modifier = Modifier.height(10.dp))
-            }
-            Button(
-                onClick = { showAddDialog = true; validationMessage = "" },
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = Color(0xFFEAF0FF)),
-                contentPadding = PaddingValues(vertical = 8.dp)
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(18.dp))
-                Spacer(modifier = Modifier.width(6.dp))
-                Text("Add platform", color = LinkBlue, fontWeight = FontWeight.Bold)
-            }
-            Spacer(modifier = Modifier.height(7.dp))
-            Button(
-                onClick = onOpenWeb,
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(12.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = LinkBlue),
-                contentPadding = PaddingValues(vertical = 9.dp)
-            ) {
-                Text("◎   Open Web", color = Color.White, fontWeight = FontWeight.Bold)
-            }
-        }
-    }
-
-    if (showAddDialog) {
-        AlertDialog(
-            onDismissRequest = { showAddDialog = false },
-            title = { Text("Add social platform") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(
-                        value = newPlatformName,
-                        onValueChange = { newPlatformName = it; validationMessage = "" },
-                        label = { Text("Platform name") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = newPlatformUrl,
-                        onValueChange = { newPlatformUrl = it; validationMessage = "" },
-                        label = { Text("Website URL") },
-                        placeholder = { Text("https://example.com") },
-                        singleLine = true
-                    )
-                    OutlinedTextField(
-                        value = newPlatformIcon,
-                        onValueChange = { newPlatformIcon = it },
-                        label = { Text("Logo image URL (optional)") },
-                        singleLine = true
-                    )
-                    if (validationMessage.isNotBlank()) {
-                        Text(validationMessage, color = LinkRed, fontSize = 12.sp)
-                    }
-                    Text(
-                        "Your platforms are saved on this device. Add a direct PNG, JPG or SVG logo URL to show its brand icon.",
-                        color = Muted,
-                        fontSize = 11.sp
-                    )
-                }
-            },
-            confirmButton = {
-                TextButton(onClick = {
-                    val normalizedUrl = normalizeWebAddress(newPlatformUrl)
-                    val normalizedIcon = if (newPlatformIcon.isBlank()) null else normalizeWebAddress(newPlatformIcon)
-                    when {
-                        newPlatformName.isBlank() -> validationMessage = "Enter a platform name."
-                        normalizedUrl == null -> validationMessage = "Enter a valid http or https website URL."
-                        newPlatformIcon.isNotBlank() && normalizedIcon == null -> validationMessage = "Logo URL must be a valid http or https link."
-                        else -> {
-                            onAddPlatform(newPlatformName.trim(), normalizedUrl, normalizedIcon)
-                            newPlatformName = ""
-                            newPlatformUrl = ""
-                            newPlatformIcon = ""
-                            showAddDialog = false
-                        }
-                    }
-                }) { Text("Add") }
-            },
-            dismissButton = {
-                TextButton(onClick = { showAddDialog = false }) { Text("Cancel") }
-            }
-        )
-    }
-}
-
-@Composable
-private fun PlatformShortcut(
-    platform: LinkTubePlatform,
-    imageLoader: ImageLoader,
-    onClick: () -> Unit
-) {
-    Column(
-        modifier = Modifier.width(55.dp).clickable(onClick = onClick),
-        horizontalAlignment = Alignment.CenterHorizontally
-    ) {
-        Surface(
-            modifier = Modifier.size(38.dp),
-            shape = RoundedCornerShape(10.dp),
-            color = Color(0xFFF3F4F6)
-        ) {
-            Box(contentAlignment = Alignment.Center) {
-                if (platform.iconUrl.isNotBlank()) {
-                    AsyncImage(
-                        model = platform.iconUrl,
-                        imageLoader = imageLoader,
-                        contentDescription = platform.name,
-                        modifier = Modifier.size(34.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                } else {
-                    Icon(
-                        imageVector = Icons.Filled.Language,
-                        contentDescription = "Custom platform without logo",
-                        tint = Color(0xFF64748B),
-                        modifier = Modifier.size(22.dp)
-                    )
-                }
-            }
-        }
-        Spacer(modifier = Modifier.height(4.dp))
-        Text(platform.name, color = Ink, fontSize = 9.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }
 
