@@ -102,7 +102,7 @@ internal fun LinkTubeFeaturesReferenceScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    LinkTubeOfficialLogo(modifier = Modifier.size(92.dp))
+                    LinkTubeOfficialLogo(modifier = Modifier.width(190.dp).height(58.dp))
                     Text("More Than Just a Video Platform", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
