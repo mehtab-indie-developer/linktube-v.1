@@ -1079,7 +1079,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings") {
         when {
             browserPlatform != null -> {
                 browserPlatform = null
@@ -1103,6 +1103,7 @@ private fun LinkTubeRoot() {
             activeTab == "Playlists" -> activeTab = "Home"
             activeTab == "Monetization" -> activeTab = "Home"
             activeTab == "LinkTube Pass" -> activeTab = "Home"
+            activeTab == "Settings" -> activeTab = "Home"
         }
     }
 
@@ -1642,6 +1643,7 @@ private fun LinkTubeRoot() {
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
                             "Open" -> LinkTubeOpenToolsScreen()
+                            "Settings" -> LinkTubeSettingsScreen(onBack = { activeTab = "Home" })
                             "Profile" -> SectionPage("Your profile", "Your creator profile, videos and account settings.")
                             "Notifications" -> SectionPage("Notifications", "Your LinkTube notifications will appear here.")
                             else -> SectionPage(activeTab, "This LinkTube section will be built in the next UI stages.")
