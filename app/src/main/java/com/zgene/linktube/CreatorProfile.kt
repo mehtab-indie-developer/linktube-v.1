@@ -767,7 +767,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 IconButton(onClick = onBack) {
                     Icon(Icons.Filled.ArrowBack, "Back", tint = UniverseInk)
                 }
-                LinkTubeOfficialLogo(modifier = Modifier.size(56.dp))
+                LinkTubeOfficialLogo(modifier = Modifier.width(132.dp).height(46.dp))
                 Spacer(Modifier.weight(1f))
             }
 
