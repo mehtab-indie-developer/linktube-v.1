@@ -5065,7 +5065,7 @@ private fun YouTubeShortFeedPage(
                     dismissOnClickOutside = false
                 )
             ) {
-                Box(Modifier.width(maxWidth).height(58.dp).padding(horizontal = 12.dp, vertical = 7.dp)) {
+                Box(Modifier.width(maxWidth).height(64.dp)) {
                     ShortsActionMenu(
                         modifier = Modifier.fillMaxWidth(),
                         avatar = short.avatar,
