@@ -317,6 +317,25 @@ private data class DemoPlaylist(
     val cloudId: String? = null
 )
 
+private fun cleanLinkTubeContentTitle(rawTitle: String): String {
+    return rawTitle.trim()
+        .replace(Regex("""^\s*\[EMBED TEST\]\s*""", RegexOption.IGNORE_CASE), "")
+        .replace(Regex("""^YouTube(?: Shorts)?\s*[—-]\s*""", RegexOption.IGNORE_CASE), "")
+        .trim()
+        .ifBlank { "YouTube video" }
+}
+
+private fun cleanLinkTubeMetadata(rawValue: String): String? {
+    val value = rawValue.trim()
+    if (value.isBlank()) return null
+    if (value.contains("public external test link", ignoreCase = true)) return null
+    if (value.equals("platform test", ignoreCase = true)) return null
+    if (value.contains("iframe embed", ignoreCase = true)) return null
+    if (value.contains("youtube shorts embed", ignoreCase = true)) return null
+    return value
+}
+
+
 private fun creatorVideosFor(video: DemoVideo, allVideos: List<DemoVideo>): List<DemoVideo> =
     allVideos.filter {
         it.id != video.id &&
@@ -2043,6 +2062,8 @@ private fun ShortsStrip(shorts: List<DemoShort>, onSeeAll: () -> Unit, onShortCl
 
 @Composable
 private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
+    val displayTitle = cleanLinkTubeContentTitle(short.title)
+    val displayAge = cleanLinkTubeMetadata(short.age)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
         Box(
             modifier = Modifier
@@ -2054,14 +2075,14 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
             if (youtubeVideoId(short.contentUrl) == null) {
                 Image(
                     painter = painterResource(short.thumbnail),
-                    contentDescription = short.title,
+                    contentDescription = displayTitle,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
             } else {
                 AsyncImage(
                     model = youtubeThumbnailUrl(short.contentUrl),
-                    contentDescription = short.title,
+                    contentDescription = displayTitle,
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -2085,7 +2106,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                 color = Color.Black.copy(alpha = 0.72f)
             ) {
                 Text(
-                    short.views,
+                    shortsViewsLabel(short.views),
                     color = Color.White,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.Bold,
@@ -2094,7 +2115,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
             }
         }
         Text(
-            short.title,
+            displayTitle,
             color = Ink,
             fontSize = 12.sp,
             fontWeight = FontWeight.Bold,
@@ -2102,7 +2123,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
             overflow = TextOverflow.Ellipsis
         )
         Text(
-            "${short.creator} • ${short.age}",
+            listOfNotNull(short.creator, displayAge).joinToString(" • "),
             color = Muted,
             fontSize = 9.sp,
             maxLines = 1,
@@ -2134,12 +2155,7 @@ private fun LinkTubeHomeVideoCard(
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onSelectClick: (DemoVideo) -> Unit
 ) {
-    val displayTitle = video.title
-        .removePrefix("[EMBED TEST] ")
-        .removePrefix("YouTube — ")
-        .removePrefix("YouTube - ")
-        .trim()
-        .ifBlank { "YouTube video" }
+    val displayTitle = cleanLinkTubeContentTitle(video.title)
     val verified = video.creator.equals("Blender", true) ||
         video.creator.equals("LinkTube Creators", true)
     val shine = rememberInfiniteTransition()
@@ -2343,6 +2359,9 @@ private fun LinkTubeVideoCard(
     onSelectClick: ((DemoVideo) -> Unit)? = null,
     cardClickable: Boolean = true
 ) {
+    val displayTitle = cleanLinkTubeContentTitle(video.title)
+    val displayViews = cleanLinkTubeMetadata(video.views)
+    val displayAge = cleanLinkTubeMetadata(video.age)
     Card(
         modifier = if (cardClickable) Modifier.fillMaxWidth().clickable { onVideoClick(video) } else Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
@@ -2360,14 +2379,14 @@ private fun LinkTubeVideoCard(
                 if (youtubeVideoId(video.contentUrl) == null) {
                     Image(
                         painter = painterResource(video.thumbnail),
-                        contentDescription = "${video.title} thumbnail",
+                        contentDescription = "${displayTitle} thumbnail",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
                 } else {
                     AsyncImage(
                         model = youtubeThumbnailUrl(video.contentUrl),
-                        contentDescription = "${video.title} thumbnail",
+                        contentDescription = "${displayTitle} thumbnail",
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
@@ -2445,7 +2464,7 @@ private fun LinkTubeVideoCard(
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
-                        video.title,
+                        displayTitle,
                         color = Ink,
                         fontSize = 14.sp,
                         lineHeight = 19.sp,
@@ -2467,7 +2486,8 @@ private fun LinkTubeVideoCard(
                             Icon(Icons.Filled.Verified, contentDescription = "Verified creator", tint = LinkBlue, modifier = Modifier.size(14.dp))
                         }
                     }
-                    Text("${video.views}  •  ${video.age}", color = Muted, fontSize = 10.sp, maxLines = 1)
+                    val metadata = listOfNotNull(displayViews, displayAge).joinToString(" • ")
+                    if (metadata.isNotBlank()) Text(metadata, color = Muted, fontSize = 10.sp, maxLines = 1)
                 }
             }
 
@@ -2611,6 +2631,9 @@ private fun LinkTubeWatchPage(
     onPreviousVideo: () -> Unit = {},
     onNextVideo: () -> Unit = {}
 ) {
+    val displayTitle = cleanLinkTubeContentTitle(video.title)
+    val displayViews = cleanLinkTubeMetadata(video.views)
+    val displayAge = cleanLinkTubeMetadata(video.age)
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var descriptionExpanded by remember(video.id) { mutableStateOf(false) }
@@ -2739,17 +2762,16 @@ private fun LinkTubeWatchPage(
                 verticalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    video.title,
+                    displayTitle,
                     color = Ink,
                     fontSize = 17.sp,
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
-                Text(
-                    "${video.views}  •  ${video.age}",
-                    color = Muted,
-                    fontSize = 11.sp
-                )
+                val watchMetadata = listOfNotNull(displayViews, displayAge).joinToString(" • ")
+                if (watchMetadata.isNotBlank()) {
+                    Text(watchMetadata, color = Muted, fontSize = 11.sp)
+                }
                 if (video.topRating != null) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         RatingStars(rating = video.topRating, fontSize = 13)
@@ -2915,7 +2937,7 @@ private fun LinkTubeWatchPage(
 
     if (showSavePlaylistDialog) {
         SaveToPlaylistDialog(
-            title = video.title,
+            title = displayTitle,
             playlists = playlists,
             onDismiss = { showSavePlaylistDialog = false },
             onSave = { selectedIds, newName ->
@@ -3019,6 +3041,9 @@ private fun LinkTubeWatchSelectCard(
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onSelect: (DemoVideo) -> Unit
 ) {
+    val displayTitle = cleanLinkTubeContentTitle(video.title)
+    val displayViews = cleanLinkTubeMetadata(video.views)
+    val displayAge = cleanLinkTubeMetadata(video.age)
     Column(
         modifier = Modifier.fillMaxWidth(),
         verticalArrangement = Arrangement.spacedBy(5.dp)
@@ -3033,7 +3058,7 @@ private fun LinkTubeWatchSelectCard(
             if (youtubeVideoId(video.contentUrl) != null) {
                 AsyncImage(
                     model = youtubeThumbnailUrl(video.contentUrl),
-                    contentDescription = "${video.title} thumbnail",
+                    contentDescription = "${displayTitle} thumbnail",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop
                 )
@@ -3041,7 +3066,7 @@ private fun LinkTubeWatchSelectCard(
                 LinkTubeVideoThumbnail(
                     rawUrl = video.contentUrl,
                     platformName = video.source,
-                    contentDescription = "${video.title} thumbnail",
+                    contentDescription = "${displayTitle} thumbnail",
                     modifier = Modifier.fillMaxSize()
                 )
             }
@@ -3066,7 +3091,7 @@ private fun LinkTubeWatchSelectCard(
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
-                    video.title,
+                    displayTitle,
                     color = Ink,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.Bold,
@@ -3074,7 +3099,7 @@ private fun LinkTubeWatchSelectCard(
                     overflow = TextOverflow.Ellipsis
                 )
                 Text(
-                    "${video.creator}  •  ${video.views}  •  ${video.age}",
+                    listOfNotNull(video.creator, displayViews, displayAge).joinToString(" • "),
                     color = Muted,
                     fontSize = 9.sp,
                     maxLines = 1,
