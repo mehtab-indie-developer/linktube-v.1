@@ -4707,6 +4707,15 @@ private fun ShortsPage(
         pageCount = { shorts.size }
     )
     val selectedRatings = remember { mutableStateMapOf<Int, Int>() }
+    val reelPagerScope = rememberCoroutineScope()
+    val requestReelPage: (Int) -> Unit = { direction ->
+        val targetPage = (pagerState.currentPage + direction).coerceIn(0, shorts.lastIndex)
+        if (targetPage != pagerState.currentPage && !pagerState.isScrollInProgress) {
+            reelPagerScope.launch {
+                pagerState.animateScrollToPage(targetPage)
+            }
+        }
+    }
     var playlistShort by remember { mutableStateOf<DemoShort?>(null) }
 
     LaunchedEffect(pagerState) {
@@ -4941,6 +4950,7 @@ private fun ShortsPage(
                     onSaveToPlaylist = { playlistShort = short },
                     onDownload = { onDownload(short) },
                     onPlatformClick = onPlatformClick,
+                    onReelSwipe = requestReelPage,
                     onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
                 )
             }
@@ -4982,6 +4992,7 @@ private fun YouTubeShortFeedPage(
     onSaveToPlaylist: () -> Unit,
     onDownload: () -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
+    onReelSwipe: (Int) -> Unit = {},
     onAspectRatioDetected: (Float) -> Unit = {}
 ) {
     Column(
@@ -5003,6 +5014,8 @@ private fun YouTubeShortFeedPage(
                     url = short.contentUrl.orEmpty(),
                     modifier = playerModifier,
                     autoPlay = true,
+                    enableReelOverlay = true,
+                    onReelSwipe = onReelSwipe,
                     onAspectRatioDetected = onAspectRatioDetected
                 )
             } else {
