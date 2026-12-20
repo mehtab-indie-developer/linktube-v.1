@@ -611,7 +611,7 @@ internal fun LinkTubeProfileEditorScreen(
 @Composable
 private fun UniverseFormSection(number: String, title: String, subtitle: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(LinkTubeAppTheme.surface).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(LinkTubeAppTheme.surfaceElevated).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -654,17 +654,17 @@ private fun CreatorPlatformToken(platform: String, connected: Boolean) {
         "Instagram" -> "◎" to Color(0xFFD76DAD)
         "Facebook" -> "f" to Color(0xFF3478E5)
         "TikTok" -> "♪" to Color(0xFF63D8D4)
-        "X" -> "X" to Color.White
+        "X" -> "X" to LinkTubeAppTheme.text
         "LinkedIn" -> "in" to Color(0xFF3E9BE8)
         "Twitch" -> "T" to Color(0xFF9B7AF0)
         "Discord" -> "◉" to Color(0xFF7289DA)
-        else -> platform.take(1) to Color.White
+        else -> platform.take(1) to LinkTubeAppTheme.text
     }
     Surface(shape = RoundedCornerShape(12.dp), color = tint.copy(alpha = if (connected) 0.28f else 0.14f), border = BorderStroke(1.dp, tint.copy(alpha = if (connected) 0.85f else 0.35f))) {
         Row(Modifier.padding(horizontal = 10.dp, vertical = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(initial, color = tint, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
             Spacer(Modifier.width(5.dp))
-            Text(if (connected) "Added" else platform, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+            Text(if (connected) "Added" else platform, color = LinkTubeAppTheme.text, fontSize = 9.sp, fontWeight = FontWeight.Bold, maxLines = 1)
         }
     }
 }
@@ -1370,8 +1370,8 @@ private fun CreatorSocialBadge(platform: String, onClick: () -> Unit) {
         "YouTube" -> "▶" to Color(0xFFE50920)
         "Instagram" -> "◎" to Color(0xFFD76DAD)
         "Facebook" -> "f" to Color(0xFF3478E5)
-        "TikTok" -> "♪" to Color(0xFF252D3D)
-        "X" -> "X" to Color(0xFF252D3D)
+        "TikTok" -> "♪" to if (LinkTubeAppTheme.isDark) Color.White else Color(0xFF252D3D)
+        "X" -> "X" to if (LinkTubeAppTheme.isDark) Color.White else Color(0xFF252D3D)
         "LinkedIn" -> "in" to Color(0xFF3E9BE8)
         "Twitch" -> "T" to Color(0xFF7952B3)
         "Discord" -> "◉" to Color(0xFF5865F2)
