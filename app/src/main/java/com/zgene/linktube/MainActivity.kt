@@ -1347,7 +1347,7 @@ private fun LinkTubeRoot() {
             }
             activeTab == "Features" -> activeTab = "Profile"
             activeTab == "Creator Studio" -> activeTab = "Home"
-            activeTab == "Profile Setup" -> activeTab = "Home"
+            activeTab == "Profile Setup" -> { pendingCreatorStudioOpen = false; activeTab = "Home" }
             activeTab == "Profile Edit" -> activeTab = "Profile"
             activeTab == "Shop Editor" -> activeTab = "Profile"
             activeTab == "Profile" -> activeTab = "Home"
