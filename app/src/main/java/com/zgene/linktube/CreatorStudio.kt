@@ -240,6 +240,7 @@ internal fun LinkTubeCreatorStudioScreen(
     val videoCount = filteredContent.count { !it.isShort }
     val shotCount = filteredContent.count { it.isShort }
     val creatorName = profile?.channelName?.takeIf { it.isNotBlank() } ?: "Creator"
+    val showAllUploads: () -> Unit = { selectedRangeState.value = "All" }
 
     Column(
         modifier = Modifier
@@ -429,7 +430,7 @@ internal fun LinkTubeCreatorStudioScreen(
                             "Choose another date range to see your saved uploads."
                         },
                         action = if (content.isEmpty()) "Publish your first video" else "Show all uploads",
-                        onAction = if (content.isEmpty()) onCreate else { selectedRangeState.value = "All" }
+                        onAction = if (content.isEmpty()) onCreate else showAllUploads
                     )
                 }
             } else {
