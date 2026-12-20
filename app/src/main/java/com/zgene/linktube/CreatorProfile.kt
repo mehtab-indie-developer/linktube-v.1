@@ -113,10 +113,10 @@ import java.net.URI
 private val UniverseBlue = Color(0xFF075FEA)
 private val UniverseRed = Color(0xFFE50920)
 private val UniversePurple = Color(0xFF8C164D)
-private val UniverseNavy = Color(0xFF111D38)
-private val UniverseInk = Color(0xFF17233D)
-private val UniverseMuted = Color(0xFF78849A)
-private val UniverseCanvas = Color(0xFFF4F6FB)
+private val UniverseNavy get() = LinkTubeAppTheme.background
+private val UniverseInk get() = LinkTubeAppTheme.text
+private val UniverseMuted get() = LinkTubeAppTheme.mutedText
+private val UniverseCanvas get() = LinkTubeAppTheme.background
 
 internal fun UserInfo.metadataString(vararg keys: String): String? =
     keys.firstNotNullOfOrNull { key ->
@@ -866,7 +866,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                     val selected = selectedSection == tab
                     Surface(
                         shape = RoundedCornerShape(10.dp),
-                        color = if (selected) UniverseBlue else Color.White,
+                        color = if (selected) UniverseBlue else LinkTubeAppTheme.surface,
                         border = BorderStroke(1.dp, if (selected) UniverseBlue else Color(0xFFE1E7F0)),
                         modifier = Modifier.clickable { selectedSection = tab }
                     ) {
@@ -918,7 +918,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                     ProfileLightSectionHeading("About")
                     Surface(
                         modifier = Modifier.fillMaxWidth(),
-                        color = Color.White,
+                        color = LinkTubeAppTheme.surface,
                         shape = RoundedCornerShape(13.dp),
                         border = BorderStroke(1.dp, Color(0xFFE5EAF2))
                     ) {
@@ -952,7 +952,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         visibleLinks.forEach { link ->
                             Surface(
                                 modifier = Modifier.fillMaxWidth().clickable { onOpenProduct(link.url) },
-                                color = Color.White, shape = RoundedCornerShape(12.dp),
+                                color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, Color(0xFFE5EAF2))
                             ) {
                                 Row(Modifier.padding(13.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -966,7 +966,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 else -> {
                     if (profile.bio.isNotBlank()) {
-                        Text(profile.bio, color = Color(0xFF526078), fontSize = 12.sp, lineHeight = 17.sp)
+                        Text(profile.bio, color = UniverseMuted, fontSize = 12.sp, lineHeight = 17.sp)
                     }
                     if (enabledModules.isNotEmpty()) {
                         ProfileLightSectionHeading("Sections")
@@ -987,7 +987,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                                             else -> "About"
                                         }
                                     },
-                                    color = Color.White, shape = RoundedCornerShape(12.dp),
+                                    color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
                                     border = BorderStroke(1.dp, Color(0xFFE5EAF2))
                                 ) {
                                     Column(Modifier.padding(vertical = 14.dp, horizontal = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -1313,7 +1313,7 @@ private fun ProfileLightSectionHeading(title: String) {
 private fun ProfileLightEmptyCard(message: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color.White, shape = RoundedCornerShape(12.dp),
+        color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, Color(0xFFE5EAF2))
     ) {
         Text(message, color = UniverseMuted, fontSize = 11.sp, modifier = Modifier.padding(15.dp))
@@ -1324,7 +1324,7 @@ private fun ProfileLightEmptyCard(message: String) {
 private fun ProfileLightInfoCard(label: String, value: String) {
     Surface(
         modifier = Modifier.fillMaxWidth(),
-        color = Color.White, shape = RoundedCornerShape(12.dp),
+        color = LinkTubeAppTheme.surface, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, Color(0xFFE5EAF2))
     ) {
         Column(Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
