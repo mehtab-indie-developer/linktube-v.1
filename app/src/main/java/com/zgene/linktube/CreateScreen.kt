@@ -575,7 +575,7 @@ internal fun LinkTubeCreateScreen(
                             }
                         }
                         Text(
-                            "One featured player link only. Follow icons are separate profile links.",
+                            "One verified YouTube link powers both preview and playback. Follow icons are separate profile links.",
                             color = CreateMuted,
                             fontSize = 10.sp,
                             textAlign = TextAlign.Center,
