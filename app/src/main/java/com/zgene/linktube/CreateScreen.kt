@@ -73,7 +73,16 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+
+import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.postgrest.from
+import kotlinx.coroutines.launch
+import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.buildJsonObject
+import kotlinx.serialization.json.put
+import java.util.UUID
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -126,6 +135,10 @@ private data class CreatorFollowLink(
 @Composable
 internal fun LinkTubeCreateScreen(
     online: Boolean,
+    client: SupabaseClient,
+    creatorId: String?,
+    creatorChannelName: String,
+    creatorAvatarUrl: String,
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
@@ -133,9 +146,6 @@ internal fun LinkTubeCreateScreen(
         ImageLoader.Builder(context)
             .components { add(SvgDecoder.Factory()) }
             .build()
-    }
-    val sessionPrefs = remember {
-        context.getSharedPreferences("linktube_account_session", Context.MODE_PRIVATE)
     }
     val profilePrefs = remember {
         context.getSharedPreferences("linktube_creator_profile", Context.MODE_PRIVATE)
@@ -147,22 +157,10 @@ internal fun LinkTubeCreateScreen(
         context.getSharedPreferences("linktube_creator_uploads", Context.MODE_PRIVATE)
     }
 
-    // Auth/session bridge: login code should write these values after a successful sign-in.
-    // The current app branch has no auth provider yet, so an absent session is never shown as logged in.
-    val isLoggedIn = remember {
-        sessionPrefs.getBoolean("is_logged_in", false) &&
-            !sessionPrefs.getString("user_id", null).isNullOrBlank()
-    }
-    val channelName = remember {
-        sessionPrefs.getString("channel_name", null)
-            ?: profilePrefs.getString("channel_name", null)
-            ?: ""
-    }
-    val avatarUrl = remember {
-        sessionPrefs.getString("avatar_url", null)
-            ?: profilePrefs.getString("avatar_url", null)
-            ?: ""
-    }
+    // Use the live Supabase-authenticated user passed by MainActivity, not a stale local flag.
+    val isLoggedIn = !creatorId.isNullOrBlank()
+    val channelName = creatorChannelName
+    val avatarUrl = creatorAvatarUrl
     val followLinks = remember {
         val raw = profilePrefs.getString("follow_links", "[]") ?: "[]"
         val array = runCatching { JSONArray(raw) }.getOrElse { JSONArray() }
@@ -193,6 +191,8 @@ internal fun LinkTubeCreateScreen(
     var clipboardTarget by remember { mutableStateOf("source") }
     var validationMessage by remember { mutableStateOf("") }
     var successMessage by remember { mutableStateOf("") }
+    var isUploading by remember { mutableStateOf(false) }
+    val uploadScope = rememberCoroutineScope()
 
     val clipboardHistory = remember {
         mutableStateListOf<String>().apply {
@@ -237,13 +237,14 @@ internal fun LinkTubeCreateScreen(
         validationMessage = ""
     }
 
-    fun persistSubmission() {
+    fun persistSubmission(contentCode: String) {
         val saved = runCatching {
             JSONArray(uploadPrefs.getString("items", "[]") ?: "[]")
         }.getOrElse { JSONArray() }
         saved.put(
             JSONObject()
-                .put("id", System.currentTimeMillis().toString())
+                .put("id", contentCode)
+                .put("content_code", contentCode)
                 .put("type", contentType)
                 .put("title", title.trim())
                 .put("description", description.trim())
@@ -253,10 +254,9 @@ internal fun LinkTubeCreateScreen(
                 .put("featured_url", featuredUrl.trim())
                 .put("show_follow_links", showFollowLinks)
                 .put("created_at", System.currentTimeMillis())
-                .put("status", "pending_account_sync")
+                .put("status", "published")
         )
         uploadPrefs.edit().putString("items", saved.toString()).apply()
-        successMessage = "Saved on this device. Cloud publishing is waiting for account/backend connection."
     }
 
     fun changeContentType(newType: String) {
@@ -581,21 +581,68 @@ internal fun LinkTubeCreateScreen(
                         }
                         Button(
                             onClick = {
-                                if (!isLoggedIn) {
-                                    validationMessage = "Sign in to your LinkTube account before publishing."
-                                } else if (!sourceValid || !featuredValid) {
-                                    validationMessage = "Check that both links match their selected platforms."
-                                } else if (!playbackVerified) {
-                                    validationMessage = "Complete the 30-second video review first."
-                                } else if (!guidelinesAccepted) {
-                                    validationMessage = "Accept the creator guidelines before creating."
-                                } else {
-                                    persistSubmission()
-                                    validationMessage = ""
+                                when {
+                                    !isLoggedIn || creatorId.isNullOrBlank() -> {
+                                        validationMessage = "Sign in to your LinkTube account before publishing."
+                                    }
+                                    !online -> {
+                                        validationMessage = "Connect to the internet, then try publishing again."
+                                    }
+                                    title.isBlank() -> {
+                                        validationMessage = "Add a title before publishing."
+                                    }
+                                    title.trim().length > 180 -> {
+                                        validationMessage = "Title must be 180 characters or fewer."
+                                    }
+                                    !sourceValid || !featuredValid -> {
+                                        validationMessage = "Check that both links match their selected platforms."
+                                    }
+                                    !playbackVerified -> {
+                                        validationMessage = "Complete the 30-second video review first."
+                                    }
+                                    !guidelinesAccepted -> {
+                                        validationMessage = "Accept the creator guidelines before creating."
+                                    }
+                                    else -> {
+                                        validationMessage = ""
+                                        successMessage = ""
+                                        isUploading = true
+                                        val ownerId = creatorId
+                                        uploadScope.launch {
+                                            try {
+                                                val contentCode = "LT-" + UUID.randomUUID()
+                                                    .toString()
+                                                    .replace("-", "")
+                                                    .take(12)
+                                                    .uppercase()
+                                                val payload = buildJsonObject {
+                                                    put("creator_id", JsonPrimitive(ownerId))
+                                                    put("content_code", JsonPrimitive(contentCode))
+                                                    put("content_type", JsonPrimitive(if (contentType == "Video") "video" else "shot"))
+                                                    put("title", JsonPrimitive(title.trim()))
+                                                    put("description", JsonPrimitive(description.trim()))
+                                                    put("source_platform", JsonPrimitive(sourcePlatform))
+                                                    put("source_url", JsonPrimitive(sourceUrl.trim()))
+                                                    put("featured_platform", JsonPrimitive(featuredPlatform))
+                                                    put("featured_url", JsonPrimitive(featuredUrl.trim()))
+                                                    put("show_follow_links", JsonPrimitive(showFollowLinks))
+                                                    put("visibility", JsonPrimitive("public"))
+                                                }
+                                                client.from("creator_content").insert(payload)
+                                                persistSubmission(contentCode)
+                                                successMessage = "Published successfully! Your $contentType is saved to LinkTube."
+                                            } catch (error: Exception) {
+                                                validationMessage = error.message?.take(260)
+                                                    ?: "Upload failed. Please check your connection and try again."
+                                            } finally {
+                                                isUploading = false
+                                            }
+                                        }
+                                    }
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
-                            enabled = title.isNotBlank() && descriptionLines <= 50 &&
+                            enabled = !isUploading && title.isNotBlank() && descriptionLines <= 50 &&
                                 sourceValid && featuredValid && playbackVerified &&
                                 guidelinesAccepted && isLoggedIn,
                             shape = RoundedCornerShape(14.dp),
@@ -606,7 +653,7 @@ internal fun LinkTubeCreateScreen(
                         ) {
                             Icon(Icons.Filled.CloudUpload, null)
                             Spacer(Modifier.width(8.dp))
-                            Text("Create $contentType", fontWeight = FontWeight.ExtraBold)
+                            Text(if (isUploading) "Publishing…" else "Create $contentType", fontWeight = FontWeight.ExtraBold)
                         }
                         Text(
                             "One featured player link only. Follow icons are separate profile links.",
