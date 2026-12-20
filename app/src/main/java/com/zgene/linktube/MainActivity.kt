@@ -286,10 +286,10 @@ private val demoVideos = listOf(
     DemoVideo(
         103,
         "Blender",
-        "[EMBED TEST] YouTube — Big Buck Bunny",
-        "Public external test link • official iframe embed",
-        "Platform test",
-        "Platform Tests",
+        "Big Buck Bunny — YouTube Embed Test",
+        "Public Blender upload • CC BY 3.0",
+        "Embed test",
+        "All",
         "YouTube",
         "09:56",
         false,
@@ -301,87 +301,6 @@ private val demoVideos = listOf(
         listOf("YouTube"),
         contentUrl = "https://youtu.be/YE7VzlLtp-4"
     ),
-    DemoVideo(
-        201, "Instagram Test", "[EMBED TEST] Instagram — public video post",
-        "Public external test link • Instagram embed", "Platform test", "Platform Tests",
-        "Instagram", "Test", false,
-        Color(0xFF5B244B), Color(0xFFE4405F),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Instagram"),
-        contentUrl = "https://www.instagram.com/reel/CqA3AkDvGVD/"
-    ),
-    DemoVideo(
-        202, "Facebook Developers", "[EMBED TEST] Facebook — public video",
-        "Meta's public embed example • external link", "Platform test", "Platform Tests",
-        "Facebook", "Test", false,
-        Color(0xFF163D77), Color(0xFF0866FF),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Facebook"),
-        contentUrl = "https://www.facebook.com/FacebookDevelopers/videos/10152454700553553/"
-    ),
-    DemoVideo(
-        203, "Scout, Suki & Stella", "[EMBED TEST] TikTok — public video",
-        "TikTok developer's official embed example • external link", "Platform test", "Platform Tests",
-        "TikTok", "00:10", false,
-        Color(0xFF111111), Color(0xFF34343A),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("TikTok"),
-        contentUrl = "https://www.tiktok.com/@scout2015/video/6718335390845095173"
-    ),
-    DemoVideo(
-        204, "NASA", "[EMBED TEST] X — public video post",
-        "Public external test link • X post embed", "Platform test", "Platform Tests",
-        "X", "01:40", false,
-        Color(0xFF152538), Color(0xFF4D6E91),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("X"),
-        contentUrl = "https://x.com/NASA/status/2123798314843787300"
-    ),
-    DemoVideo(
-        205, "Vimeo Test", "[EMBED TEST] Vimeo — public video",
-        "Vimeo Help Center's player example • external link", "Platform test", "Platform Tests",
-        "Vimeo", "Test", false,
-        Color(0xFF104D6A), Color(0xFF1AB7EA),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Vimeo"),
-        contentUrl = "https://vimeo.com/76979871"
-    ),
-    DemoVideo(
-        206, "Reddit Community", "[EMBED TEST] Reddit — public video post",
-        "Reddit official embedded post/player • creator pastes the post link", "Platform test", "Platform Tests",
-        "Reddit", "Test", false,
-        Color(0xFF6A2F13), Color(0xFFFF4500),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Reddit"),
-        contentUrl = "https://www.reddit.com/r/nextfuckinglevel/comments/mnouq4/learning_to_sing/"
-    ),
-    DemoVideo(
-        207, "Twitch Test", "[WEB FALLBACK TEST] Twitch — public VOD",
-        "In-app Twitch page fallback • no dedicated app embed yet", "Platform test", "Platform Tests",
-        "Twitch", "Test", false,
-        Color(0xFF3D2867), Color(0xFF9146FF),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Twitch"),
-        contentUrl = "https://www.twitch.tv/videos/1952244075"
-    ),
-    DemoVideo(
-        208, "Moj Test", "[WEB FALLBACK TEST] Moj — public video link",
-        "External Moj link • current LinkTube player uses page fallback", "Platform test", "Platform Tests",
-        "Moj", "Test", false,
-        Color(0xFF6A5113), Color(0xFFFFC21C),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Moj"),
-        contentUrl = "https://mojapp.in/video/2584755910"
-    ),
-    DemoVideo(
-        209, "Josh Test", "[WEB FALLBACK TEST] Josh — public share link",
-        "External Josh share link • current LinkTube player uses page fallback", "Platform test", "Platform Tests",
-        "Josh", "Test", false,
-        Color(0xFF202124), Color(0xFF4A4D52),
-        R.drawable.home_featured, R.drawable.short_creator,
-        listOf(0, 0, 0, 0, 0), listOf("Josh"),
-        contentUrl = "https://share.myjosh.in/video/78a5b33c-b4e7-446a-8c37-49a7c42c9bed"
-    )
 )
 
 private data class DemoPlaylist(
@@ -493,90 +412,26 @@ private data class DemoShort(
 
 private val demoShorts = listOf(
     DemoShort(
-        102, "BBC Earth", "[EMBED TEST] YouTube Shorts — BBC Earth",
-        "Public external test link • YouTube Shorts embed", "Platform test",
+        102, "BBC Earth", "Just Nature Being Silly — BBC Earth Short",
+        "Public YouTube Short", "Playback test",
         R.drawable.short_creator, R.drawable.short_creator,
         listOf("YouTube"), listOf(0, 0, 0, 0, 0),
         contentUrl = "https://www.youtube.com/shorts/grz0q-EiuyA"
     ),
     DemoShort(
-        103, "BBC Earth", "[EMBED TEST] YouTube Shorts — BBC Earth 2",
-        "Public external test link • YouTube Shorts embed", "Platform test",
+        103, "BBC Earth", "Tiny, Quick and Quietly Ferocious — BBC Earth Short",
+        "Public YouTube Short", "Playback test",
         R.drawable.short_creator, R.drawable.short_creator,
         listOf("YouTube"), listOf(0, 0, 0, 0, 0),
         contentUrl = "https://www.youtube.com/shorts/Lk_oI04WKpg"
     ),
     DemoShort(
-        101, "LinkTube Test", "[NATIVE TEST] Direct MP4 — Media3",
-        "Direct MP4 test • not a platform upload", "Playback test",
+        101, "LinkTube Test", "Big Buck Bunny — Direct MP4 Shorts Player Test",
+        "Direct MP4 test", "Playback test",
         R.drawable.short_creator, R.drawable.short_creator,
         listOf("LinkTube"), listOf(0, 0, 0, 0, 0),
         contentUrl = "https://test-videos.co.uk/vids/bigbuckbunny/mp4/h264/720/Big_Buck_Bunny_720_10s_1MB.mp4"
     ),
-    DemoShort(
-        201, "Instagram Test", "[EMBED TEST] Instagram Reels",
-        "Public external Reel • Instagram embed", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Instagram"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.instagram.com/reel/DLHx_WNoXoY/"
-    ),
-    DemoShort(
-        202, "Facebook Test", "[EMBED TEST] Facebook Reels",
-        "Public Meta embed example • external link", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Facebook"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.facebook.com/reel/2202394560311119/"
-    ),
-    DemoShort(
-        203, "Scout, Suki & Stella", "[EMBED TEST] TikTok short video",
-        "Official TikTok player example • external link", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("TikTok"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.tiktok.com/@scout2015/video/6718335390845095173"
-    ),
-    DemoShort(
-        204, "Moj Test", "[WEB FALLBACK TEST] Moj short video",
-        "Public Moj link • current app uses platform-page fallback", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Moj"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://mojapp.in/@moj/video/3629256923"
-    ),
-    DemoShort(
-        205, "Josh Test", "[WEB FALLBACK TEST] Josh short video",
-        "Public share-link test • current app uses platform-page fallback", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Josh"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://share.myjosh.in/video/78a5b33c-b4e7-446a-8c37-49a7c42c9bed"
-    ),
-    DemoShort(
-        206, "NASA", "[EMBED TEST] X — short video post",
-        "Public vertical X video • external embed test", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("X"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://x.com/NASA/status/2112560723603632217",
-        aspectRatio = DEFAULT_SHORT_ASPECT_RATIO
-    ),
-    DemoShort(
-        207, "Vimeo Test", "[EMBED TEST] Vimeo — one-minute short film",
-        "Public Vimeo short-film test • external embed", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Vimeo"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://vimeo.com/74510359"
-    ),
-    DemoShort(
-        208, "Reddit Community", "[EMBED TEST] Reddit — short video post",
-        "Reddit official embedded post/player • creator pastes the post link", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Reddit"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.reddit.com/r/Damnthatsinteresting/comments/n9l5ry/truce_between_insects_each_with_a_line_of_its_own/"
-    ),
-    DemoShort(
-        209, "Twitch Test", "[WEB FALLBACK TEST] Twitch — clip",
-        "Short public Twitch clip • in-app page fallback", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("Twitch"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.twitch.tv/ninja/clip/AcceptableAlluringLorisMcaT-qkHNSM8cqCiyuc1v"
-    )
 )
 
 private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
@@ -623,7 +478,7 @@ private fun DemoShort.toDemoVideo() = DemoVideo(
     title = title,
     views = views,
     age = age,
-    category = "Platform Tests",
+    category = "All",
     source = connectedPlatforms.firstOrNull() ?: "LinkTube",
     duration = "Test",
     live = false,
@@ -2425,7 +2280,7 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
 
 @Composable
 private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
-    val categories = listOf("All", "Platform Tests", "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology")
+    val categories = listOf("All", "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology")
     LazyRow(
         modifier = Modifier.fillMaxWidth().background(Color.White),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
