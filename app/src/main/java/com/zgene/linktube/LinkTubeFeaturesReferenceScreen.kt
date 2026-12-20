@@ -1,6 +1,5 @@
 package com.zgene.linktube
 
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -33,7 +32,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -104,12 +102,7 @@ internal fun LinkTubeFeaturesReferenceScreen(
                 contentAlignment = Alignment.Center
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Image(
-                        painter = painterResource(R.drawable.linktube_official_logo),
-                        contentDescription = "Official LinkTube logo",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier.size(92.dp)
-                    )
+                    LinkTubeOfficialLogo(modifier = Modifier.size(92.dp))
                     Text("More Than Just a Video Platform", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
                 }
             }
