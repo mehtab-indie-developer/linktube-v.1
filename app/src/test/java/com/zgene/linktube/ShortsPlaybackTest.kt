@@ -1,30 +1,32 @@
 package com.zgene.linktube
 
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class ShortsPlaybackTest {
     @Test
-    fun noShortPagePlaysWhileFingerIsDraggingOrPagerIsSettling() {
-        assertFalse(isShortPagePlaybackActive(page = 2, settledPage = 1, isScrollInProgress = true))
-        assertFalse(isShortPagePlaybackActive(page = 1, settledPage = 1, isScrollInProgress = true))
+    fun currentPageCanPlayWhilePagerIsMoving() {
+        assertTrue(isShortPagePlaybackActive(page = 1, currentPage = 1))
     }
 
     @Test
-    fun onlyTheSettledPageIsEligibleForPlayback() {
-        assertTrue(isShortPagePlaybackActive(page = 2, settledPage = 2, isScrollInProgress = false))
-        assertFalse(isShortPagePlaybackActive(page = 1, settledPage = 2, isScrollInProgress = false))
+    fun onlyTheCurrentPageIsEligibleForPlayback() {
+        assertTrue(isShortPagePlaybackActive(page = 2, currentPage = 2))
+        assertFalse(isShortPagePlaybackActive(page = 1, currentPage = 2))
     }
 
     @Test
-    fun settledPageBecomesActiveAfterSwipeFinishes() {
-        assertFalse(isShortPagePlaybackActive(page = 3, settledPage = 3, isScrollInProgress = true))
-        assertTrue(isShortPagePlaybackActive(page = 3, settledPage = 3, isScrollInProgress = false))
+    fun changingCurrentPageActivatesNewShortAndDeactivatesPrevious() {
+        assertTrue(isShortPagePlaybackActive(page = 3, currentPage = 3))
+        assertFalse(isShortPagePlaybackActive(page = 2, currentPage = 3))
     }
 
     @Test
-    fun previousPageDoesNotRemainActiveAfterSwipeSettles() {
-        assertFalse(isShortPagePlaybackActive(page = 2, settledPage = 3, isScrollInProgress = false))
+    fun numericViewCountsRemainVisibleAndTestDescriptionsAreNotShownAsViews() {
+        assertEquals("12.5K views", shortsViewsLabel("12.5K views"))
+        assertEquals("92K views", shortsViewsLabel("92K"))
+        assertEquals("Views —", shortsViewsLabel("Public external test link • YouTube embed"))
     }
 }
