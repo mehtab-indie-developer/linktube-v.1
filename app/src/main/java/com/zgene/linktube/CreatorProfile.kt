@@ -241,6 +241,11 @@ internal object LinkTubeProfileStore {
             }
             .decodeList<JsonObject>()
             .sortedByDescending { it.stringValue("created_at") }
+            .distinctBy { item ->
+                val url = item.nullableStringValue("source_url")
+                    ?: item.nullableStringValue("media_url").orEmpty()
+                "${item.stringValue("content_type")}:$url"
+            }
             .mapNotNull { item ->
                 val contentCode = item.stringValue("content_code").trim()
                     .takeIf { it.isNotBlank() } ?: return@mapNotNull null
@@ -1077,6 +1082,25 @@ internal fun LinkTubeCreatorUniverseScreen(
                                     }
                                 }
                             }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProfileLightSectionHeading("My Videos")
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { selectedSection = "Videos" }) {
+                            Text("View all", color = UniverseBlue, fontSize = 11.sp)
+                        }
+                    }
+                    if (publishedVideos.isEmpty()) {
+                        ProfileLightEmptyCard("Your published videos will appear here.")
+                    } else {
+                        publishedVideos.take(2).forEach { video ->
+                            LinkTubeVideoCard(
+                                video = video,
+                                availablePlatforms = availablePlatforms,
+                                onPlatformClick = onPlatformClick,
+                                onVideoClick = onOpenVideo
+                            )
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
