@@ -484,25 +484,25 @@ internal fun LinkTubeProfileEditorScreen(
             UniverseFormSection("02", "Tell your story", "A few details make your universe yours") {
                 PremiumProfileField("ABOUT YOU", bio, { bio = it.take(500) }, "What do you create? (500 characters)", multiline = true)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
-                    Text("${bio.length}/500", color = Color(0xFF8FA3C6), fontSize = 10.sp)
+                    Text("${bio.length}/500", color = UniverseMuted, fontSize = 10.sp)
                 }
                 PremiumProfileField("COUNTRY", country, { country = it }, "Country or region")
                 PremiumProfileField("WEBSITE", website, { website = it }, "https://yourwebsite.com")
             }
 
             Column(
-                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF172746))
+                Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(LinkTubeAppTheme.surface)
                     .animateContentSize().padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
-                        Text("03  /  YOUR CONNECTIONS", color = Color(0xFF8FB7FF), fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
-                        Text("Bring your platforms together", color = Color.White, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                        Text("Only links you add will appear on your profile.", color = Color(0xFF9DAFCC), fontSize = 10.sp)
+                        Text("03  /  YOUR CONNECTIONS", color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.2.sp)
+                        Text("Bring your platforms together", color = UniverseInk, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                        Text("Only links you add will appear on your profile.", color = UniverseMuted, fontSize = 10.sp)
                     }
                     TextButton(onClick = { showSocials = !showSocials }) {
-                        Text(if (showSocials) "Hide" else "Add links", color = Color(0xFF8DB8FF), fontWeight = FontWeight.Bold, fontSize = 11.sp)
+                        Text(if (showSocials) "Hide" else "Add links", color = UniverseBlue, fontWeight = FontWeight.Bold, fontSize = 11.sp)
                     }
                 }
                 Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -611,7 +611,7 @@ internal fun LinkTubeProfileEditorScreen(
 @Composable
 private fun UniverseFormSection(number: String, title: String, subtitle: String, content: @Composable () -> Unit) {
     Column(
-        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(Color(0xFF172746)).padding(16.dp),
+        Modifier.fillMaxWidth().clip(RoundedCornerShape(22.dp)).background(LinkTubeAppTheme.surface).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(11.dp)) {
@@ -619,8 +619,8 @@ private fun UniverseFormSection(number: String, title: String, subtitle: String,
                 Text(number, color = Color.White, fontWeight = FontWeight.ExtraBold, fontSize = 11.sp)
             }
             Column {
-                Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 15.sp)
-                Text(subtitle, color = Color(0xFF9DAFCC), fontSize = 10.sp)
+                Text(title, color = UniverseInk, fontWeight = FontWeight.Bold, fontSize = 15.sp)
+                Text(subtitle, color = UniverseMuted, fontSize = 10.sp)
             }
         }
         content()
@@ -630,18 +630,18 @@ private fun UniverseFormSection(number: String, title: String, subtitle: String,
 @Composable
 private fun PremiumProfileField(label: String, value: String, onValueChange: (String) -> Unit, hint: String, multiline: Boolean = false) {
     Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        Text(label, color = Color(0xFFB9C9E3), fontWeight = FontWeight.ExtraBold, fontSize = 9.sp, letterSpacing = 0.8.sp)
+        Text(label, color = UniverseMuted, fontWeight = FontWeight.ExtraBold, fontSize = 9.sp, letterSpacing = 0.8.sp)
         OutlinedTextField(
             value = value, onValueChange = onValueChange, modifier = Modifier.fillMaxWidth(),
             singleLine = !multiline, minLines = if (multiline) 3 else 1, maxLines = if (multiline) 5 else 1,
-            placeholder = { Text(hint, color = Color(0xFF8192B0), fontSize = 12.sp) },
+            placeholder = { Text(hint, color = UniverseMuted, fontSize = 12.sp) },
             shape = RoundedCornerShape(13.dp),
             colors = OutlinedTextFieldDefaults.colors(
-                focusedTextColor = Color.White, unfocusedTextColor = Color(0xFFF0F4FC),
-                focusedBorderColor = Color(0xFF5A9BFF), unfocusedBorderColor = Color(0xFF405477),
-                focusedContainerColor = Color(0xFF111F3B), unfocusedContainerColor = Color(0xFF111F3B),
-                cursorColor = Color(0xFF8DB8FF), focusedPlaceholderColor = Color(0xFF8192B0),
-                unfocusedPlaceholderColor = Color(0xFF8192B0)
+                focusedTextColor = UniverseInk, unfocusedTextColor = UniverseInk,
+                focusedBorderColor = UniverseBlue, unfocusedBorderColor = LinkTubeAppTheme.outline,
+                focusedContainerColor = LinkTubeAppTheme.surfaceMuted, unfocusedContainerColor = LinkTubeAppTheme.surfaceMuted,
+                cursorColor = UniverseBlue, focusedPlaceholderColor = UniverseMuted,
+                unfocusedPlaceholderColor = UniverseMuted
             )
         )
     }
@@ -1404,8 +1404,8 @@ private fun UniverseEmptyCard(icon: String, title: String, detail: String) {
             Box(Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(UniverseBlue.copy(alpha = 0.3f), UniversePurple.copy(alpha = 0.3f)))), contentAlignment = Alignment.Center) {
                 Icon(image, null, tint = Color(0xFF9DC2FF), modifier = Modifier.size(28.dp))
             }
-            Text(title, color = Color.White, fontWeight = FontWeight.Bold, fontSize = 14.sp)
-            Text(detail, color = Color(0xFF9AACC9), fontSize = 11.sp, lineHeight = 16.sp)
+            Text(title, color = UniverseInk, fontWeight = FontWeight.Bold, fontSize = 14.sp)
+            Text(detail, color = UniverseMuted, fontSize = 11.sp, lineHeight = 16.sp)
         }
     }
 }
@@ -1496,9 +1496,9 @@ internal fun UniverseAuthRequired(onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(UniverseNavy).padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.Center) {
         Icon(Icons.Filled.Person, null, tint = Color(0xFF8DB8FF), modifier = Modifier.size(42.dp))
         Spacer(Modifier.height(12.dp))
-        Text("Profile session unavailable", color = Color.White, fontWeight = FontWeight.Bold)
-        Text("Please return to LinkTube and sign in again.", color = Color(0xFF9DAFCC), fontSize = 12.sp)
-        TextButton(onClick = onBack) { Text("Back to LinkTube", color = Color(0xFF8DB8FF)) }
+        Text("Profile session unavailable", color = UniverseInk, fontWeight = FontWeight.Bold)
+        Text("Please return to LinkTube and sign in again.", color = UniverseMuted, fontSize = 12.sp)
+        TextButton(onClick = onBack) { Text("Back to LinkTube", color = UniverseBlue) }
     }
 }
 
