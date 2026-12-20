@@ -4762,7 +4762,7 @@ private fun ShortsPage(
                 Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
                     Image(
                         painter = painterResource(short.thumbnail),
-                        contentDescription = null,
+                        contentDescription = short.title,
                         modifier = Modifier.fillMaxSize(),
                         contentScale = ContentScale.Crop
                     )
@@ -4781,7 +4781,6 @@ private fun ShortsPage(
                         modifier = Modifier.align(Alignment.TopCenter),
                         avatar = short.avatar,
                         saved = short.contentCode in savedContentCodes,
-                        downloadAvailable = !short.downloadUrl.isNullOrBlank(),
                         onDownload = { onDownload(short) },
                         onSave = { playlistShort = short },
                         onWatchLater = { onToggleWatchLater(short) }
@@ -4819,7 +4818,6 @@ private fun ShortsPage(
                     animatedRating = animatedRating,
                     availablePlatforms = availablePlatforms,
                     saved = short.contentCode in savedContentCodes,
-                    downloadAvailable = !short.downloadUrl.isNullOrBlank(),
                     onRatingChange = {
                         sliderRating = it
                         ratingTouched = true
@@ -4861,7 +4859,6 @@ private fun ShortsActionMenu(
     modifier: Modifier = Modifier,
     avatar: Int,
     saved: Boolean,
-    downloadAvailable: Boolean,
     onDownload: () -> Unit,
     onSave: () -> Unit,
     onWatchLater: () -> Unit
@@ -4908,7 +4905,6 @@ private fun ShortsActionMenu(
                 DropdownMenuItem(
                     text = { Text("Download", color = Color.White, fontSize = 14.sp) },
                     leadingIcon = { Icon(Icons.Filled.Download, null, tint = Color.White) },
-                    enabled = downloadAvailable,
                     onClick = {
                         menuExpanded = false
                         onDownload()
@@ -4998,7 +4994,6 @@ private fun YouTubeShortFeedPage(
     animatedRating: Float,
     availablePlatforms: List<LinkTubePlatform>,
     saved: Boolean,
-    downloadAvailable: Boolean,
     onRatingChange: (Float) -> Unit,
     onRatingFinished: () -> Unit,
     onToggleWatchLater: () -> Unit,
@@ -5043,7 +5038,6 @@ private fun YouTubeShortFeedPage(
                     modifier = Modifier.align(Alignment.TopCenter),
                     avatar = short.avatar,
                     saved = saved,
-                    downloadAvailable = downloadAvailable,
                     onDownload = onDownload,
                     onSave = onSaveToPlaylist,
                     onWatchLater = onToggleWatchLater
