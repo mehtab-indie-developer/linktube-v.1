@@ -570,7 +570,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                     webView.translationX = bounds.left.toFloat()
                     webView.translationY = bounds.top.toFloat()
 
-                    gestureOverlay?.takeIf { it.parent === decor }?.let { overlay ->
+                    gestureOverlay?.takeIf { it.parent === decorView }?.let { overlay ->
                         val overlayParams = overlay.layoutParams
                         if (overlayParams != null &&
                             (overlayParams.width != bounds.width() || overlayParams.height != bounds.height())
