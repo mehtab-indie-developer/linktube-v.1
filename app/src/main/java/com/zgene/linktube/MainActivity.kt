@@ -743,7 +743,7 @@ private fun LinkTubeRoot() {
             } else {
                 // Open the account owner's profile directly. A full-screen interstitial here
                 // interrupted navigation on some devices immediately after Google sign-in.
-                activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
+                activeTab = "Profile"
             }
         } else {
             accountAuthError = null
@@ -1008,10 +1008,9 @@ private fun LinkTubeRoot() {
                                 val pendingMode = authPreferences.getString("pending_auth_mode", "") ?: ""
                                 val shouldOpenProfile = profileOpenRequested || pendingMode.isNotBlank()
                                 profileOpenRequested = false
-                                if (loaded.profile?.profileComplete != true) {
-                                    activeTab = "Profile Setup"
-                                    showAccountDialog = false
-                                } else if (shouldOpenProfile) {
+                                if (shouldOpenProfile) {
+                                    // Always land on the normal profile view after sign-in.
+                                    // The user can enter editing explicitly from the profile page.
                                     activeTab = "Profile"
                                     showAccountDialog = false
                                 }
@@ -1021,7 +1020,10 @@ private fun LinkTubeRoot() {
                                 profileDataError = error.message?.take(260) ?: "Could not load your LinkTube profile."
                                 accountAuthError = profileDataError
                                 if (profileOpenRequested || authPreferences.getString("pending_auth_mode", null) != null) {
-                                    activeTab = "Profile Setup"
+                                    // Keep the user on the normal profile view even when remote
+                                    // profile data is temporarily unavailable; Google details fill the header.
+                                    activeTab = "Profile"
+                                    showAccountDialog = false
                                 }
                                 profileOpenRequested = false
                             } finally {
@@ -1030,7 +1032,7 @@ private fun LinkTubeRoot() {
                         }
                     } else if (profileOpenRequested && !profileDataLoading) {
                         profileOpenRequested = false
-                        activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
+                        activeTab = "Profile"
                         showAccountDialog = false
                     }
                 }
@@ -1443,7 +1445,22 @@ private fun LinkTubeRoot() {
                         }
                     )
                 } else if (activeTab == "Profile") {
-                    val profile = creatorBundle.profile
+                    val accountUser = signedInUser
+                    val profile = creatorBundle.profile ?: accountUser?.let { user ->
+                        val displayName = user.metadataString("full_name", "name")
+                            ?: user.email?.substringBefore("@")?.takeIf { it.isNotBlank() }
+                            ?: "LinkTube Creator"
+                        LinkTubeProfile(
+                            id = user.id,
+                            channelName = displayName,
+                            profession = "",
+                            bio = "",
+                            avatarUrl = user.metadataString("avatar_url", "picture"),
+                            country = "",
+                            websiteUrl = null,
+                            profileComplete = false
+                        )
+                    }
                     if (profile == null) {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
                     } else {
