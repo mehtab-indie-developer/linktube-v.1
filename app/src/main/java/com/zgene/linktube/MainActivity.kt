@@ -5029,7 +5029,7 @@ private fun YouTubeShortFeedPage(
                     LinkTubeVideoThumbnail(
                         rawUrl = short.contentUrl,
                         platformName = short.connectedPlatforms.firstOrNull() ?: "YouTube",
-                        contentDescription = null,
+                        contentDescription = short.title,
                         modifier = Modifier.fillMaxSize()
                     )
                 }
