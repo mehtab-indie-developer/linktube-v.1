@@ -741,16 +741,9 @@ private fun LinkTubeRoot() {
             if (profileDataLoading) {
                 profileOpenRequested = true
             } else {
-                val destination = {
-                    activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
-                    
-                }
-                val hostActivity = context.linkTubeActivity()
-                if (hostActivity != null) {
-                    LinkTubeAds.showInterstitialForProfile(hostActivity, destination)
-                } else {
-                    destination()
-                }
+                // Open the account owner's profile directly. A full-screen interstitial here
+                // interrupted navigation on some devices immediately after Google sign-in.
+                activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
             }
         } else {
             accountAuthError = null
