@@ -1298,16 +1298,17 @@ private fun createLinkTubeVideoTarget(
                       !player ||
                       Date.now() > window.__linkTubeYouTubeDeadline ||
                       window.__linkTubeYouTubePlayRequested) return;
-                  var duration = player.getDuration();
-                  var loadedFraction = player.getVideoLoadedFraction();
-                  var bufferedSeconds = duration > 0 ? duration * loadedFraction : 0;
-                  var requiredSeconds = duration > 0 ? Math.min(5, duration) : 5;
-                  if (duration > 0 && bufferedSeconds >= requiredSeconds) {
+
+                  // Do not wait for an arbitrary buffer fraction before starting.
+                  // YouTube manages adaptive buffering; delaying playVideo() here
+                  // could leave a ready Reel looking frozen on its first frame.
+                  var state = player.getPlayerState ? player.getPlayerState() : -1;
+                  if (state === 1 || state === 3) {
                     window.__linkTubeYouTubePlayRequested = true;
-                    player.playVideo();
-                  } else {
-                    setTimeout(window.linkTubeWaitForBufferAndPlay, 250);
+                    return;
                   }
+                  window.__linkTubeYouTubePlayRequested = true;
+                  player.playVideo();
                 };
 
                 function onYouTubeIframeAPIReady() {
