@@ -109,7 +109,7 @@ internal fun LinkTubeDownloaderScreen() {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
-    var pageStatus by remember { mutableStateOf("Paste a direct media URL or check a page that exposes a downloadable HTML5 video source.") }
+    var pageStatus by remember { mutableStateOf("Paste a link or browse a website. Downloadable media appears here automatically.") }
     var working by remember { mutableStateOf(false) }
     var activeDownloadId by remember { mutableStateOf<Long?>(null) }
     var downloadProgress by remember { mutableStateOf(0f) }
@@ -273,7 +273,7 @@ internal fun LinkTubeDownloaderScreen() {
                 )
                 page.post {
                     inspectPageCandidate(candidate)
-                    pageStatus = "Video source detected. Choose it and watch the rewarded ad to start downloading."
+                    pageStatus = "Video detected. Choose a quality and tap DOWNLOAD VIDEO."
                 }
             })
             webViewClient = object : WebViewClient() {
@@ -282,12 +282,12 @@ internal fun LinkTubeDownloaderScreen() {
                     candidates.clear()
                     probingUrls.clear()
                     selectedUrl = null
-                    pageStatus = "Opening page and detecting available video sources…"
+                    pageStatus = "Opening page…"
                 }
 
                 override fun onPageFinished(view: WebView, url: String) {
                     super.onPageFinished(view, url)
-                    pageStatus = "Page loaded. Auto-detecting available video sources…"
+                    pageStatus = "Page opened. Waiting for available video…"
                     val scanScript = """
                         (function() {
                           if (window.__linkTubeMediaScanner) return;
@@ -388,7 +388,7 @@ internal fun LinkTubeDownloaderScreen() {
             return
         }
         working = true
-        pageStatus = "Checking the link and its available video source…"
+        pageStatus = "Opening link and checking available media…"
         scope.launch {
             val requestHeaders = headersForUrl(normalized)
             val candidate = withContext(Dispatchers.IO) {
@@ -398,13 +398,13 @@ internal fun LinkTubeDownloaderScreen() {
             if (candidate != null) {
                 acceptDetectedCandidate(candidate)
             } else {
-                pageStatus = "No direct file at that address. Opening the page and scanning its video player…"
+                pageStatus = "Opening the page. LinkTube will detect media it can access automatically…"
                 browser.loadUrl(normalized)
             }
         }
     }
 
-    fun pasteAndScan() {
+    fun pasteLink() {
         val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager
         val pasted = runCatching {
             clipboard?.primaryClip
@@ -416,10 +416,10 @@ internal fun LinkTubeDownloaderScreen() {
                 .orEmpty()
         }.getOrDefault("")
         if (pasted.isBlank()) {
-            pageStatus = "Copy a video link first, then tap PASTE & SCAN."
+            pageStatus = "Copy a video link, then tap PASTE LINK."
             return
         }
-        checkLink(pasted, startWhenDetected = true)
+        checkLink(pasted)
     }
 
     DisposableEffect(browser) {
@@ -487,189 +487,305 @@ internal fun LinkTubeDownloaderScreen() {
 
     val selectedCandidate = candidates.firstOrNull { it.url == selectedUrl }
 
+    val screenBackground = Color(0xFF0D1016)
+    val panelBackground = Color(0xFF191E28)
+    val panelBorder = Color(0xFF2A3240)
+    val primaryText = Color(0xFFF5F7FA)
+    val secondaryText = Color(0xFF9AA5B5)
+    val downloadRed = Color(0xFFE53935)
+
     Column(
-        modifier = Modifier.fillMaxWidth().background(DownloaderBackground).verticalScroll(rememberScrollState()),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(screenBackground)
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 14.dp, vertical = 12.dp),
+        verticalArrangement = Arrangement.spacedBy(13.dp)
     ) {
-        LinkTubeBlackHoleAnimation()
-        Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
-            Text("VIDEO DOWNLOADER", color = Color(0xFF65B5FF), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.4.sp)
-            Text("Save accessible videos", color = DownloaderText, fontSize = 21.sp, fontWeight = FontWeight.Bold)
-            Text("Paste a link and tap Download. The download starts first; a video ad plays over it, then you return to progress or completion.", color = DownloaderMuted, fontSize = 12.sp)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text("LINKTUBE", color = Color(0xFFFF6B61), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
+                Text("Video Downloader", color = primaryText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                Text("Browse · detect · download · watch offline", color = secondaryText, fontSize = 11.sp)
+            }
+            Surface(
+                color = Color(0xFF29202A),
+                shape = CircleShape,
+                border = androidx.compose.foundation.BorderStroke(1.dp, Color(0xFF713B43)),
+                modifier = Modifier.size(48.dp)
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Text("↓", color = Color(0xFFFF625B), fontSize = 27.sp, fontWeight = FontWeight.Bold)
+                }
+            }
         }
 
-        OutlinedTextField(
-            value = address,
-            onValueChange = {
-                address = it
-                candidates.clear()
-                selectedUrl = null
-                autoStartAfterDetection = false
-            },
-            modifier = Modifier.fillMaxWidth(),
-            label = { Text("Video URL", color = DownloaderMuted) },
-            placeholder = { Text("Paste a public video or webpage link", color = DownloaderMuted) },
-            singleLine = true,
-            shape = RoundedCornerShape(13.dp),
-            colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
-                focusedTextColor = DownloaderText,
-                unfocusedTextColor = DownloaderText,
-                focusedBorderColor = Color(0xFF3297FF),
-                unfocusedBorderColor = Color(0xFFE1E7EF),
-                cursorColor = Color(0xFF69B8FF),
-                focusedLabelColor = Color(0xFF69B8FF),
-                unfocusedLabelColor = DownloaderMuted
-            )
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-            OutlinedButton(
-                enabled = !working,
-                onClick = { pasteAndScan() },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp)
-            ) { Text("PASTE & SCAN", fontSize = 10.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-            Button(
-                enabled = !working,
-                onClick = { checkLink(address) },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp),
-                contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 10.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
-            ) { Text(if (working) "CHECKING…" else "CHECK", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1) }
-            OutlinedButton(
-                enabled = !working,
-                onClick = {
-                    val normalized = normalizeLinkTubeMediaUrl(address)
-                    if (normalized == null) {
-                        pageStatus = "Enter a valid public HTTP or HTTPS URL."
-                    } else if (isYouTubePageUrl(normalized)) {
-                        pageStatus = "YouTube downloads must use YouTube’s own Download feature when offered. Protected YouTube streams are not extracted by LinkTube."
-                    } else {
+        Surface(
+            color = panelBackground,
+            shape = RoundedCornerShape(18.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, panelBorder)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(13.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Text("VIDEO LINK", color = secondaryText, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.2.sp)
+                OutlinedTextField(
+                    value = address,
+                    onValueChange = {
+                        address = it
                         candidates.clear()
                         selectedUrl = null
-                        pageStatus = "Opening page and scanning exposed video sources…"
-                        browser.loadUrl(normalized)
-                    }
-                },
-                modifier = Modifier.weight(1f),
-                shape = RoundedCornerShape(10.dp)
-            ) { Text("OPEN PAGE", fontSize = 12.sp, fontWeight = FontWeight.Bold) }
-        }
-
-        Button(
-            enabled = address.isNotBlank() && activeDownloadId == null && !working,
-            onClick = {
-                val candidate = selectedCandidate
-                if (candidate != null) {
-                    startDownloadWithAd(candidate)
-                } else {
-                    checkLink(address, startWhenDetected = true)
-                }
-            },
-            modifier = Modifier.fillMaxWidth().height(52.dp),
-            shape = RoundedCornerShape(12.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = DownloaderBlue)
-        ) {
-            Text("⬇  DOWNLOAD VIDEO", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-        }
-
-        Surface(color = DownloaderPanel, shape = RoundedCornerShape(12.dp)) {
-            Text(pageStatus, modifier = Modifier.fillMaxWidth().padding(12.dp), color = DownloaderMuted, fontSize = 12.sp)
-        }
-
-        if (candidates.isNotEmpty()) {
-            Text("AVAILABLE DOWNLOADS", color = DownloaderText, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            candidates.forEachIndexed { index, candidate ->
-                Surface(
-                    color = if (selectedUrl == candidate.url) LinkTubeAppTheme.selectedSurface else DownloaderPanel,
+                        autoStartAfterDetection = false
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    placeholder = { Text("Paste a video or website link", color = secondaryText) },
+                    singleLine = true,
                     shape = RoundedCornerShape(12.dp),
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        if (selectedUrl == candidate.url) Color(0xFF2674E8) else LinkTubeAppTheme.outline
+                    colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                        focusedTextColor = primaryText,
+                        unfocusedTextColor = primaryText,
+                        focusedBorderColor = Color(0xFFE45A55),
+                        unfocusedBorderColor = panelBorder,
+                        cursorColor = Color(0xFFFF6B61),
+                        focusedLabelColor = Color(0xFFFF6B61),
+                        unfocusedLabelColor = secondaryText
                     )
-                ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                )
+                Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                    OutlinedButton(
+                        enabled = !working,
+                        onClick = { pasteLink() },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 11.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryText)
                     ) {
-                        RadioButton(
-                            selected = selectedUrl == candidate.url,
-                            onClick = { selectedUrl = candidate.url }
-                        )
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                            Text(
-                                candidate.qualityLabel.ifBlank { "Source ${index + 1}" },
-                                color = DownloaderText,
-                                fontSize = 13.sp,
-                                fontWeight = FontWeight.SemiBold
+                        Text("▣  PASTE LINK", fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 1)
+                    }
+                    Button(
+                        enabled = address.isNotBlank() && !working,
+                        onClick = { checkLink(address) },
+                        modifier = Modifier.weight(1f),
+                        shape = RoundedCornerShape(11.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 11.dp),
+                        colors = ButtonDefaults.buttonColors(containerColor = downloadRed, contentColor = Color.White)
+                    ) {
+                        Text(if (working) "OPENING…" else "OPEN LINK  →", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        Surface(
+            color = panelBackground,
+            shape = RoundedCornerShape(17.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, panelBorder)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("BROWSER", color = primaryText, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                        Text("Media is detected automatically while you browse", color = secondaryText, fontSize = 10.sp)
+                    }
+                    Text("● LIVE", color = Color(0xFF63D69A), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                AndroidView(
+                    factory = { browser },
+                    modifier = Modifier.fillMaxWidth().height(320.dp).clip(RoundedCornerShape(11.dp))
+                )
+                Text(
+                    pageStatus,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 2.dp),
+                    color = secondaryText,
+                    fontSize = 11.sp
+                )
+            }
+        }
+
+        Surface(
+            color = panelBackground,
+            shape = RoundedCornerShape(17.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, panelBorder)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("VIDEOS FOUND", color = primaryText, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Spacer(Modifier.weight(1f))
+                    Text(
+                        if (candidates.isEmpty()) "WAITING" else "${candidates.size} OPTION${if (candidates.size == 1) "" else "S"}",
+                        color = if (candidates.isEmpty()) secondaryText else Color(0xFF63D69A),
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold
+                    )
+                }
+                if (candidates.isEmpty()) {
+                    Text(
+                        "Open a supported webpage above. When LinkTube finds an accessible video file, its quality will appear here.",
+                        color = secondaryText,
+                        fontSize = 11.sp
+                    )
+                } else {
+                    candidates.forEachIndexed { index, candidate ->
+                        Surface(
+                            color = if (selectedUrl == candidate.url) Color(0xFF29202A) else Color(0xFF131821),
+                            shape = RoundedCornerShape(12.dp),
+                            border = androidx.compose.foundation.BorderStroke(
+                                1.dp,
+                                if (selectedUrl == candidate.url) Color(0xFFE45A55) else panelBorder
                             )
-                            Text(
-                                candidate.mimeType.ifBlank { candidate.displayName ?: Uri.parse(candidate.url).lastPathSegment ?: "Direct media file" },
-                                color = DownloaderMuted,
-                                fontSize = 10.sp,
-                                maxLines = 1
-                            )
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 6.dp),
+                                verticalAlignment = Alignment.CenterVertically
+                            ) {
+                                RadioButton(
+                                    selected = selectedUrl == candidate.url,
+                                    onClick = { selectedUrl = candidate.url }
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(2.dp)
+                                ) {
+                                    Text(
+                                        candidate.qualityLabel.ifBlank { "Video ${index + 1}" },
+                                        color = primaryText,
+                                        fontSize = 12.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
+                                    Text(
+                                        candidate.mimeType.ifBlank { candidate.displayName ?: Uri.parse(candidate.url).lastPathSegment ?: "Video file" },
+                                        color = secondaryText,
+                                        fontSize = 10.sp,
+                                        maxLines = 1
+                                    )
+                                }
+                                Text("↓", color = Color(0xFFFF625B), fontSize = 21.sp, fontWeight = FontWeight.Bold)
+                            }
                         }
                     }
+                }
+                Button(
+                    enabled = address.isNotBlank() && activeDownloadId == null && !working,
+                    onClick = {
+                        val candidate = selectedCandidate
+                        if (candidate != null) {
+                            startDownloadWithAd(candidate)
+                        } else {
+                            checkLink(address, startWhenDetected = true)
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth().height(51.dp),
+                    shape = RoundedCornerShape(12.dp),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = downloadRed,
+                        contentColor = Color.White,
+                        disabledContainerColor = Color(0xFF55383A),
+                        disabledContentColor = Color(0xFFB9A5A6)
+                    )
+                ) {
+                    Text("⬇  DOWNLOAD VIDEO", fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
 
         if (activeDownloadId != null || downloadProgress >= 1f) {
-            Column(
-                modifier = Modifier.fillMaxWidth().background(DownloaderPanel, RoundedCornerShape(12.dp)).padding(12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)
+            Surface(
+                color = panelBackground,
+                shape = RoundedCornerShape(16.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, panelBorder)
             ) {
-                Text(downloadLabel.ifBlank { "Current download" }, color = DownloaderText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                LinearProgressIndicator(
-                    progress = { downloadProgress },
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF38A1FF),
-                    trackColor = LinkTubeAppTheme.outline
-                )
-                Text("${(downloadProgress * 100).toInt()}%  ·  ${pageStatus}", color = DownloaderMuted, fontSize = 11.sp)
+                Column(
+                    modifier = Modifier.fillMaxWidth().padding(13.dp),
+                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("DOWNLOAD PROGRESS", color = primaryText, fontSize = 11.sp, fontWeight = FontWeight.ExtraBold)
+                        Spacer(Modifier.weight(1f))
+                        Text("${(downloadProgress * 100).toInt()}%", color = Color(0xFF63D69A), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(downloadLabel.ifBlank { "Current video" }, color = secondaryText, fontSize = 11.sp, maxLines = 1)
+                    LinearProgressIndicator(
+                        progress = { downloadProgress },
+                        modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape),
+                        color = Color(0xFFE94F49),
+                        trackColor = panelBorder
+                    )
+                    Text(pageStatus, color = secondaryText, fontSize = 10.sp)
+                }
             }
         }
 
-        Text("PAGE SOURCE SCAN", color = DownloaderText, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-        AndroidView(
-            factory = { browser },
-            modifier = Modifier.fillMaxWidth().height(230.dp).clip(RoundedCornerShape(12.dp))
-        )
-
-        OutlinedButton(
-            onClick = {
-                val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
-                val rows = mutableListOf<String>()
-                runCatching {
-                    manager.query(DownloadManager.Query()).use { cursor ->
-                        val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
-                        val statusColumn = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
-                        while (cursor.moveToNext()) {
-                            val title = if (titleColumn >= 0) cursor.getString(titleColumn) ?: "LinkTube download" else "LinkTube download"
-                            val status = when (if (statusColumn >= 0) cursor.getInt(statusColumn) else 0) {
-                                DownloadManager.STATUS_PENDING -> "Waiting"
-                                DownloadManager.STATUS_RUNNING -> "Downloading"
-                                DownloadManager.STATUS_PAUSED -> "Paused"
-                                DownloadManager.STATUS_SUCCESSFUL -> "Completed"
-                                else -> "Failed"
-                            }
-                            rows.add("$title · $status")
-                        }
+        Surface(
+            color = panelBackground,
+            shape = RoundedCornerShape(16.dp),
+            border = androidx.compose.foundation.BorderStroke(1.dp, panelBorder)
+        ) {
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("DOWNLOADS", color = primaryText, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    Spacer(Modifier.weight(1f))
+                    OutlinedButton(
+                        onClick = {
+                            val manager = context.getSystemService(Context.DOWNLOAD_SERVICE) as DownloadManager
+                            val rows = mutableListOf<String>()
+                            runCatching {
+                                manager.query(DownloadManager.Query()).use { cursor ->
+                                    val titleColumn = cursor.getColumnIndex(DownloadManager.COLUMN_TITLE)
+                                    val statusColumn = cursor.getColumnIndex(DownloadManager.COLUMN_STATUS)
+                                    while (cursor.moveToNext()) {
+                                        val title = if (titleColumn >= 0) cursor.getString(titleColumn) ?: "LinkTube download" else "LinkTube download"
+                                        val status = when (if (statusColumn >= 0) cursor.getInt(statusColumn) else 0) {
+                                            DownloadManager.STATUS_PENDING -> "Waiting"
+                                            DownloadManager.STATUS_RUNNING -> "Downloading"
+                                            DownloadManager.STATUS_PAUSED -> "Paused"
+                                            DownloadManager.STATUS_SUCCESSFUL -> "Completed"
+                                            else -> "Failed"
+                                        }
+                                        rows.add("$title · $status")
+                                    }
+                                }
+                            }.onFailure { pageStatus = "Could not read download history: ${it.message}" }
+                            history = rows
+                        },
+                        shape = RoundedCornerShape(9.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 6.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryText)
+                    ) {
+                        Text("REFRESH", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
-                }.onFailure { pageStatus = "Could not read download history: ${it.message}" }
-                history = rows
-            },
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(10.dp)
-        ) { Text("REFRESH DOWNLOAD HISTORY", fontSize = 11.sp) }
-        history.forEach { row ->
-            Text(row, color = DownloaderMuted, fontSize = 11.sp)
+                }
+                if (history.isEmpty()) {
+                    Text("Your downloaded files will appear here after you refresh.", color = secondaryText, fontSize = 10.sp)
+                } else {
+                    history.forEach { row ->
+                        Text(row, color = secondaryText, fontSize = 10.sp)
+                    }
+                }
+            }
         }
+
         Text(
-            "Downloads are saved to Downloads/LinkTube. Supports publicly accessible direct video files and HTML5 sources. DRM, protected streams and restricted content are not bypassed. Only save videos you own or have permission to download.",
-            color = DownloaderMuted,
+            "Files are saved in Downloads/LinkTube. LinkTube downloads media files that a website makes directly accessible; it does not bypass DRM, private content, or platform restrictions. Download only content you own or have permission to save.",
+            color = secondaryText,
             fontSize = 10.sp
         )
     }
