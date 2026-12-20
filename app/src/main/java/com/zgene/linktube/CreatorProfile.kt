@@ -1410,26 +1410,7 @@ private fun UniverseEmptyCard(icon: String, title: String, detail: String) {
     }
 }
 
-@Composable
-private fun ProductCard(product: LinkTubeShopProduct, onClick: () -> Unit) {
-    Card(Modifier.fillMaxWidth().clickable(onClick = onClick).animateContentSize(), shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = Color(0xFF182946)), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.07f))) {
-        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
-            Box(Modifier.size(100.dp).clip(RoundedCornerShape(14.dp)).background(Brush.linearGradient(listOf(Color(0xFF213D72), Color(0xFF482449)))), contentAlignment = Alignment.Center) {
-                if (!product.imageUrl.isNullOrBlank()) {
-                    AsyncImage(product.imageUrl, product.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                } else Icon(Icons.Filled.ShoppingBag, null, tint = Color.White.copy(alpha = 0.9f), modifier = Modifier.size(35.dp))
-            }
-            Column(Modifier.weight(1f).padding(start = 12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(product.title, color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(product.merchantName ?: "CREATOR RECOMMENDATION", color = Color(0xFF9FB3D4), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                if (!product.description.isNullOrBlank()) Text(product.description, color = Color(0xFF9AACC9), fontSize = 10.sp, maxLines = 2)
-                Text("VIEW PRODUCT  ↗", color = Color(0xFF8DB8FF), fontWeight = FontWeight.ExtraBold, fontSize = 9.sp, letterSpacing = 0.6.sp)
-            }
-        }
-    }
-}
-
-@Composable
+Composable
 internal fun LinkTubeShopEditorScreen(client: SupabaseClient, userId: String, onBack: () -> Unit, onSaved: () -> Unit) {
     var title by remember { mutableStateOf("") }
     var affiliateUrl by remember { mutableStateOf("") }
