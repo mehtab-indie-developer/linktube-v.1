@@ -6,7 +6,6 @@ import android.content.ContextWrapper
 import android.content.Intent
 import android.util.Log
 import android.net.Uri
-import android.view.LayoutInflater
 import android.view.MotionEvent
 import android.view.ViewConfiguration
 import android.view.View
@@ -19,15 +18,6 @@ import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.webkit.RenderProcessGoneDetail
 import androidx.activity.compose.BackHandler
-import androidx.media3.common.MediaItem
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
-import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -148,7 +138,7 @@ private data class LinkTubeVideoTarget(
  * Direct media files use LinkTube's native Media3 player. Third-party video
  * links use their provider's embedded player in this same Watch-page surface.
  */
-@UnstableApi
+/** The in-app video surface accepts YouTube videos and Shorts only. */
 @Composable
 internal fun LinkTubeVideoPlayer(
     url: String,
@@ -157,261 +147,14 @@ internal fun LinkTubeVideoPlayer(
     onAspectRatioDetected: (Float) -> Unit = {},
     onVerticalSwipe: ((Int) -> Unit)? = null
 ) {
-    if (isDirectMediaUrl(url)) {
-        LinkTubeDirectMediaPlayer(
-            url = url,
-            modifier = modifier,
-            autoPlay = autoPlay,
-            onAspectRatioDetected = onAspectRatioDetected,
-            onVerticalSwipe = onVerticalSwipe
-        )
-    } else {
-        LinkTubeEmbeddedWebPlayer(
-            url = url,
-            modifier = modifier,
-            autoPlay = autoPlay,
-            onAspectRatioDetected = onAspectRatioDetected,
-            onVerticalSwipe = onVerticalSwipe
-        )
-    }
+    LinkTubeEmbeddedWebPlayer(
+        url = url,
+        modifier = modifier,
+        autoPlay = autoPlay,
+        onAspectRatioDetected = onAspectRatioDetected,
+        onVerticalSwipe = onVerticalSwipe
+    )
 }
-
-@UnstableApi
-@Composable
-private fun LinkTubeDirectMediaPlayer(
-    url: String,
-    modifier: Modifier = Modifier,
-    autoPlay: Boolean = false,
-    onAspectRatioDetected: (Float) -> Unit = {},
-    onVerticalSwipe: ((Int) -> Unit)? = null
-) {
-    val context = LocalContext.current
-    val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
-    val latestVerticalSwipeCallback = rememberUpdatedState(onVerticalSwipe)
-    val mimeType = mediaMimeType(url)
-    val mediaItem = remember(url, mimeType) {
-        MediaItem.Builder()
-            .setUri(url.trim())
-            .apply { mimeType?.let { setMimeType(it) } }
-            .build()
-    }
-    val buffering = remember(url) { mutableStateOf(true) }
-    val playbackError = remember(url) { mutableStateOf<String?>(null) }
-
-    val exoPlayer = remember(url, context) {
-        ExoPlayer.Builder(context)
-            .setHandleAudioBecomingNoisy(true)
-            .setAudioAttributes(
-                AudioAttributes.Builder()
-                    .setUsage(C.USAGE_MEDIA)
-                    .setContentType(
-                        if (mimeType?.startsWith("audio/") == true) {
-                            C.AUDIO_CONTENT_TYPE_MUSIC
-                        } else {
-                            C.AUDIO_CONTENT_TYPE_MOVIE
-                        }
-                    )
-                    .build(),
-                true
-            )
-            .build()
-            .apply {
-            setMediaItem(mediaItem)
-            playWhenReady = autoPlay
-            addListener(object : Player.Listener {
-                override fun onPlaybackStateChanged(playbackState: Int) {
-                    buffering.value = playbackState == Player.STATE_BUFFERING
-                    if (playbackState == Player.STATE_READY) {
-                        playbackError.value = null
-                    }
-                    if (playbackState == Player.STATE_IDLE) {
-                        buffering.value = false
-                    }
-                }
-
-                override fun onVideoSizeChanged(videoSize: androidx.media3.common.VideoSize) {
-                    aspectRatioFromVideoDimensions(
-                        width = videoSize.width,
-                        height = videoSize.height,
-                        pixelWidthHeightRatio = videoSize.pixelWidthHeightRatio,
-                        rotationDegrees = videoSize.unappliedRotationDegrees
-                    )?.let { ratio -> latestAspectRatioCallback.value(ratio) }
-                }
-
-                override fun onPlayerError(error: PlaybackException) {
-                    buffering.value = false
-                    playbackError.value = error.message
-                        ?.takeIf { it.isNotBlank() }
-                        ?.take(220)
-                        ?: "This media link could not be played. Check the link or try again."
-                }
-            })
-            prepare()
-        }
-    }
-
-    DisposableEffect(exoPlayer) {
-        onDispose { exoPlayer.release() }
-    }
-
-    LaunchedEffect(exoPlayer, autoPlay) {
-        if (autoPlay) {
-            exoPlayer.playWhenReady = true
-            exoPlayer.play()
-        } else {
-            exoPlayer.pause()
-        }
-    }
-
-    Box(modifier = modifier.background(Color.Black)) {
-        AndroidView(
-            modifier = Modifier.fillMaxSize().clipToBounds(),
-            factory = { viewContext ->
-                (LayoutInflater.from(viewContext)
-                    .inflate(R.layout.linktube_video_player, null, false) as PlayerView).apply {
-                    setBackgroundColor(android.graphics.Color.BLACK)
-                    setDefaultArtwork(viewContext.getDrawable(R.drawable.linktube_mark))
-                    useArtwork = true
-                    useController = true
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    keepScreenOn = true
-                    if (onVerticalSwipe != null) {
-                        attachVerticalSwipeNavigation(this) { direction ->
-                            latestVerticalSwipeCallback.value?.invoke(direction)
-                        }
-                    }
-                    player = exoPlayer
-                }
-            },
-            update = { view ->
-                if (view.player !== exoPlayer) view.player = exoPlayer
-            }
-        )
-
-        if (buffering.value && playbackError.value == null) {
-            Column(
-                modifier = Modifier.align(Alignment.Center).padding(16.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                CircularProgressIndicator(color = Color.White)
-                Spacer(modifier = Modifier.height(8.dp))
-                Text("Preparing video and audio…", color = Color.White)
-            }
-        }
-
-        playbackError.value?.let { message ->
-            Column(
-                modifier = Modifier.align(Alignment.Center).padding(18.dp),
-                horizontalAlignment = Alignment.CenterHorizontally
-            ) {
-                Text(
-                    "Playback failed",
-                    color = Color.White,
-                    style = MaterialTheme.typography.titleMedium
-                )
-                Spacer(modifier = Modifier.height(7.dp))
-                Text(
-                    message,
-                    color = Color.White.copy(alpha = 0.82f),
-                    style = MaterialTheme.typography.bodySmall
-                )
-                Spacer(modifier = Modifier.height(12.dp))
-                Button(onClick = {
-                    playbackError.value = null
-                    buffering.value = true
-                    exoPlayer.setMediaItem(mediaItem, true)
-                    exoPlayer.prepare()
-                }) {
-                    Text("Retry playback")
-                }
-            }
-        }
-    }
-}
-
-/**
- * Return an explicit MIME type for common media URLs so ExoPlayer selects the
- * correct source implementation. HLS and DASH are backed by their Media3 modules.
- */
-internal fun mediaMimeType(rawUrl: String): String? {
-    val uri = runCatching { URI(rawUrl.trim()) }.getOrNull() ?: return null
-    if (uri.scheme?.lowercase(Locale.ROOT) !in setOf("http", "https") || uri.host.isNullOrBlank()) {
-        return null
-    }
-
-    val queryParameters = uri.rawQuery.orEmpty()
-        .split('&')
-        .mapNotNull { item ->
-            val key = runCatching { URLDecoder.decode(item.substringBefore('='), "UTF-8") }
-                .getOrNull()
-                ?.lowercase(Locale.ROOT)
-                ?: return@mapNotNull null
-            val value = runCatching { URLDecoder.decode(item.substringAfter('=', ""), "UTF-8") }
-                .getOrNull()
-                ?: return@mapNotNull null
-            key to value
-        }
-        .toMap()
-
-    val explicitMime = sequenceOf("mime_type", "type", "content_type")
-        .mapNotNull { queryParameters[it] }
-        .firstOrNull { it.isNotBlank() }
-        ?.substringBefore(';')
-        ?.trim()
-        ?.lowercase(Locale.ROOT)
-
-    val normalizedMime = when (explicitMime) {
-        "application/vnd.apple.mpegurl",
-        "application/mpegurl",
-        "application/x-mpegurl" -> "application/x-mpegURL"
-        "application/dash+xml" -> "application/dash+xml"
-        "video/mp4" -> "video/mp4"
-        "video/webm" -> "video/webm"
-        "video/quicktime" -> "video/quicktime"
-        "video/3gpp" -> "video/3gpp"
-        "video/x-matroska" -> "video/x-matroska"
-        "video/x-msvideo" -> "video/x-msvideo"
-        "video/mpeg" -> "video/mpeg"
-        "video/mp2t" -> "video/mp2t"
-        "audio/mpeg", "audio/mp3" -> "audio/mpeg"
-        "audio/x-matroska" -> "audio/x-matroska"
-        "audio/mp4", "audio/x-m4a" -> "audio/mp4"
-        "audio/aac" -> "audio/aac"
-        "audio/ogg", "application/ogg" -> "audio/ogg"
-        "audio/wav", "audio/x-wav" -> "audio/wav"
-        "audio/flac", "audio/x-flac" -> "audio/flac"
-        else -> null
-    }
-    if (normalizedMime != null) return normalizedMime
-
-    val extension = uri.path
-        ?.substringAfterLast('/', "")
-        ?.substringAfterLast('.', "")
-        ?.lowercase(Locale.ROOT)
-        .orEmpty()
-    return when (extension) {
-        "m3u8" -> "application/x-mpegURL"
-        "mpd" -> "application/dash+xml"
-        "mp4" -> "video/mp4"
-        "m4v" -> "video/x-m4v"
-        "webm" -> "video/webm"
-        "mov" -> "video/quicktime"
-        "3gp" -> "video/3gpp"
-        "mkv" -> "video/x-matroska"
-        "avi" -> "video/x-msvideo"
-        "mpg", "mpeg" -> "video/mpeg"
-        "ts" -> "video/mp2t"
-        "mp3" -> "audio/mpeg"
-        "mka" -> "audio/x-matroska"
-        "m4a" -> "audio/mp4"
-        "aac" -> "audio/aac"
-        "ogg", "oga", "opus" -> "audio/ogg"
-        "wav" -> "audio/wav"
-        "flac" -> "audio/flac"
-        else -> null
-    }
-}
-private fun isDirectMediaUrl(rawUrl: String): Boolean = mediaMimeType(rawUrl) != null
 
 @SuppressLint("SetJavaScriptEnabled")
 @Composable
