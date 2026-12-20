@@ -1128,7 +1128,7 @@ private fun LinkTubeRoot() {
                             contentScale = ContentScale.Fit
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Features", "Platforms", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -1166,7 +1166,6 @@ private fun LinkTubeRoot() {
                                         "Profile" -> Icons.Filled.AccountCircle
                                         "Monetization" -> Icons.Filled.AccountBalanceWallet
                                         "LinkTube Pass" -> Icons.Filled.Star
-                                        "Features" -> Icons.Filled.Explore
                                         "Platforms" -> Icons.Filled.Apps
                                         "Settings" -> Icons.Filled.Settings
                                         else -> Icons.Filled.MoreVert
