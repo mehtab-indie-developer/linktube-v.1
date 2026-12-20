@@ -1399,10 +1399,10 @@ private fun UniverseEmptyCard(icon: String, title: String, detail: String) {
         "shots" -> Icons.Filled.PlayCircle
         else -> Icons.Filled.Link
     }
-    Card(colors = CardDefaults.cardColors(containerColor = Color(0xFF182946)), shape = RoundedCornerShape(21.dp), border = BorderStroke(1.dp, Color.White.copy(alpha = 0.06f))) {
+    Card(colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface), shape = RoundedCornerShape(21.dp), border = BorderStroke(1.dp, LinkTubeAppTheme.outline)) {
         Column(Modifier.fillMaxWidth().padding(25.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Box(Modifier.size(58.dp).clip(RoundedCornerShape(18.dp)).background(Brush.linearGradient(listOf(UniverseBlue.copy(alpha = 0.3f), UniversePurple.copy(alpha = 0.3f)))), contentAlignment = Alignment.Center) {
-                Icon(image, null, tint = Color(0xFF9DC2FF), modifier = Modifier.size(28.dp))
+                Icon(image, null, tint = UniverseBlue, modifier = Modifier.size(28.dp))
             }
             Text(title, color = UniverseInk, fontWeight = FontWeight.Bold, fontSize = 14.sp)
             Text(detail, color = UniverseMuted, fontSize = 11.sp, lineHeight = 16.sp)
