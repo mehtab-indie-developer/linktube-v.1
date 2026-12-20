@@ -4851,8 +4851,7 @@ private fun ShortsPage(
                 saved = saved,
                 downloadAvailable = !short.downloadUrl.isNullOrBlank(),
                 autoPlay = autoPlay,
-                preloadEnabled = page == pagerState.currentPage ||
-                    page == pagerState.currentPage + 1,
+                preloadEnabled = kotlin.math.abs(page - pagerState.currentPage) <= 1,
                 showOverlays = page == pagerState.currentPage,
                 views = short.views,
                 sliderRating = sliderRating,
@@ -4927,8 +4926,8 @@ private fun YouTubeShortFeedPage(
                 modifier = Modifier.align(Alignment.Center).size(54.dp)
             )
         } else if (preloadEnabled) {
-            // Compose the current Reel and the next Reel only. The next provider
-            // player can warm up off-screen; older pages release their player.
+            // Keep the current Reel and one prepared Reel on both sides so
+            // either an upward or downward swipe can switch without reloading.
             // FIT preserves the uploaded frame instead of zooming/cropping it.
             LinkTubeVideoPlayer(
                 url = short.contentUrl.orEmpty(),
@@ -4936,7 +4935,9 @@ private fun YouTubeShortFeedPage(
                     .padding(top = 54.dp, bottom = 46.dp),
                 autoPlay = autoPlay,
                 fillCrop = false,
-                onVerticalSwipe = if (showOverlays) onVerticalSwipe else null
+                // Keep the gesture listener on prepared adjacent pages too.
+                // Their callback becomes active when that page becomes current.
+                onVerticalSwipe = onVerticalSwipe
             )
         } else {
             // A thumbnail stands in for older pages whose player has been released.
