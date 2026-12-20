@@ -111,6 +111,30 @@ private val CreateInk get() = LinkTubeAppTheme.text
 private val CreateMuted get() = LinkTubeAppTheme.mutedText
 private val CreateBackground get() = LinkTubeAppTheme.background
 
+private fun youtubeThumbnailUrl(rawUrl: String): String? {
+    val normalized = normalizeWebAddress(rawUrl) ?: return null
+    val uri = runCatching { URI(normalized) }.getOrNull() ?: return null
+    val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
+    val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+    val videoId = when {
+        host == "youtu.be" -> segments.firstOrNull()
+        host == "youtube.com" || host.endsWith(".youtube.com") -> {
+            val queryId = uri.rawQuery.orEmpty()
+                .split('&')
+                .firstOrNull { it.startsWith("v=") }
+                ?.substringAfter('=')
+            queryId ?: run {
+                val marker = segments.indexOfFirst { it in setOf("shorts", "embed", "live") }
+                if (marker >= 0) segments.getOrNull(marker + 1) else null
+            }
+        }
+        else -> null
+    }
+    return videoId
+        ?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+        ?.let { "https://img.youtube.com/vi/$it/hqdefault.jpg" }
+}
+
 private data class CreatePlatform(
     val label: String,
     val hosts: List<String>,
@@ -224,6 +248,7 @@ internal fun LinkTubeCreateScreen(
                 .put("source_platform", sourcePlatform)
                 .put("source_url", sourceUrl.trim())
                 .put("media_url", sourceUrl.trim())
+                .put("thumbnail_url", youtubeThumbnailUrl(sourceUrl))
                 .put("featured_platform", sourcePlatform)
                 .put("featured_url", sourceUrl.trim())
                 .put("show_follow_links", true)
@@ -415,7 +440,7 @@ internal fun LinkTubeCreateScreen(
                                 modifier = Modifier.fillMaxWidth()
                             ) {
                                 Text(
-                                    "Sign in is required to publish. Your account is not connected in this app build, so the Create button will not pretend to publish.",
+                                    "Sign in to publish. Your channel name and avatar are loaded from your creator account.",
                                     modifier = Modifier.padding(12.dp),
                                     color = Color(0xFF9F1239),
                                     fontSize = 12.sp
@@ -472,6 +497,9 @@ internal fun LinkTubeCreateScreen(
                                                     put("source_platform", JsonPrimitive(sourcePlatform))
                                                     put("source_url", JsonPrimitive(sourceUrl.trim()))
                                                     put("media_url", JsonPrimitive(sourceUrl.trim()))
+                                                    youtubeThumbnailUrl(sourceUrl)?.let { thumbnail ->
+                                                        put("thumbnail_url", JsonPrimitive(thumbnail))
+                                                    }
                                                     put("featured_platform", JsonPrimitive(sourcePlatform))
                                                     put("featured_url", JsonPrimitive(sourceUrl.trim()))
                                                     put("show_follow_links", JsonPrimitive(true))
@@ -502,7 +530,7 @@ internal fun LinkTubeCreateScreen(
                         ) {
                             Icon(Icons.Filled.CloudUpload, null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (isUploading) "Publishing…" else "Create $contentType", fontWeight = FontWeight.ExtraBold)
+                            Text(if (isUploading) "Publishing…" else "Publish $contentType", fontWeight = FontWeight.ExtraBold)
                         }
                         Text(
                             "One YouTube link is used for playback and the creator post.",
