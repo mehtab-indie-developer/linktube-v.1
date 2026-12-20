@@ -98,9 +98,9 @@ import java.net.URI
 
 private val CreateRed = Color(0xFFED102B)
 private val CreateBlue = Color(0xFF075CE5)
-private val CreateInk = Color(0xFF111827)
-private val CreateMuted = Color(0xFF687386)
-private val CreateBackground = Color(0xFFF7F8FC)
+private val CreateInk get() = LinkTubeAppTheme.text
+private val CreateMuted get() = LinkTubeAppTheme.mutedText
+private val CreateBackground get() = LinkTubeAppTheme.background
 
 private data class CreatePlatform(
     val label: String,
@@ -523,7 +523,7 @@ internal fun LinkTubeCreateScreen(
                             Column(
                                 modifier = Modifier.fillMaxWidth()
                                     .clip(RoundedCornerShape(14.dp))
-                                    .background(Color.White)
+                                    .background(LinkTubeAppTheme.surface)
                                     .padding(10.dp)
                             ) {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
@@ -732,7 +732,7 @@ private fun ContentTypeSelector(selected: String, onSelect: (String) -> Unit) {
             Surface(
                 modifier = Modifier.weight(1f).clickable { onSelect(type) },
                 shape = RoundedCornerShape(14.dp),
-                color = if (chosen) Color(0xFFEAF0FF) else Color.White,
+                color = if (chosen) LinkTubeAppTheme.selectedSurface else LinkTubeAppTheme.surface,
                 border = androidx.compose.foundation.BorderStroke(
                     if (chosen) 1.5.dp else 1.dp,
                     if (chosen) CreateBlue else Color(0xFFE1E6EF)
@@ -808,7 +808,7 @@ private fun PlatformPicker(
                             .height(82.dp)
                             .clickable { onSelect(platform.label) },
                         shape = RoundedCornerShape(13.dp),
-                        color = if (isSelected) Color(0xFFEAF0FF) else Color(0xFFF8FAFC),
+                        color = if (isSelected) LinkTubeAppTheme.selectedSurface else LinkTubeAppTheme.surface,
                         border = androidx.compose.foundation.BorderStroke(
                             if (isSelected) 1.8.dp else 1.dp,
                             if (isSelected) CreateBlue else Color(0xFFE2E8F0)
