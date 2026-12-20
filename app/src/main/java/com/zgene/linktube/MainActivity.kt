@@ -1349,7 +1349,7 @@ private fun LinkTubeRoot() {
                 } else if (activeTab == "Watch") {
                     val watchVideo = selectedWatchVideo
                     if (watchVideo != null) {
-                        LinkTubeVideoWatchScreen(
+                        LinkTubeWatchPage(
                             video = watchVideo,
                             autoPlaySelectedVideo = autoPlaySelectedWatchVideo,
                             creatorVideos = creatorVideosFor(watchVideo, videoItems),
@@ -2828,8 +2828,13 @@ private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit)
 }
 
 @androidx.media3.common.util.UnstableApi
+/**
+ * The single production Watch-page renderer.
+ * The app bar and player are intentionally outside the scroll container.
+ * Only details, actions, description, and selectable videos scroll.
+ */
 @Composable
-private fun LinkTubeVideoWatchScreen(
+private fun LinkTubeWatchPage(
     video: DemoVideo,
     autoPlaySelectedVideo: Boolean = false,
     creatorVideos: List<DemoVideo>,
@@ -3124,7 +3129,7 @@ private fun LinkTubeVideoWatchScreen(
                     Text("No other videos from this creator yet.", color = Muted, fontSize = 11.sp)
                 } else {
                     creatorVideos.take(2).forEach { related ->
-                        LinkTubeWatchVideoCard(
+                        LinkTubeWatchSelectCard(
                             video = related,
                             availablePlatforms = availablePlatforms,
                             onPlatformClick = onPlatformClick,
@@ -3146,7 +3151,7 @@ private fun LinkTubeVideoWatchScreen(
                     Text("More LinkTube videos will appear here as creators publish supported YouTube links.", color = Muted, fontSize = 11.sp)
                 } else {
                     otherVideos.forEach { item ->
-                        LinkTubeWatchVideoCard(
+                        LinkTubeWatchSelectCard(
                             video = item,
                             availablePlatforms = availablePlatforms,
                             onPlatformClick = onPlatformClick,
@@ -3261,7 +3266,7 @@ private fun LinkTubeWatchAction(
 }
 
 @Composable
-private fun LinkTubeWatchVideoCard(
+private fun LinkTubeWatchSelectCard(
     video: DemoVideo,
     availablePlatforms: List<LinkTubePlatform>,
     onPlatformClick: (LinkTubePlatform) -> Unit,
