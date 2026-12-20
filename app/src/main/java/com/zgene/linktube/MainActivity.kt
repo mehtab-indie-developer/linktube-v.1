@@ -599,12 +599,19 @@ private fun LinkTubeRoot() {
     var videoItems by remember {
         mutableStateOf(demoVideos + demoShorts.filterNot { it.isShortForm }.map { it.toDemoVideo() })
     }
+    var publicCreatorFeed by remember { mutableStateOf<List<DemoVideo>>(emptyList()) }
+    val homeVideoItems = remember(videoItems, publicCreatorFeed) {
+        (publicCreatorFeed + videoItems).distinctBy { it.contentCode }
+    }
     val aspectRatioOverrides = remember { mutableStateMapOf<String, Float>() }
-    val shortFeedItems = remember(videoItems, aspectRatioOverrides.toMap()) {
+    val shortFeedItems = remember(videoItems, publicCreatorFeed, aspectRatioOverrides.toMap()) {
         val savedShortSamples = demoShorts.map { short ->
             aspectRatioOverrides[short.contentCode]?.let { short.copy(aspectRatio = it) } ?: short
         }.filter { it.isShortForm }
-        val portraitVideos = videoItems.filter { it.isShortForm }.map { it.toDemoShort() }
+        val portraitVideos = (publicCreatorFeed + videoItems)
+            .distinctBy { it.contentCode }
+            .filter { it.isShortForm }
+            .map { it.toDemoShort() }
         (savedShortSamples + portraitVideos).distinctBy { it.contentCode }
     }
     var selectedWatchVideo by remember { mutableStateOf<DemoVideo?>(null) }
@@ -1078,6 +1085,14 @@ private fun LinkTubeRoot() {
                 videoSaveError = error.message?.take(220) ?: "Could not load saved videos."
             } finally {
                 videoSaveLoading = false
+            }
+        }
+    }
+
+    LaunchedEffect(online, activeTab, LinkTubeAuth.isConfigured) {
+        if (online && LinkTubeAuth.isConfigured && activeTab == "Home") {
+            runCatching {
+                publicCreatorFeed = LinkTubeProfileStore.loadPublicContent(LinkTubeAuth.client)
             }
         }
     }
@@ -1583,7 +1598,7 @@ private fun LinkTubeRoot() {
                                     selected = selectedCategory,
                                     onSelect = { selectedCategory = it }
                                 )
-                                val visible = videoItems.filter { video ->
+                                val visible = homeVideoItems.filter { video ->
                                     !video.isShortForm && (
                                         selectedCategory == "All" ||
                                             video.category == selectedCategory ||
