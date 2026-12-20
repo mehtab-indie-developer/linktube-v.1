@@ -1550,8 +1550,13 @@ private fun LinkTubeRoot() {
                         LinkTubeVideoWatchScreen(
                             video = watchVideo,
                             autoPlaySelectedVideo = autoPlaySelectedWatchVideo,
-                            creatorVideos = creatorVideosFor(watchVideo),
-                            otherVideos = videoItems.filter { it.creator != watchVideo.creator && !it.isShortForm },
+                            creatorVideos = creatorVideosFor(watchVideo).filter { !it.contentUrl.isNullOrBlank() },
+                            otherVideos = videoItems.filter {
+                                it.id != watchVideo.id &&
+                                    it.creator != watchVideo.creator &&
+                                    !it.isShortForm &&
+                                    !it.contentUrl.isNullOrBlank()
+                            },
                             availablePlatforms = availablePlatforms,
                             subscribed = watchVideo.creator in subscribedCreators,
                             onBack = {
@@ -1587,6 +1592,9 @@ private fun LinkTubeRoot() {
                             onVideoClick = { nextVideo ->
                                 when {
                                     nextVideo.id == watchVideo.id -> Unit
+                                    nextVideo.contentUrl.isNullOrBlank() -> {
+                                        Toast.makeText(context, "This item has no playable video source.", Toast.LENGTH_SHORT).show()
+                                    }
                                     videoSelectionAdActive -> {
                                         Toast.makeText(context, "A video unlock is already in progress.", Toast.LENGTH_SHORT).show()
                                     }
