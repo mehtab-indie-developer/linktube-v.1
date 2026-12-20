@@ -2549,59 +2549,28 @@ private fun LinkTubeCompactHomeVideoCard(
         colors = CardDefaults.cardColors(containerColor = Color.White),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
-        Column {
-            // Preserve the existing full-width 16:9 thumbnail and its visual indicators.
-            Box(
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            // Compact metadata stays completely above the video frame.
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .aspectRatio(video.aspectRatio)
-                    .clip(RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp))
-                    .background(Color.Black)
+                    .padding(horizontal = 8.dp, vertical = 6.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
-                if (video.contentUrl.isNullOrBlank()) {
-                    Image(
-                        painter = painterResource(video.thumbnail),
-                        contentDescription = "${video.title} thumbnail",
-                        modifier = Modifier.fillMaxSize(),
-                        contentScale = ContentScale.Crop
-                    )
-                } else {
-                    LinkTubeVideoThumbnail(
-                        rawUrl = video.contentUrl,
-                        platformName = video.source,
-                        contentDescription = "${video.title} thumbnail",
-                        modifier = Modifier.fillMaxSize()
-                    )
-                }
-                Box(
-                    modifier = Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.06f), Color.Transparent, Color.Black.copy(alpha = 0.36f))
-                        )
-                    )
-                )
-                Surface(
-                    modifier = Modifier.align(Alignment.Center).size(44.dp),
-                    shape = CircleShape,
-                    color = Color.Black.copy(alpha = 0.38f)
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(
-                            Icons.Filled.PlayArrow,
-                            contentDescription = null,
-                            tint = Color.White,
-                            modifier = Modifier.size(29.dp)
-                        )
-                    }
-                }
-                Column(
-                    modifier = Modifier.align(Alignment.TopStart).padding(7.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp)
-                ) {
-                    Surface(shape = RoundedCornerShape(5.dp), color = Color.Black.copy(alpha = 0.62f)) {
+                    Surface(
+                        shape = RoundedCornerShape(5.dp),
+                        color = Color(0xFFEAF1FB)
+                    ) {
                         Text(
                             video.category.uppercase(),
-                            color = Color.White,
+                            color = Color(0xFF24558E),
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold,
                             letterSpacing = 0.4.sp,
@@ -2609,6 +2578,7 @@ private fun LinkTubeCompactHomeVideoCard(
                         )
                     }
                     if (video.live) {
+                        Spacer(modifier = Modifier.width(4.dp))
                         Surface(shape = RoundedCornerShape(5.dp), color = LinkRed) {
                             Text(
                                 "● LIVE",
@@ -2619,29 +2589,20 @@ private fun LinkTubeCompactHomeVideoCard(
                             )
                         }
                     }
-                }
-                Surface(
-                    modifier = Modifier.align(Alignment.BottomEnd).padding(6.dp),
-                    shape = RoundedCornerShape(4.dp),
-                    color = Color.Black.copy(alpha = 0.82f)
-                ) {
+                    Spacer(modifier = Modifier.weight(1f))
                     Text(
-                        if (video.contentUrl.isNullOrBlank()) video.duration else video.source.uppercase(),
-                        color = Color.White,
-                        fontSize = 9.sp,
+                        text = if (video.contentUrl.isNullOrBlank()) {
+                            video.duration
+                        } else {
+                            video.source.uppercase()
+                        },
+                        color = Muted,
+                        fontSize = 8.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                        maxLines = 1
                     )
                 }
-            }
 
-            // Compact three-row information area. Only SELECT and platform marks respond to taps.
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 8.dp, vertical = 4.dp),
-                verticalArrangement = Arrangement.spacedBy(1.dp)
-            ) {
                 Text(
                     text = video.title,
                     color = Ink,
@@ -2710,79 +2671,124 @@ private fun LinkTubeCompactHomeVideoCard(
                     )
                 }
 
+                // Keep the existing provider logos and their tap actions above the frame.
                 Row(
-                    modifier = Modifier.fillMaxWidth().height(21.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                    modifier = Modifier.fillMaxWidth().height(19.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.weight(1f).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(3.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        video.connectedPlatforms
-                            .mapNotNull { name ->
-                                availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-                            }
-                            .forEach { platform ->
-                                LinkTubeHomePlatformIcon(
-                                    platform = platform,
-                                    onClick = { onPlatformClick(platform) }
-                                )
-                            }
-                    }
-                    Spacer(modifier = Modifier.width(5.dp))
-                    Box(
-                        modifier = Modifier
-                            .width(148.dp)
-                            .height(21.dp)
-                            .graphicsLayer {
-                                scaleY = 1.10f
-                                translationY = -2.dp.toPx()
-                            }
-                            .clip(RoundedCornerShape(7.dp))
-                            .background(
-                                Brush.horizontalGradient(
-                                    listOf(Color(0xFF124C9E), Color(0xFF287FE0))
-                                )
-                            )
-                            .border(
-                                0.8.dp,
-                                Color(0xFF9CCFFF),
-                                RoundedCornerShape(7.dp)
-                            )
-                            .clickable { onSelectClick(video) },
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
-                            val shineWidth = size.width * 0.30f
-                            val shineLeft = (size.width + shineWidth) * selectReflectionProgress - shineWidth
-                            drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        Color.Transparent,
-                                        Color.White.copy(alpha = 0.48f),
-                                        Color.White.copy(alpha = 0.16f),
-                                        Color.Transparent
-                                    ),
-                                    start = Offset(shineLeft, 0f),
-                                    end = Offset(shineLeft + shineWidth, size.height)
-                                ),
-                                size = size
+                    video.connectedPlatforms
+                        .mapNotNull { name ->
+                            availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+                        }
+                        .forEach { platform ->
+                            LinkTubeHomePlatformIcon(
+                                platform = platform,
+                                onClick = { onPlatformClick(platform) }
                             )
                         }
-                        Text(
-                            "SELECT  →",
-                            color = Color.White,
-                            fontSize = 9.sp,
-                            fontWeight = FontWeight.ExtraBold
+                }
+            }
+
+            // The video frame is now clean: only the thumbnail and its play indicator.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .aspectRatio(video.aspectRatio)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(Color.Black)
+            ) {
+                if (video.contentUrl.isNullOrBlank()) {
+                    Image(
+                        painter = painterResource(video.thumbnail),
+                        contentDescription = "${video.title} thumbnail",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    LinkTubeVideoThumbnail(
+                        rawUrl = video.contentUrl,
+                        platformName = video.source,
+                        contentDescription = "${video.title} thumbnail",
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+                Box(
+                    modifier = Modifier.fillMaxSize().background(
+                        Brush.verticalGradient(
+                            listOf(
+                                Color.Black.copy(alpha = 0.06f),
+                                Color.Transparent,
+                                Color.Black.copy(alpha = 0.28f)
+                            )
+                        )
+                    )
+                )
+                Surface(
+                    modifier = Modifier.align(Alignment.Center).size(44.dp),
+                    shape = CircleShape,
+                    color = Color.Black.copy(alpha = 0.38f)
+                ) {
+                    Box(contentAlignment = Alignment.Center) {
+                        Icon(
+                            Icons.Filled.PlayArrow,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(29.dp)
                         )
                     }
                 }
             }
+
+            // Redesigned full-width button. Reflection timing and selection callback are unchanged.
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 8.dp, end = 8.dp, bottom = 8.dp)
+                    .height(38.dp)
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color(0xFF0755B9), Color(0xFF287FE0))
+                        )
+                    )
+                    .border(
+                        1.dp,
+                        Color(0xFF9CCFFF),
+                        RoundedCornerShape(10.dp)
+                    )
+                    .clickable { onSelectClick(video) },
+                contentAlignment = Alignment.Center
+            ) {
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val shineWidth = size.width * 0.30f
+                    val shineLeft = (size.width + shineWidth) * selectReflectionProgress - shineWidth
+                    drawRect(
+                        brush = Brush.linearGradient(
+                            colors = listOf(
+                                Color.Transparent,
+                                Color.White.copy(alpha = 0.48f),
+                                Color.White.copy(alpha = 0.16f),
+                                Color.Transparent
+                            ),
+                            start = Offset(shineLeft, 0f),
+                            end = Offset(shineLeft + shineWidth, size.height)
+                        ),
+                        size = size
+                    )
+                }
+                Text(
+                    "SELECT VIDEO  →",
+                    color = Color.White,
+                    fontSize = 10.sp,
+                    letterSpacing = 0.5.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
         }
     }
 }
-
 @Composable
 private fun LinkTubeHomePlatformIcon(
     platform: LinkTubePlatform,
