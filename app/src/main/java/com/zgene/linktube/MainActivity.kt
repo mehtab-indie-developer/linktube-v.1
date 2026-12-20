@@ -929,10 +929,14 @@ private fun LinkTubeRoot() {
     var videoSaveLoading by remember { mutableStateOf(false) }
     var videoSaveError by remember { mutableStateOf<String?>(null) }
     var creatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
+    var creatorStudioContent by remember { mutableStateOf<List<LinkTubeCreatorContent>>(emptyList()) }
+    var creatorStudioLoading by remember { mutableStateOf(false) }
+    var creatorStudioError by remember { mutableStateOf<String?>(null) }
     var profileDataLoading by remember { mutableStateOf(false) }
     var profileDataError by remember { mutableStateOf<String?>(null) }
-    // Keep a profile tap pending while Supabase restores the saved session at startup/resume.
+    // Keep navigation requests pending while Supabase restores the signed-in session.
     var profileOpenRequested by remember { mutableStateOf(false) }
+    var pendingCreatorStudioOpen by remember { mutableStateOf(false) }
     var showAccountDialog by remember { mutableStateOf(false) }
     var accountAuthBusy by remember { mutableStateOf(false) }
     var accountAuthError by remember { mutableStateOf<String?>(null) }
@@ -959,6 +963,25 @@ private fun LinkTubeRoot() {
         } else {
             accountAuthError = null
             showAccountDialog = true
+        }
+    }
+    val openCreatorStudio: () -> Unit = {
+        pendingCreatorStudioOpen = true
+        if (!accountAuthReady) {
+            profileOpenRequested = true
+        } else if (!accountSignedIn) {
+            accountAuthError = null
+            showAccountDialog = true
+        } else if (profileDataLoading) {
+            profileOpenRequested = true
+        } else if (creatorBundle.profile?.profileComplete == true) {
+            pendingCreatorStudioOpen = false
+            activeTab = "Creator Studio"
+            platformPanelOpen = false
+        } else {
+            pendingCreatorStudioOpen = false
+            activeTab = "Profile Setup"
+            platformPanelOpen = false
         }
     }
     suspend fun reloadVideoCollections(userId: String) {
@@ -1221,6 +1244,11 @@ private fun LinkTubeRoot() {
                                 if (loaded.profile?.profileComplete != true) {
                                     activeTab = "Profile Setup"
                                     showAccountDialog = false
+                                } else if (pendingCreatorStudioOpen) {
+                                    pendingCreatorStudioOpen = false
+                                    activeTab = "Creator Studio"
+                                    showAccountDialog = false
+                                    platformPanelOpen = false
                                 } else if (shouldOpenProfile) {
                                     activeTab = "Profile"
                                     showAccountDialog = false
@@ -1239,9 +1267,14 @@ private fun LinkTubeRoot() {
                                 profileDataLoading = false
                             }
                         }
-                    } else if (profileOpenRequested && !profileDataLoading) {
+                    } else if ((profileOpenRequested || pendingCreatorStudioOpen) && !profileDataLoading) {
                         profileOpenRequested = false
-                        activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
+                        if (pendingCreatorStudioOpen && creatorBundle.profile?.profileComplete == true) {
+                            pendingCreatorStudioOpen = false
+                            activeTab = "Creator Studio"
+                        } else {
+                            activeTab = if (creatorBundle.profile?.profileComplete == true) "Profile" else "Profile Setup"
+                        }
                         showAccountDialog = false
                     }
                 }
@@ -1250,6 +1283,10 @@ private fun LinkTubeRoot() {
                     accountSignedIn = false
                     signedInUser = null
                     creatorBundle = LinkTubeProfileBundle()
+                    creatorStudioContent = emptyList()
+                    creatorStudioError = null
+                    creatorStudioLoading = false
+                    pendingCreatorStudioOpen = false
                     profileDataLoading = false
                     profileDataError = null
                     if (profileOpenRequested) {
@@ -1274,16 +1311,24 @@ private fun LinkTubeRoot() {
             savedWatchLater = emptyList()
             cloudPlaylists = emptyList()
             playlists.clear()
+            creatorStudioContent = emptyList()
+            creatorStudioError = null
             videoSaveLoading = false
+            creatorStudioLoading = false
         } else {
             videoSaveLoading = true
+            creatorStudioLoading = true
             try {
                 reloadVideoCollections(userId)
+                creatorStudioContent = LinkTubeCreatorContentStore.load(LinkTubeAuth.client, userId)
+                creatorStudioError = null
                 videoSaveError = null
             } catch (error: Exception) {
                 videoSaveError = error.message?.take(220) ?: "Could not load saved videos."
+                creatorStudioError = error.message?.take(220) ?: "Could not load your saved Creator Studio content."
             } finally {
                 videoSaveLoading = false
+                creatorStudioLoading = false
             }
         }
     }
@@ -1294,7 +1339,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
+    BackHandler(enabled = showNativeTestShort || platformPanelOpen || browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Studio" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass") {
         when {
             showNativeTestShort -> showNativeTestShort = false
             platformPanelOpen -> platformPanelOpen = false
@@ -1303,6 +1348,7 @@ private fun LinkTubeRoot() {
                 activeTab = browserReturnTab
             }
             activeTab == "Features" -> activeTab = "Profile"
+            activeTab == "Creator Studio" -> activeTab = "Home"
             activeTab == "Profile Setup" -> activeTab = "Home"
             activeTab == "Profile Edit" -> activeTab = "Profile"
             activeTab == "Shop Editor" -> activeTab = "Profile"
@@ -1345,7 +1391,7 @@ private fun LinkTubeRoot() {
                             contentScale = ContentScale.Fit
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Features", "Platforms", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Creator Studio", "Monetization", "LinkTube Pass", "Features", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -1355,6 +1401,8 @@ private fun LinkTubeRoot() {
                                         activeTab = "Open Web"
                                     } else if (destination == "Profile") {
                                         openProfile()
+                                    } else if (destination == "Creator Studio") {
+                                        openCreatorStudio()
                                     } else {
                                         activeTab = destination
                                     }
@@ -1381,6 +1429,7 @@ private fun LinkTubeRoot() {
                                         "Technology" -> Icons.Filled.Computer
                                         "Reviews" -> Icons.Filled.Star
                                         "Profile" -> Icons.Filled.AccountCircle
+                                        "Creator Studio" -> Icons.Filled.TrendingUp
                                         "Monetization" -> Icons.Filled.AccountBalanceWallet
                                         "LinkTube Pass" -> Icons.Filled.Star
                                         "Features" -> Icons.Filled.Explore
@@ -1404,7 +1453,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Creator Studio" && activeTab != "Monetization" && activeTab != "LinkTube Pass") {
                     LinkTubeNavigation(
                         selected = activeTab,
                         onSelected = {
@@ -1453,7 +1502,12 @@ private fun LinkTubeRoot() {
                                     try {
                                         creatorBundle = LinkTubeProfileStore.load(LinkTubeAuth.client, user.id)
                                         profileDataError = null
-                                        activeTab = "Profile"
+                                        if (pendingCreatorStudioOpen) {
+                                            pendingCreatorStudioOpen = false
+                                            activeTab = "Creator Studio"
+                                        } else {
+                                            activeTab = "Profile"
+                                        }
                                     } catch (error: Exception) {
                                         profileDataError = error.message?.take(260) ?: "Profile saved, but could not reload it."
                                     }
@@ -1607,6 +1661,66 @@ private fun LinkTubeRoot() {
                             Text("Opening next video…", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
                         }
                     }
+                } else if (activeTab == "Creator Studio") {
+                    val user = signedInUser
+                    if (user == null) {
+                        UniverseAuthRequired(onBack = { activeTab = "Home" })
+                    } else {
+                        LinkTubeCreatorStudioScreen(
+                            profile = creatorBundle.profile,
+                            content = creatorStudioContent,
+                            loading = creatorStudioLoading,
+                            errorMessage = creatorStudioError,
+                            onBack = { activeTab = "Home" },
+                            onRefresh = {
+                                scope.launch {
+                                    creatorStudioLoading = true
+                                    try {
+                                        creatorStudioContent = LinkTubeCreatorContentStore.load(LinkTubeAuth.client, user.id)
+                                        creatorStudioError = null
+                                    } catch (error: Exception) {
+                                        creatorStudioError = error.message?.take(220) ?: "Could not refresh Creator Studio."
+                                    } finally {
+                                        creatorStudioLoading = false
+                                    }
+                                }
+                            },
+                            onCreate = { activeTab = "Create" },
+                            onOpenContent = { item ->
+                                val playableUrl = item.mediaUrl ?: item.sourceUrl
+                                if (playableUrl.isNullOrBlank()) {
+                                    Toast.makeText(context, "This upload does not have a playable link.", Toast.LENGTH_SHORT).show()
+                                } else {
+                                    val creatorName = creatorBundle.profile?.channelName ?: "Creator"
+                                    val studioVideo = DemoVideo(
+                                        id = item.id.hashCode(),
+                                        creator = creatorName,
+                                        title = item.title,
+                                        views = "Saved in Creator Studio",
+                                        age = "Creator upload",
+                                        category = if (item.isShort) "Shorts" else "Creator",
+                                        source = item.playerPlatform,
+                                        duration = "--:--",
+                                        live = false,
+                                        first = Color(0xFF32205D),
+                                        second = Color(0xFF164B77),
+                                        thumbnail = R.drawable.home_featured,
+                                        avatar = R.drawable.short_creator,
+                                        ratingVotes = listOf(0, 0, 0, 0, 0),
+                                        connectedPlatforms = listOf(item.playerPlatform),
+                                        contentUrl = playableUrl,
+                                        aspectRatio = if (item.isShort) (9f / 16f) else (16f / 9f),
+                                        contentCodeOverride = item.contentCode
+                                    )
+                                    playlistQueueIds = emptyList()
+                                    playlistQueueIndex = -1
+                                    watchReturnTab = "Creator Studio"
+                                    selectedWatchVideo = studioVideo
+                                    activeTab = "Watch"
+                                }
+                            }
+                        )
+                    }
                 } else if (activeTab == "Monetization") {
                     if (signedInUser == null) {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
@@ -1671,7 +1785,30 @@ private fun LinkTubeRoot() {
                 } else if (activeTab == "Create") {
                     LinkTubeCreateScreen(
                         online = online,
-                        onBack = { activeTab = "Home" }
+                        client = if (LinkTubeAuth.isConfigured) LinkTubeAuth.client else null,
+                        userId = signedInUser?.id,
+                        creatorProfile = creatorBundle.profile,
+                        profileLinks = creatorBundle.links,
+                        onBack = { activeTab = "Home" },
+                        onPublished = {
+                            val creatorId = signedInUser?.id
+                            if (creatorId != null) {
+                                scope.launch {
+                                    creatorStudioLoading = true
+                                    try {
+                                        creatorStudioContent = LinkTubeCreatorContentStore.load(LinkTubeAuth.client, creatorId)
+                                        creatorStudioError = null
+                                        activeTab = "Creator Studio"
+                                    } catch (error: Exception) {
+                                        creatorStudioError = error.message?.take(220)
+                                            ?: "Published, but Creator Studio could not refresh."
+                                        activeTab = "Creator Studio"
+                                    } finally {
+                                        creatorStudioLoading = false
+                                    }
+                                }
+                            }
+                        }
                     )
                 } else {
                     Column(
