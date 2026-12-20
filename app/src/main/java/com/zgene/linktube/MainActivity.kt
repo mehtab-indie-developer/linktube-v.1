@@ -3203,7 +3203,6 @@ private fun LinkTubeVideoWatchScreen(
     var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var selectedRating by remember(video.id) { mutableStateOf(0) }
-    var supportAdUsed by remember(video.id) { mutableStateOf(false) }
     val watchScrollState = rememberScrollState()
 
     LaunchedEffect(video.id) {
@@ -3277,13 +3276,6 @@ private fun LinkTubeVideoWatchScreen(
             }
 
 
-
-            LinkTubeRewardedAdAction(
-                videoId = video.id.toString(),
-                used = supportAdUsed,
-                onUsed = { supportAdUsed = true },
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp)
-            )
 
             if (playlistPosition != null && playlistSize > 0) {
                 Column(
