@@ -172,7 +172,7 @@ internal fun LinkTubeAccountDialog(
         Surface(
             modifier = Modifier.fillMaxWidth(),
             shape = RoundedCornerShape(26.dp),
-            color = Color.White,
+            color = LinkTubeAppTheme.surface,
             shadowElevation = 18.dp
         ) {
             Column(
@@ -181,14 +181,14 @@ internal fun LinkTubeAccountDialog(
             ) {
                 Text(
                     text = "Welcome to LinkTube",
-                    color = Color(0xFF17233D),
+                    color = LinkTubeAppTheme.text,
                     fontSize = 22.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = "Sign in or create your LinkTube account with Google.",
-                    color = Color(0xFF69758B),
+                    color = LinkTubeAppTheme.mutedText,
                     fontSize = 14.sp,
                     textAlign = TextAlign.Center
                 )
@@ -200,7 +200,7 @@ internal fun LinkTubeAccountDialog(
                         color = Color(0xFF075FEA),
                         strokeWidth = 3.dp
                     )
-                    Text("Checking your account…", color = Color(0xFF69758B), fontSize = 12.sp)
+                    Text("Checking your account…", color = LinkTubeAppTheme.mutedText, fontSize = 12.sp)
                     Spacer(Modifier.height(14.dp))
                 }
 
@@ -215,7 +215,7 @@ internal fun LinkTubeAccountDialog(
                         horizontalArrangement = Arrangement.Center,
                         verticalAlignment = Alignment.CenterVertically
                     ) {
-                        Text("G", color = Color.White, fontWeight = FontWeight.Black, fontSize = 18.sp)
+                        Text("G", color = LinkTubeAppTheme.surface, fontWeight = FontWeight.Black, fontSize = 18.sp)
                         Spacer(Modifier.padding(horizontal = 5.dp))
                         Text("Login with Google", fontWeight = FontWeight.Bold)
                     }
@@ -260,7 +260,7 @@ internal fun LinkTubeAccountDialog(
 
                 Spacer(Modifier.height(8.dp))
                 TextButton(onClick = onDismiss) {
-                    Text("Not now", color = Color(0xFF69758B), fontWeight = FontWeight.SemiBold)
+                    Text("Not now", color = LinkTubeAppTheme.mutedText, fontWeight = FontWeight.SemiBold)
                 }
             }
         }
@@ -269,7 +269,7 @@ internal fun LinkTubeAccountDialog(
 
 @Composable
 internal fun LinkTubeProfileSetupPlaceholder(onBack: () -> Unit) {
-    Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
+    Surface(modifier = Modifier.fillMaxSize(), color = LinkTubeAppTheme.surface) {
         Column(
             modifier = Modifier.fillMaxSize().padding(24.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -277,14 +277,14 @@ internal fun LinkTubeProfileSetupPlaceholder(onBack: () -> Unit) {
         ) {
             Text(
                 text = "Profile Setup",
-                color = Color(0xFF17233D),
+                color = LinkTubeAppTheme.text,
                 fontSize = 24.sp,
                 fontWeight = FontWeight.ExtraBold
             )
             Spacer(Modifier.height(10.dp))
             Text(
                 text = "Your Google account is connected. The profile setup fields will be added in the next step.",
-                color = Color(0xFF69758B),
+                color = LinkTubeAppTheme.mutedText,
                 fontSize = 14.sp,
                 textAlign = TextAlign.Center
             )
