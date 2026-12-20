@@ -220,9 +220,9 @@ import androidx.compose.material.icons.filled.Language
 
 private val LinkRed = Color(0xFFED102B)
 private val LinkBlue = Color(0xFF075CE5)
-private val PageBackground = Color(0xFFF7F8FC)
-private val Ink = Color(0xFF111827)
-private val Muted = Color(0xFF687386)
+private val PageBackground get() = LinkTubeAppTheme.background
+private val Ink get() = LinkTubeAppTheme.text
+private val Muted get() = LinkTubeAppTheme.mutedText
 
 private data class LinkTubePlatform(
     val name: String,
@@ -449,9 +449,10 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         LinkTubeAds.initialize(applicationContext)
+        LinkTubeAppTheme.load(applicationContext)
         enableEdgeToEdge()
         setContent {
-            LinktubeTheme {
+            LinktubeTheme(darkTheme = LinkTubeAppTheme.isDark, dynamicColor = false) {
                 LinkTubeRoot()
             }
         }
@@ -1119,7 +1120,7 @@ private fun LinkTubeRoot() {
             drawerContent = {
                 ModalDrawerSheet(
                     modifier = Modifier.width(LocalConfiguration.current.screenWidthDp.dp * (2f / 3f)),
-                    drawerContainerColor = Color.White
+                    drawerContainerColor = LinkTubeAppTheme.surface
                 ) {
                     Column(modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 12.dp, vertical = 18.dp)) {
                         Image(
@@ -1959,7 +1960,7 @@ private fun LinkTubeHeader(
     onMenu: () -> Unit,
     isShorts: Boolean = false
 ) {
-    Surface(color = Color.White, shadowElevation = 2.dp) {
+    Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
@@ -2028,7 +2029,7 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
 private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
     val categories = listOf("All", "Platform Tests", "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology")
     LazyRow(
-        modifier = Modifier.fillMaxWidth().background(Color.White),
+        modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)
     ) {
@@ -2191,7 +2192,7 @@ private fun LinkTubeHomeVideoCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(25.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 4.dp)
     ) {
         Column(
@@ -2386,7 +2387,7 @@ private fun LinkTubeVideoCard(
     Card(
         modifier = if (cardClickable) Modifier.fillMaxWidth().clickable { onVideoClick(video) } else Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 2.dp)
     ) {
         Column {
@@ -2666,7 +2667,7 @@ private fun LinkTubeWatchPage(
     }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        Surface(color = Color.White, shadowElevation = 2.dp) {
+        Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -2971,7 +2972,7 @@ private fun LinkTubeWatchPage(
     if (showRatingDialog) {
         AlertDialog(
             onDismissRequest = { showRatingDialog = false },
-            containerColor = Color.White,
+            containerColor = LinkTubeAppTheme.surface,
             title = { Text("Rate this video", color = Ink, fontWeight = FontWeight.ExtraBold) },
             text = {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -3194,7 +3195,7 @@ private fun EarningsContentCard(
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
         elevation = CardDefaults.cardElevation(defaultElevation = 1.dp)
     ) {
         Column(modifier = Modifier.padding(10.dp)) {
@@ -3263,7 +3264,7 @@ private fun LinkTubeCreatorEarningsDashboard(
     var showWithdrawalInfo by remember { mutableStateOf(false) }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        Surface(color = Color.White, shadowElevation = 2.dp) {
+        Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -3391,7 +3392,7 @@ private fun LinkTubeCreatorEarningsDashboard(
                     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
                         Card(
                             modifier = Modifier.weight(1f),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                            colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text("VIDEOS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
@@ -3400,7 +3401,7 @@ private fun LinkTubeCreatorEarningsDashboard(
                         }
                         Card(
                             modifier = Modifier.weight(1f),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                            colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                         ) {
                             Column(modifier = Modifier.padding(12.dp)) {
                                 Text("SHORTS", color = Muted, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
@@ -3411,7 +3412,7 @@ private fun LinkTubeCreatorEarningsDashboard(
                     Text("Weekly estimate trend", color = Ink, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                     ) {
                         val bars = listOf(42, 55, 69, 88)
                         Row(
@@ -3463,7 +3464,7 @@ private fun LinkTubeCreatorEarningsDashboard(
                     Text("Payment method", color = Ink, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                     Card(
                         modifier = Modifier.fillMaxWidth(),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxWidth().padding(17.dp),
@@ -3636,7 +3637,7 @@ private fun LinkTubeSearchScreen(
     val keyboardController = LocalSoftwareKeyboardController.current
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        Surface(color = Color.White, shadowElevation = 2.dp) {
+        Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -3727,7 +3728,7 @@ private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
             Triple("Features", Icons.Filled.Apps, "Open")
         }
     )
-    NavigationBar(containerColor = Color.White, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
+    NavigationBar(containerColor = LinkTubeAppTheme.surface, tonalElevation = 5.dp, windowInsets = WindowInsets.navigationBars) {
         items.forEach { (label, icon, route) ->
             NavigationBarItem(
                 selected = selected == route,
@@ -4192,7 +4193,7 @@ private fun SaveToPlaylistDialog(
     var newPlaylistName by remember(title) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
-        containerColor = Color.White,
+        containerColor = LinkTubeAppTheme.surface,
         title = { Text("Save to playlist", color = Ink, fontWeight = FontWeight.ExtraBold) },
         text = {
             Column(
@@ -4261,7 +4262,7 @@ private fun LinkTubeWatchLaterScreen(
     onRemove: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        Surface(color = Color.White, shadowElevation = 2.dp) {
+        Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -4301,7 +4302,7 @@ private fun LinkTubeWatchLaterScreen(
                     Card(
                         modifier = Modifier.fillMaxWidth().clickable { onOpenContent(item) },
                         shape = RoundedCornerShape(13.dp),
-                        colors = CardDefaults.cardColors(containerColor = Color.White)
+                        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                     ) {
                         Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                             Box(
@@ -4348,7 +4349,7 @@ private fun LinkTubeCloudPlaylistsScreen(
     val selectedPlaylist = playlists.firstOrNull { it.id == selectedPlaylistId }
 
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
-        Surface(color = Color.White, shadowElevation = 2.dp) {
+        Surface(color = LinkTubeAppTheme.surface, shadowElevation = 2.dp) {
             Row(
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 8.dp),
                 verticalAlignment = Alignment.CenterVertically
@@ -4403,7 +4404,7 @@ private fun LinkTubeCloudPlaylistsScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { selectedPlaylistId = playlist.id },
                             shape = RoundedCornerShape(13.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                            colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -4442,7 +4443,7 @@ private fun LinkTubeCloudPlaylistsScreen(
                         Card(
                             modifier = Modifier.fillMaxWidth().clickable { onOpenContent(item) },
                             shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = Color.White)
+                            colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                         ) {
                             Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
                                 Box(
@@ -4476,7 +4477,7 @@ private fun LinkTubeCloudPlaylistsScreen(
     if (showCreateDialog) {
         AlertDialog(
             onDismissRequest = { showCreateDialog = false },
-            containerColor = Color.White,
+            containerColor = LinkTubeAppTheme.surface,
             title = { Text("Create playlist", color = Ink, fontWeight = FontWeight.ExtraBold) },
             text = {
                 OutlinedTextField(
@@ -4506,7 +4507,7 @@ private fun LinkTubeCloudPlaylistsScreen(
     if (deleteTarget != null) {
         AlertDialog(
             onDismissRequest = { confirmDeleteId = null },
-            containerColor = Color.White,
+            containerColor = LinkTubeAppTheme.surface,
             title = { Text("Delete playlist?", color = Ink, fontWeight = FontWeight.ExtraBold) },
             text = { Text("Delete '" + deleteTarget.name + "'? The videos and Shots themselves will remain saved.", color = Muted, fontSize = 12.sp) },
             confirmButton = {
