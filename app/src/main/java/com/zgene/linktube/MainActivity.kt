@@ -2595,33 +2595,6 @@ private fun LinkTubeAnimatedSelectButton(
     }
 }
 
-@Composable
-private fun CompactPlatformLink(platform: LinkTubePlatform, onClick: () -> Unit) {
-    val context = LocalContext.current
-    val imageLoader = PlatformIconImageLoader.get(context)
-    Box(
-        modifier = Modifier
-            .size(27.dp)
-            .clip(CircleShape)
-            .background(Color(0xFFF1F4F8))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        if (platform.iconUrl.isNotBlank()) {
-            AsyncImage(
-                model = platform.iconUrl,
-                imageLoader = imageLoader,
-                contentDescription = "Open ${platform.name}",
-                modifier = Modifier.size(23.dp),
-                contentScale = ContentScale.Fit
-            )
-        } else {
-            Icon(Icons.Filled.Language, contentDescription = "Open ${platform.name}", tint = platform.color, modifier = Modifier.size(19.dp))
-        }
-    }
-}
-
-@androidx.media3.common.util.UnstableApi
 /**
  * The single production Watch-page renderer.
  * Header, full-width 16:9 player, details, and recommendations scroll together.
