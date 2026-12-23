@@ -122,8 +122,10 @@ private fun resolveLinkTubeRemote(
             .put("url", sourceUrl)
             .put("videoQuality", "max")
             .put("youtubeVideoCodec", "h264")
+            .put("youtubeVideoContainer", "mp4")
             .put("downloadMode", "auto")
             .put("filenameStyle", "pretty")
+            .put("alwaysProxy", true)
             .put("localProcessing", "disabled")
             .toString()
             .toByteArray(Charsets.UTF_8)
@@ -194,14 +196,35 @@ private fun resolveLinkTubeRemote(
             "local-processing" ->
                 LinkTubeRemoteResolveResult.Failed("This result requires local media processing, which is not enabled.")
             "error" -> {
-                val code = json.optJSONObject("error")?.optString("code").orEmpty()
-                LinkTubeRemoteResolveResult.Failed(
-                    if (code.isBlank()) "The remote resolver could not process this link."
-                    else "The remote resolver could not process this link (" + code + ")."
-                )
+                val errorObject = json.optJSONObject("error")
+                val code = errorObject?.optString("code").orEmpty()
+                val service = errorObject?.optJSONObject("context")?.optString("service").orEmpty()
+                val isYouTubeSource = isYouTubePageUrl(sourceUrl)
+                val message = when {
+                    code.startsWith("api.auth", ignoreCase = true) ->
+                        "The remote resolver requires an API key or authorization session."
+                    isYouTubeSource && (
+                        service.equals("youtube", ignoreCase = true) ||
+                            code.contains("youtube", ignoreCase = true) ||
+                            code.contains("session", ignoreCase = true) ||
+                            code.contains("cookie", ignoreCase = true) ||
+                            code.contains("token", ignoreCase = true) ||
+                            code.contains("login", ignoreCase = true)
+                        ) ->
+                        "This remote resolver cannot access this YouTube video. Its server needs valid YouTube session cookies/tokens; changing the Android downloader cannot fix that server-side requirement."
+                    code.isBlank() ->
+                        "The remote resolver could not process this link."
+                    else ->
+                        "The remote resolver could not process this link (" + code + ")."
+                }
+                LinkTubeRemoteResolveResult.Failed(message)
             }
             else -> LinkTubeRemoteResolveResult.Failed("The resolver returned an unsupported response.")
         }
+    } catch (_: java.net.UnknownHostException) {
+        LinkTubeRemoteResolveResult.Failed(
+            "The remote resolver host could not be found. Check the API URL or use a reachable resolver instance."
+        )
     } catch (_: java.net.SocketTimeoutException) {
         LinkTubeRemoteResolveResult.Failed("The remote resolver timed out. Try again.")
     } catch (error: Exception) {
