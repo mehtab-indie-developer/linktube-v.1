@@ -105,7 +105,7 @@ private data class LinkTubeDownloadSnapshot(
  * platform streams, or bypasses access controls.
  */
 @Composable
-internal fun LinkTubeDownloaderScreen() {
+internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var address by remember { mutableStateOf("") }
@@ -551,6 +551,15 @@ internal fun LinkTubeDownloaderScreen() {
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
+            OutlinedButton(
+                onClick = onBack,
+                modifier = Modifier.size(42.dp),
+                shape = CircleShape,
+                contentPadding = androidx.compose.foundation.layout.PaddingValues(0.dp),
+                colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryText)
+            ) {
+                Text("←", color = primaryText, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            }
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text("LINKTUBE", color = Color(0xFFFF6B61), fontSize = 10.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 2.sp)
                 Text("Video Downloader", color = primaryText, fontSize = 22.sp, fontWeight = FontWeight.Bold)
