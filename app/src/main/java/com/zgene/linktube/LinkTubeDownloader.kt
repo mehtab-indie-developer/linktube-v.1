@@ -211,7 +211,11 @@ private fun resolveLinkTubeRemote(
                             LinkTubeMediaCandidate(
                                 url = mediaUrl,
                                 mimeType = mimeTypeForLinkTubeFile(fileName),
-                                displayName = fileName
+                                displayName = fileName,
+                                requestHeaders = mapOf(
+                                    "Referer" to (if (endpoint.endsWith("/")) endpoint else endpoint + "/"),
+                                    "User-Agent" to "LinkTube-Android/1.0"
+                                )
                             )
                         )
                     }
