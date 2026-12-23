@@ -111,24 +111,21 @@ private fun resolveLinkTubeRemote(
 
     return try {
         connection.requestMethod = "POST"
-        connection.connectTimeout = 15_000
-        connection.readTimeout = 45_000
+        connection.connectTimeout = 30_000
+        connection.readTimeout = 60_000
         connection.doOutput = true
         connection.setRequestProperty("Accept", "application/json")
         connection.setRequestProperty("Content-Type", "application/json")
         connection.setRequestProperty("User-Agent", "LinkTube-Android/1.0")
 
+        // Keep the request compatible with BlackHole's minimal Cobalt request:
+        // only the source URL and desired quality. Do not force proxy/local-processing.
         val requestBody = org.json.JSONObject()
             .put("url", sourceUrl)
             .put("videoQuality", "max")
-            .put("youtubeVideoCodec", "h264")
-            .put("youtubeVideoContainer", "mp4")
-            .put("downloadMode", "auto")
-            .put("filenameStyle", "pretty")
-            .put("alwaysProxy", true)
-            .put("localProcessing", "disabled")
             .toString()
             .toByteArray(Charsets.UTF_8)
+        connection.setFixedLengthStreamingMode(requestBody.size)
 
         connection.outputStream.use { it.write(requestBody) }
         val responseCode = connection.responseCode
@@ -187,7 +184,6 @@ private fun resolveLinkTubeRemote(
                             mimeType = mimeTypeForLinkTubeFile(fileName),
                             displayName = fileName,
                             requestHeaders = mapOf(
-                                "Referer" to (if (endpoint.endsWith("/")) endpoint else endpoint + "/"),
                                 "User-Agent" to "LinkTube-Android/1.0"
                             )
                         )
@@ -213,7 +209,6 @@ private fun resolveLinkTubeRemote(
                                 mimeType = mimeTypeForLinkTubeFile(fileName),
                                 displayName = fileName,
                                 requestHeaders = mapOf(
-                                    "Referer" to (if (endpoint.endsWith("/")) endpoint else endpoint + "/"),
                                     "User-Agent" to "LinkTube-Android/1.0"
                                 )
                             )
