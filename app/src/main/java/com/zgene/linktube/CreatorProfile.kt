@@ -32,6 +32,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
@@ -818,11 +819,11 @@ internal fun LinkTubeCreatorUniverseScreen(
     )
     var showBannerPicker by remember { mutableStateOf(false) }
     var showProBannerMessage by remember { mutableStateOf(false) }
-    var selectedSection by remember { mutableStateOf("Profile") }
+    var selectedSection by remember { mutableStateOf("Videos") }
     val enabledModules = modules.filter { it.isEnabled }.sortedBy { it.sortOrder }
     val visibleLinks = links.filter { it.isVisible }.sortedBy { it.sortOrder }
     val visibleProducts = products.filter { it.isVisible }.sortedBy { it.sortOrder }
-    val tabs = listOf("Profile", "Videos", "Shorts", "Shop", "About")
+    val tabs = listOf("Videos", "Shorts", "Shop", "About")
 
     if (showBannerPicker) {
         Dialog(onDismissRequest = { showBannerPicker = false }) {
@@ -897,113 +898,171 @@ internal fun LinkTubeCreatorUniverseScreen(
                 Spacer(Modifier.weight(1f))
             }
 
-            Box(
-                Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(18.dp))
-            ) {
-                ProfileBannerArtwork(
-                    index = selectedBanner,
-                    phase = if (selectedBanner >= 5) premiumBannerPhase else 0f,
-                    ready = bannerAssetsReady,
-                    modifier = Modifier.fillMaxSize()
-                )
-                Surface(
-                    Modifier.align(Alignment.BottomEnd).padding(8.dp).size(34.dp)
-                        .clickable { showBannerPicker = true },
-                    shape = CircleShape,
-                    color = LinkTubeAppTheme.surfaceElevated
+            // Layered cover + avatar: the 100dp player avatar overlaps the 136dp banner by exactly 50dp.
+            Box(Modifier.fillMaxWidth().height(186.dp)) {
+                Box(
+                    Modifier.fillMaxWidth().height(136.dp).align(Alignment.TopCenter)
+                        .clip(RoundedCornerShape(18.dp))
                 ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Edit, "Edit banner", tint = UniverseBlue, modifier = Modifier.size(16.dp))
+                    ProfileBannerArtwork(
+                        index = selectedBanner,
+                        phase = if (selectedBanner >= 5) premiumBannerPhase else 0f,
+                        ready = bannerAssetsReady,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                    Box(
+                        Modifier.fillMaxSize()
+                            .background(Color(0x5506122B))
+                    )
+                    Column(
+                        Modifier.align(Alignment.CenterEnd).fillMaxWidth(0.73f).padding(end = 17.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp)
+                    ) {
+                        Text(
+                            "CREATOR SPACE",
+                            color = Color.White,
+                            fontSize = 21.sp,
+                            fontWeight = FontWeight.Black,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                        Text(
+                            "Create · Share · Grow",
+                            color = Color.White.copy(alpha = 0.94f),
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium,
+                            maxLines = 1
+                        )
+                        Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                            Box(Modifier.width(48.dp).height(4.dp).clip(RoundedCornerShape(10.dp)).background(UniverseRed))
+                            Box(Modifier.width(76.dp).height(4.dp).clip(RoundedCornerShape(10.dp)).background(UniverseBlue))
+                        }
+                    }
+                    Surface(
+                        Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
+                            .clickable { showBannerPicker = true },
+                        shape = CircleShape,
+                        color = LinkTubeAppTheme.surfaceElevated
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(Icons.Filled.Edit, "Edit banner", tint = UniverseBlue, modifier = Modifier.size(17.dp))
+                        }
+                    }
+                }
+
+                Box(
+                    Modifier.align(Alignment.TopStart).padding(start = 12.dp).offset(y = 86.dp)
+                        .size(100.dp).clip(CircleShape)
+                        .background(LinkTubeAppTheme.surfaceElevated)
+                        .padding(4.dp).clip(CircleShape)
+                        .background(LinkTubeAppTheme.surfaceMuted),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (!profile.avatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            profile.avatarUrl,
+                            "Profile photo",
+                            Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Icon(Icons.Filled.Person, null, tint = Color(0xFF55729D), modifier = Modifier.size(44.dp))
                     }
                 }
             }
 
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Box(
-                    Modifier.size(76.dp).clip(CircleShape).background(LinkTubeAppTheme.outline)
-                        .padding(3.dp).clip(CircleShape).background(LinkTubeAppTheme.surfaceMuted),
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!profile.avatarUrl.isNullOrBlank()) {
-                        AsyncImage(profile.avatarUrl, "Profile photo", Modifier.fillMaxSize().clip(CircleShape), contentScale = ContentScale.Crop)
-                    } else {
-                        Icon(Icons.Filled.Person, null, tint = Color(0xFF55729D), modifier = Modifier.size(38.dp))
-                    }
-                }
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(9.dp)
+            ) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                        Text(profile.channelName, color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                            profile.channelName,
+                            color = UniverseInk,
+                            fontSize = 18.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
                         Surface(shape = CircleShape, color = LinkTubeAppTheme.selectedSurface) {
                             Text("✓", color = UniverseBlue, fontWeight = FontWeight.ExtraBold, fontSize = 10.sp, modifier = Modifier.padding(horizontal = 5.dp, vertical = 2.dp))
                         }
                     }
                     if (profile.profession.isNotBlank()) {
                         Text(profile.profession, color = UniverseMuted, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                    }
-                    Surface(shape = RoundedCornerShape(30.dp), color = LinkTubeAppTheme.surfaceMuted) {
-                        Text("CREATOR", color = Color(0xFF16845E), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp))
-                    }
-                }
-                Surface(
-                    modifier = Modifier.size(38.dp).clickable(onClick = onEditProfile),
-                    shape = CircleShape,
-                    color = LinkTubeAppTheme.selectedSurface
-                ) {
-                    Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Edit, "Edit profile", tint = UniverseBlue, modifier = Modifier.size(18.dp))
+                    } else {
+                        Text("Creator", color = UniverseMuted, fontSize = 11.sp)
                     }
                 }
                 Surface(
-                    modifier = Modifier.size(38.dp).clickable(onClick = onShareProfile),
+                    modifier = Modifier.height(44.dp).clickable(onClick = onEditProfile),
+                    shape = RoundedCornerShape(30.dp),
+                    color = UniverseBlue
+                ) {
+                    Row(
+                        Modifier.padding(horizontal = 13.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                    ) {
+                        Icon(Icons.Filled.Edit, "Edit profile", tint = Color.White, modifier = Modifier.size(16.dp))
+                        Text("Edit Profile", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                    }
+                }
+                Surface(
+                    modifier = Modifier.size(44.dp).clickable(onClick = onShareProfile),
                     shape = CircleShape,
-                    color = if (LinkTubeAppTheme.isDark) Color(0xFF44232B) else Color(0xFFFCE9EB)
+                    color = LinkTubeAppTheme.surfaceElevated,
+                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                 ) {
                     Box(contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.Share, "Share profile", tint = UniverseRed, modifier = Modifier.size(18.dp))
+                        Icon(Icons.Filled.Share, "Share profile", tint = UniverseInk, modifier = Modifier.size(19.dp))
                     }
                 }
             }
 
-            Surface(
-                modifier = Modifier.fillMaxWidth(),
-                color = LinkTubeAppTheme.surfaceElevated,
-                shape = RoundedCornerShape(16.dp),
-                border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+            Row(
+                Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp),
-                    verticalAlignment = Alignment.CenterVertically
+                Surface(
+                    Modifier.weight(1f),
+                    color = LinkTubeAppTheme.surfaceElevated,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                 ) {
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(publishedVideos.size.toString(), color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("VIDEOS", color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(publishedVideos.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Videos", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
-                    Box(Modifier.width(1.dp).height(34.dp).background(LinkTubeAppTheme.outline))
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
-                        Text(publishedShorts.size.toString(), color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("SHORTS", color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                }
+                Surface(
+                    Modifier.weight(1f),
+                    color = LinkTubeAppTheme.surfaceElevated,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text(publishedShorts.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("Shorts", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
-                    Box(Modifier.width(1.dp).height(34.dp).background(LinkTubeAppTheme.outline))
-                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                }
+                Surface(
+                    Modifier.weight(1f),
+                    color = LinkTubeAppTheme.surfaceElevated,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                ) {
+                    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text(
                             totalViews?.takeIf { it >= 0 }?.let { String.format("%,d", it) } ?: "—",
-                            color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold
+                            color = UniverseInk,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.ExtraBold,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
-                        Text("TOTAL VIEWS", color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-            }
-
-            if (visibleLinks.isNotEmpty()) {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    ProfileLightSectionHeading("Connected Accounts")
-                    Row(
-                        Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        visibleLinks.forEach { link ->
-                            CreatorSocialBadge(link.platform) { onOpenProduct(link.url) }
-                        }
+                        Text("Views", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
                 }
             }
@@ -1157,54 +1216,6 @@ internal fun LinkTubeCreatorUniverseScreen(
                                 }
                                 Text(profile.bio, color = UniverseInk, fontSize = 12.sp, lineHeight = 18.sp)
                             }
-                        }
-                    }
-
-                    Surface(
-                        modifier = Modifier.fillMaxWidth(),
-                        color = LinkTubeAppTheme.surfaceElevated,
-                        shape = RoundedCornerShape(16.dp),
-                        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
-                            verticalArrangement = Arrangement.spacedBy(9.dp)
-                        ) {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Text("MY BANNERS (50)", color = UniverseInk, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                                Spacer(Modifier.weight(1f))
-                                TextButton(onClick = { showBannerPicker = true }) {
-                                    Text("See all", color = UniverseBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                                }
-                            }
-                            Row(
-                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                (0..4).forEach { bannerIndex ->
-                                    Surface(
-                                        modifier = Modifier.width(118.dp).height(48.dp).clickable {
-                                            selectedBanner = bannerIndex
-                                            bannerPreferences.edit().putInt(profile.id, bannerIndex).apply()
-                                        },
-                                        shape = RoundedCornerShape(9.dp),
-                                        color = LinkTubeAppTheme.surfaceMuted,
-                                        border = BorderStroke(
-                                            if (selectedBanner == bannerIndex) 2.dp else 1.dp,
-                                            if (selectedBanner == bannerIndex) UniverseBlue else LinkTubeAppTheme.outline
-                                        )
-                                    ) {
-                                        ProfileBannerArtwork(
-                                            index = bannerIndex,
-                                            phase = 0f,
-                                            ready = bannerAssetsReady,
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                }
-                            }
-                            Text("5 free banners · 45 animated Pro banners · saved for offline use",
-                                color = UniverseMuted, fontSize = 9.sp)
                         }
                     }
 
