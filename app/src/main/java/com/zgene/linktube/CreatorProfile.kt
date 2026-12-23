@@ -1,7 +1,6 @@
 package com.zgene.linktube
 
 import android.content.Context
-import java.io.File
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -98,9 +97,7 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
-import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -1141,8 +1138,76 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 else -> {
                     if (profile.bio.isNotBlank()) {
-                        Text(profile.bio, color = UniverseMuted, fontSize = 12.sp, lineHeight = 17.sp)
+                        Surface(
+                            modifier = Modifier.fillMaxWidth(),
+                            color = LinkTubeAppTheme.surfaceElevated,
+                            shape = RoundedCornerShape(16.dp),
+                            border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                        ) {
+                            Column(
+                                Modifier.fillMaxWidth().padding(14.dp),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Text("ABOUT ME", color = UniverseBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                    Spacer(Modifier.weight(1f))
+                                    TextButton(onClick = { selectedSection = "About" }) {
+                                        Text("More", color = UniverseBlue, fontSize = 11.sp)
+                                    }
+                                }
+                                Text(profile.bio, color = UniverseInk, fontSize = 12.sp, lineHeight = 18.sp)
+                            }
+                        }
                     }
+
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = LinkTubeAppTheme.surfaceElevated,
+                        shape = RoundedCornerShape(16.dp),
+                        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                            verticalArrangement = Arrangement.spacedBy(9.dp)
+                        ) {
+                            Row(verticalAlignment = Alignment.CenterVertically) {
+                                Text("MY BANNERS (50)", color = UniverseInk, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
+                                Spacer(Modifier.weight(1f))
+                                TextButton(onClick = { showBannerPicker = true }) {
+                                    Text("See all", color = UniverseBlue, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Row(
+                                Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                (0..4).forEach { bannerIndex ->
+                                    Surface(
+                                        modifier = Modifier.width(118.dp).height(48.dp).clickable {
+                                            selectedBanner = bannerIndex
+                                            bannerPreferences.edit().putInt(profile.id, bannerIndex).apply()
+                                        },
+                                        shape = RoundedCornerShape(9.dp),
+                                        color = LinkTubeAppTheme.surfaceMuted,
+                                        border = BorderStroke(
+                                            if (selectedBanner == bannerIndex) 2.dp else 1.dp,
+                                            if (selectedBanner == bannerIndex) UniverseBlue else LinkTubeAppTheme.outline
+                                        )
+                                    ) {
+                                        ProfileBannerArtwork(
+                                            index = bannerIndex,
+                                            phase = 0f,
+                                            ready = bannerAssetsReady,
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                }
+                            }
+                            Text("5 free banners · 45 animated Pro banners · saved for offline use",
+                                color = UniverseMuted, fontSize = 9.sp)
+                        }
+                    }
+
                     if (enabledModules.isNotEmpty()) {
                         ProfileLightSectionHeading("Sections")
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
