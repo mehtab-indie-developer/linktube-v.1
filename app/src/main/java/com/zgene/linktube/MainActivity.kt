@@ -1103,7 +1103,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Downloads") {
         when {
             browserPlatform != null -> {
                 browserPlatform = null
@@ -1128,6 +1128,7 @@ private fun LinkTubeRoot() {
             activeTab == "Monetization" -> activeTab = "Home"
             activeTab == "LinkTube Pass" -> activeTab = "Home"
             activeTab == "Settings" -> activeTab = "Home"
+            activeTab == "Downloads" -> activeTab = "Home"
         }
     }
 
@@ -1721,6 +1722,7 @@ private fun LinkTubeRoot() {
                                     )
                                 }
                             }
+                            "Downloads" -> LinkTubeDownloaderScreen(onBack = { activeTab = "Home" })
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
                             "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
