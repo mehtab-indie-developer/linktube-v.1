@@ -138,10 +138,36 @@ private fun resolveLinkTubeRemote(
             .orEmpty()
 
         if (responseCode !in 200..299) {
-            val message = when (responseCode) {
-                401, 403 -> "The resolver requires access permission or authentication."
-                429 -> "The resolver is busy. Try again shortly."
-                else -> "Remote resolver returned HTTP " + responseCode + "."
+            val errorObject = runCatching {
+                org.json.JSONObject(responseText).optJSONObject("error")
+            }.getOrNull()
+            val errorCode = errorObject?.optString("code").orEmpty()
+            val service = errorObject?.optJSONObject("context")?.optString("service").orEmpty()
+            val isYouTubeSource = isYouTubePageUrl(sourceUrl)
+            val youtubeSessionProblem = isYouTubeSource && (
+                service.equals("youtube", ignoreCase = true) ||
+                    errorCode.contains("youtube", ignoreCase = true) ||
+                    errorCode.contains("session", ignoreCase = true) ||
+                    errorCode.contains("cookie", ignoreCase = true) ||
+                    errorCode.contains("token", ignoreCase = true) ||
+                    errorCode.contains("login", ignoreCase = true)
+                )
+
+            val message = when {
+                errorCode.startsWith("api.auth", ignoreCase = true) ->
+                    "The remote resolver requires its API key or an authorization session."
+                youtubeSessionProblem ->
+                    "This remote resolver cannot access this YouTube video. Its server needs valid YouTube session cookies/tokens; changing the Android downloader cannot fix that server-side requirement."
+                responseCode == 401 || responseCode == 403 ->
+                    "The remote resolver refused access (HTTP " + responseCode + "). It may require an API key or verification."
+                responseCode == 404 ->
+                    "The remote resolver endpoint was not found (HTTP 404). Check the saved API URL."
+                responseCode == 429 ->
+                    "The remote resolver is rate-limited. Try again later."
+                errorCode.isNotBlank() ->
+                    "The remote resolver returned HTTP " + responseCode + " (" + errorCode + ")."
+                else ->
+                    "The remote resolver returned HTTP " + responseCode + "."
             }
             return LinkTubeRemoteResolveResult.Failed(message)
         }
