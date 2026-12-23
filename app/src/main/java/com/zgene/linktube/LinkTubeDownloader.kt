@@ -471,10 +471,11 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
                 queuedDownloadIds.remove(id)
                 activeDownloadId = queuedDownloadIds.lastOrNull()
                 pageStatus = "Download status is unavailable. Check Downloads/LinkTube."
-                if (activeDownloadId == null) break
-                downloadProgress = 0f
-                downloadLabel = "Next queued download"
-                continue
+                if (activeDownloadId != null) {
+                    downloadProgress = 0f
+                    downloadLabel = "Next queued download"
+                }
+                break
             }
 
             if (snapshot.totalBytes > 0L) {
@@ -507,14 +508,15 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
                         downloadLabel = "Next queued download"
                         pageStatus = "One download completed. Checking the next queued download…"
                     }
+                    break
                 }
                 DownloadManager.STATUS_FAILED -> {
                     queuedDownloadIds.remove(id)
                     activeDownloadId = queuedDownloadIds.lastOrNull()
                     downloadProgress = 0f
                     pageStatus = "Download failed (Android reason " + snapshot.reason + ")."
-                    if (activeDownloadId == null) break
-                    downloadLabel = "Next queued download"
+                    if (activeDownloadId != null) downloadLabel = "Next queued download"
+                    break
                 }
                 else -> {
                     pageStatus = "Checking download status…"
