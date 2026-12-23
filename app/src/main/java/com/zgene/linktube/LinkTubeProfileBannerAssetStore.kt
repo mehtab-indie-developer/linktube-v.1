@@ -142,9 +142,9 @@ internal object LinkTubeProfileBannerAssetStore {
             lineTo(WIDTH * 0.44f, HEIGHT * 0.20f)
             lineTo(WIDTH * 0.61f, HEIGHT * 0.69f)
             lineTo(WIDTH * 0.82f, HEIGHT * 0.30f)
-            lineTo(WIDTH, HEIGHT * 0.66f)
-            lineTo(WIDTH, HEIGHT)
-            lineTo(0f, HEIGHT)
+            lineTo(WIDTH.toFloat(), HEIGHT * 0.66f)
+            lineTo(WIDTH.toFloat(), HEIGHT.toFloat())
+            lineTo(0f, HEIGHT.toFloat())
             close()
         }
         paint.color = c[1]
@@ -156,9 +156,9 @@ internal object LinkTubeProfileBannerAssetStore {
             lineTo(WIDTH * 0.56f, HEIGHT * 0.48f)
             lineTo(WIDTH * 0.76f, HEIGHT * 0.76f)
             lineTo(WIDTH * 0.91f, HEIGHT * 0.55f)
-            lineTo(WIDTH, HEIGHT * 0.70f)
-            lineTo(WIDTH, HEIGHT)
-            lineTo(0f, HEIGHT)
+            lineTo(WIDTH.toFloat(), HEIGHT * 0.70f)
+            lineTo(WIDTH.toFloat(), HEIGHT.toFloat())
+            lineTo(0f, HEIGHT.toFloat())
             close()
         }
         paint.shader = LinearGradient(0f, HEIGHT * 0.52f, 0f, HEIGHT.toFloat(),
