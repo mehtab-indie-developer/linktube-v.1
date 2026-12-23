@@ -99,15 +99,171 @@ private data class LinkTubeDownloadSnapshot(
     val reason: Int
 )
 
+private sealed interface LinkTubeRemoteResolveResult {
+    data class Ready(val media: List<LinkTubeMediaCandidate>) : LinkTubeRemoteResolveResult
+    data class Failed(val message: String) : LinkTubeRemoteResolveResult
+}
+
+// Default Cobalt-compatible instance used by the BlackHole-style resolver flow.
+private const val DEFAULT_LINKTUBE_RESOLVER_URL = "https://api.cobalt.liubquanti.click/"
+
+private fun resolveLinkTubeRemote(
+    sourceUrl: String,
+    resolverUrl: String
+): LinkTubeRemoteResolveResult {
+    val endpoint = normalizeLinkTubeMediaUrl(resolverUrl)
+        ?: return LinkTubeRemoteResolveResult.Failed("Enter a valid HTTPS resolver address.")
+    if (!endpoint.startsWith("https://", ignoreCase = true)) {
+        return LinkTubeRemoteResolveResult.Failed("The resolver must use HTTPS.")
+    }
+
+    val connection = runCatching {
+        (URL(if (endpoint.endsWith("/")) endpoint else endpoint + "/").openConnection() as HttpURLConnection)
+    }.getOrElse {
+        return LinkTubeRemoteResolveResult.Failed("Could not open the remote resolver.")
+    }
+
+    return try {
+        connection.requestMethod = "POST"
+        connection.connectTimeout = 15_000
+        connection.readTimeout = 45_000
+        connection.doOutput = true
+        connection.setRequestProperty("Accept", "application/json")
+        connection.setRequestProperty("Content-Type", "application/json")
+        connection.setRequestProperty("User-Agent", "LinkTube-Android/1.0")
+
+        val requestBody = org.json.JSONObject()
+            .put("url", sourceUrl)
+            .put("videoQuality", "max")
+            .put("youtubeVideoCodec", "h264")
+            .put("downloadMode", "auto")
+            .put("filenameStyle", "pretty")
+            .put("localProcessing", "disabled")
+            .toString()
+            .toByteArray(Charsets.UTF_8)
+
+        connection.outputStream.use { it.write(requestBody) }
+        val responseCode = connection.responseCode
+        val responseText = (if (responseCode in 200..299) connection.inputStream else connection.errorStream)
+            ?.bufferedReader()
+            ?.use { it.readText() }
+            .orEmpty()
+
+        if (responseCode !in 200..299) {
+            val message = when (responseCode) {
+                401, 403 -> "The resolver requires access permission or authentication."
+                429 -> "The resolver is busy. Try again shortly."
+                else -> "Remote resolver returned HTTP " + responseCode + "."
+            }
+            return LinkTubeRemoteResolveResult.Failed(message)
+        }
+
+        val json = runCatching { org.json.JSONObject(responseText) }.getOrNull()
+            ?: return LinkTubeRemoteResolveResult.Failed("The resolver returned an unreadable response.")
+
+        when (json.optString("status")) {
+            "tunnel", "redirect" -> {
+                val mediaUrl = normalizeLinkTubeMediaUrl(json.optString("url"))
+                    ?: return LinkTubeRemoteResolveResult.Failed("The resolver did not return a valid media URL.")
+                val fileName = safeLinkTubeFileName(json.optString("filename"), "linktube_video.mp4")
+                LinkTubeRemoteResolveResult.Ready(
+                    listOf(
+                        LinkTubeMediaCandidate(
+                            url = mediaUrl,
+                            mimeType = mimeTypeForLinkTubeFile(fileName),
+                            displayName = fileName
+                        )
+                    )
+                )
+            }
+            "picker" -> {
+                val picker = json.optJSONArray("picker")
+                    ?: return LinkTubeRemoteResolveResult.Failed("The resolver returned no downloadable options.")
+                val media = buildList {
+                    for (index in 0 until picker.length()) {
+                        val item = picker.optJSONObject(index) ?: continue
+                        if (item.optString("type") != "video") continue
+                        val mediaUrl = normalizeLinkTubeMediaUrl(item.optString("url")) ?: continue
+                        val fallbackName = "linktube_video_" + (index + 1) + ".mp4"
+                        val fileName = safeLinkTubeFileName(
+                            android.net.Uri.parse(mediaUrl).lastPathSegment.orEmpty(),
+                            fallbackName
+                        )
+                        add(
+                            LinkTubeMediaCandidate(
+                                url = mediaUrl,
+                                mimeType = mimeTypeForLinkTubeFile(fileName),
+                                displayName = fileName
+                            )
+                        )
+                    }
+                }
+                if (media.isEmpty()) LinkTubeRemoteResolveResult.Failed("The resolver returned no video options.")
+                else LinkTubeRemoteResolveResult.Ready(media)
+            }
+            "local-processing" ->
+                LinkTubeRemoteResolveResult.Failed("This result requires local media processing, which is not enabled.")
+            "error" -> {
+                val code = json.optJSONObject("error")?.optString("code").orEmpty()
+                LinkTubeRemoteResolveResult.Failed(
+                    if (code.isBlank()) "The remote resolver could not process this link."
+                    else "The remote resolver could not process this link (" + code + ")."
+                )
+            }
+            else -> LinkTubeRemoteResolveResult.Failed("The resolver returned an unsupported response.")
+        }
+    } catch (_: java.net.SocketTimeoutException) {
+        LinkTubeRemoteResolveResult.Failed("The remote resolver timed out. Try again.")
+    } catch (error: Exception) {
+        LinkTubeRemoteResolveResult.Failed(
+            error.message?.take(160) ?: "Could not contact the remote resolver."
+        )
+    } finally {
+        connection.disconnect()
+    }
+}
+
+private fun safeLinkTubeFileName(raw: String, fallback: String): String {
+    val name = raw.substringAfterLast('/').substringAfterLast('\\')
+        .replace(Regex("[^A-Za-z0-9._-]"), "_")
+        .trim('.', '_')
+        .take(100)
+    return name.takeIf { it.contains('.') && it.length > 4 } ?: fallback
+}
+
+private fun mimeTypeForLinkTubeFile(fileName: String): String =
+    when (fileName.substringAfterLast('.', "").lowercase(Locale.ROOT)) {
+        "webm" -> "video/webm"
+        "mov" -> "video/quicktime"
+        "m4v" -> "video/x-m4v"
+        "3gp" -> "video/3gpp"
+        "mp3" -> "audio/mpeg"
+        "m4a" -> "audio/mp4"
+        "aac" -> "audio/aac"
+        "ogg" -> "audio/ogg"
+        "flac" -> "audio/flac"
+        else -> "video/mp4"
+    }
+
 /**
- * Finds direct media files exposed by public webpages, HTML5 players, metadata,
- * and normal browser download links. It never decrypts DRM, extracts protected
- * platform streams, or bypasses access controls.
+ * Resolves supported public links through a Cobalt-compatible remote API and
+ * downloads the returned media URL. Direct accessible media remains a fallback.
+ * It does not decrypt DRM, access private content, or bypass access controls.
  */
 @Composable
 internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+    val downloaderPreferences = remember(context) {
+        context.getSharedPreferences("linktube_downloader", Context.MODE_PRIVATE)
+    }
+    var resolverApiUrl by remember {
+        mutableStateOf(
+            downloaderPreferences.getString("resolver_api_url", DEFAULT_LINKTUBE_RESOLVER_URL)
+                ?: DEFAULT_LINKTUBE_RESOLVER_URL
+        )
+    }
+    var resolverSettingsVisible by remember { mutableStateOf(false) }
     var address by remember { mutableStateOf("") }
     var pageStatus by remember { mutableStateOf("Paste a link or browse a website. Downloadable media appears here automatically.") }
     var working by remember { mutableStateOf(false) }
@@ -384,16 +540,11 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
         candidates.clear()
         probingUrls.clear()
         selectedUrl = null
-        when (val route = LinkTubeMediaExtractionEngine.default.route(normalized)) {
+        val route = LinkTubeMediaExtractionEngine.default.route(normalized)
+        when (route) {
             is LinkTubeExtractionPlan.Invalid -> {
                 autoStartAfterDetection = false
                 pageStatus = route.reason
-                return
-            }
-            is LinkTubeExtractionPlan.OfficialPlatformDownload -> {
-                autoStartAfterDetection = false
-                pageStatus = route.message
-                browser.loadUrl(route.normalizedUrl)
                 return
             }
             is LinkTubeExtractionPlan.ProtectedTransport -> {
@@ -401,27 +552,49 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
                 pageStatus = route.message
                 return
             }
-            is LinkTubeExtractionPlan.AdaptiveStream -> {
-                autoStartAfterDetection = false
-                pageStatus = route.message
-                return
-            }
-            is LinkTubeExtractionPlan.DirectMediaFile,
-            is LinkTubeExtractionPlan.WebPage -> Unit
+            else -> Unit
         }
+
         working = true
-        pageStatus = "Opening link and checking available media…"
+        pageStatus = "Sending link to remote resolver…"
         scope.launch {
-            val requestHeaders = headersForUrl(normalized)
-            val candidate = withContext(Dispatchers.IO) {
-                probeDirectMediaUrl(normalized, requestHeaders)
+            val remoteResult = withContext(Dispatchers.IO) {
+                resolveLinkTubeRemote(normalized, resolverApiUrl)
             }
             working = false
-            if (candidate != null) {
-                acceptDetectedCandidate(candidate)
-            } else {
-                pageStatus = "Opening the page. LinkTube will detect media it can access automatically…"
-                browser.loadUrl(normalized)
+
+            when (remoteResult) {
+                is LinkTubeRemoteResolveResult.Ready -> {
+                    val resolved = remoteResult.media
+                    if (resolved.size == 1) {
+                        acceptDetectedCandidate(resolved.first())
+                    } else {
+                        autoStartAfterDetection = false
+                        resolved.forEach(::addCandidate)
+                        pageStatus = "The server found " + resolved.size + " videos. Select the one to download."
+                    }
+                }
+                is LinkTubeRemoteResolveResult.Failed -> {
+                    // Keep ordinary direct-file downloads working when the resolver does not support a page.
+                    if (route is LinkTubeExtractionPlan.DirectMediaFile ||
+                        route is LinkTubeExtractionPlan.WebPage
+                    ) {
+                        val requestHeaders = headersForUrl(normalized)
+                        val candidate = withContext(Dispatchers.IO) {
+                            probeDirectMediaUrl(normalized, requestHeaders)
+                        }
+                        if (candidate != null) {
+                            acceptDetectedCandidate(candidate)
+                        } else {
+                            autoStartAfterDetection = false
+                            pageStatus = remoteResult.message + " Opening the page for accessible media instead…"
+                            browser.loadUrl(normalized)
+                        }
+                    } else {
+                        autoStartAfterDetection = false
+                        pageStatus = remoteResult.message
+                    }
+                }
             }
         }
     }
@@ -628,7 +801,60 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
                         contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 8.dp, vertical = 11.dp),
                         colors = ButtonDefaults.buttonColors(containerColor = downloadRed, contentColor = Color.White)
                     ) {
-                        Text(if (working) "OPENING…" else "OPEN LINK  →", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                        Text(if (working) "RESOLVING…" else "OPEN LINK  →", fontSize = 11.sp, fontWeight = FontWeight.ExtraBold, maxLines = 1)
+                    }
+                }
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.End
+                ) {
+                    androidx.compose.material3.TextButton(
+                        onClick = { resolverSettingsVisible = !resolverSettingsVisible }
+                    ) {
+                        Text(
+                            if (resolverSettingsVisible) "HIDE RESOLVER SETTINGS" else "RESOLVER SETTINGS",
+                            color = secondaryText,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+                if (resolverSettingsVisible) {
+                    OutlinedTextField(
+                        value = resolverApiUrl,
+                        onValueChange = { resolverApiUrl = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                        label = { Text("Cobalt-compatible API URL", color = secondaryText) },
+                        placeholder = { Text("https://your-authorized-instance/", color = secondaryText) },
+                        colors = androidx.compose.material3.OutlinedTextFieldDefaults.colors(
+                            focusedTextColor = primaryText,
+                            unfocusedTextColor = primaryText,
+                            focusedBorderColor = Color(0xFFE45A55),
+                            unfocusedBorderColor = panelBorder,
+                            cursorColor = Color(0xFFFF6B61),
+                            focusedLabelColor = Color(0xFFFF6B61),
+                            unfocusedLabelColor = secondaryText
+                        )
+                    )
+                    OutlinedButton(
+                        onClick = {
+                            val valid = normalizeLinkTubeMediaUrl(resolverApiUrl)
+                            if (valid != null && valid.startsWith("https://", true)) {
+                                resolverApiUrl = if (valid.endsWith("/")) valid else "$valid/"
+                                downloaderPreferences.edit().putString("resolver_api_url", resolverApiUrl).apply()
+                                pageStatus = "Resolver address saved."
+                                resolverSettingsVisible = false
+                            } else {
+                                pageStatus = "Enter a valid HTTPS resolver address."
+                            }
+                        },
+                        modifier = Modifier.align(Alignment.End),
+                        shape = RoundedCornerShape(9.dp),
+                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 12.dp, vertical = 5.dp),
+                        colors = ButtonDefaults.outlinedButtonColors(contentColor = primaryText)
+                    ) {
+                        Text("SAVE API", fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
