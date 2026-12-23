@@ -1,6 +1,7 @@
 package com.zgene.linktube
 
 import android.content.Context
+import java.io.File
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -71,6 +72,7 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -84,6 +86,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.font.FontWeight
@@ -95,7 +98,9 @@ import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.storage.storage
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.JsonNull
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
@@ -792,6 +797,13 @@ internal fun LinkTubeCreatorUniverseScreen(
     totalViews: Long? = profile.totalViews
 ) {
     val context = LocalContext.current
+    var bannerAssetsReady by remember(profile.id) { mutableStateOf(false) }
+    LaunchedEffect(profile.id) {
+        bannerAssetsReady = runCatching {
+            LinkTubeProfileBannerAssetStore.ensureGenerated(context)
+            true
+        }.getOrDefault(false)
+    }
     val bannerPreferences = remember(profile.id) {
         context.getSharedPreferences("linktube_profile_banners", 0)
     }
@@ -854,7 +866,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                                         if (selectedBanner == bannerIndex) UniverseBlue else LinkTubeAppTheme.outline
                                     )
                                 ) {
-                                    ProfileBannerSwatch(bannerIndex, premiumBannerPhase)
+                                    ProfileBannerSwatch(bannerIndex, premiumBannerPhase, bannerAssetsReady)
                                 }
                             }
                         }
@@ -889,11 +901,12 @@ internal fun LinkTubeCreatorUniverseScreen(
             }
 
             Box(
-                Modifier.fillMaxWidth().height(106.dp).clip(RoundedCornerShape(17.dp))
+                Modifier.fillMaxWidth().height(126.dp).clip(RoundedCornerShape(18.dp))
             ) {
                 ProfileBannerArtwork(
                     index = selectedBanner,
                     phase = if (selectedBanner >= 5) premiumBannerPhase else 0f,
+                    ready = bannerAssetsReady,
                     modifier = Modifier.fillMaxSize()
                 )
                 Surface(
@@ -950,6 +963,36 @@ internal fun LinkTubeCreatorUniverseScreen(
                 ) {
                     Box(contentAlignment = Alignment.Center) {
                         Icon(Icons.Filled.Share, "Share profile", tint = UniverseRed, modifier = Modifier.size(18.dp))
+                    }
+                }
+            }
+
+            Surface(
+                modifier = Modifier.fillMaxWidth(),
+                color = LinkTubeAppTheme.surfaceElevated,
+                shape = RoundedCornerShape(16.dp),
+                border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 13.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(publishedVideos.size.toString(), color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("VIDEOS", color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(Modifier.width(1.dp).height(34.dp).background(LinkTubeAppTheme.outline))
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(publishedShorts.size.toString(), color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("SHORTS", color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Box(Modifier.width(1.dp).height(34.dp).background(LinkTubeAppTheme.outline))
+                    Column(Modifier.weight(1f), horizontalAlignment = Alignment.CenterHorizontally) {
+                        Text(
+                            totalViews?.takeIf { it >= 0 }?.let { String.format("%,d", it) } ?: "—",
+                            color = UniverseInk, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold
+                        )
+                        Text("TOTAL VIEWS", color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -1183,10 +1226,41 @@ internal fun LinkTubeCreatorUniverseScreen(
 }
 
 @Composable
-private fun ProfileBannerSwatch(index: Int, phase: Float) {
+private fun ProfileBannerArtwork(
+    index: Int,
+    phase: Float,
+    ready: Boolean,
+    modifier: Modifier = Modifier.fillMaxSize()
+) {
+    val context = LocalContext.current
+    val bannerFile = remember(context, index) {
+        LinkTubeProfileBannerAssetStore.bannerFile(context, index)
+    }
+    if (ready && bannerFile.isFile) {
+        AsyncImage(
+            model = bannerFile,
+            contentDescription = "Profile banner ${index + 1}",
+            modifier = modifier.graphicsLayer {
+                if (index >= 5) {
+                    val zoom = 1.025f + phase * 0.012f
+                    scaleX = zoom
+                    scaleY = zoom
+                    translationX = (phase - 0.5f) * 7.dp.toPx()
+                }
+            },
+            contentScale = ContentScale.Crop
+        )
+    } else {
+        ProfileBannerFallbackArtwork(index, phase, modifier)
+    }
+}
+
+@Composable
+private fun ProfileBannerSwatch(index: Int, phase: Float, ready: Boolean) {
     ProfileBannerArtwork(
         index = index,
         phase = if (index >= 5) phase else 0f,
+        ready = ready,
         modifier = Modifier.fillMaxSize()
     )
 }
@@ -1196,7 +1270,7 @@ private fun ProfileBannerSwatch(index: Int, phase: Float) {
  * provide fifty distinct choices without adding a logo, text, badge, or centre icon.
  */
 @Composable
-private fun ProfileBannerArtwork(
+private fun ProfileBannerFallbackArtwork(
     index: Int,
     phase: Float,
     modifier: Modifier = Modifier.fillMaxSize()
