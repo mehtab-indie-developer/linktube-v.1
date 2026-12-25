@@ -228,7 +228,7 @@ internal object LinkTubeProfileStore {
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
                     description = item.stringValue("description"),
-                    creatorId = creatorId
+                    creatorId = creatorId.takeIf { creatorNames.containsKey(it) }
                 )
             }
     }
