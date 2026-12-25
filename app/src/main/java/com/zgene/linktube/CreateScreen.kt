@@ -138,6 +138,7 @@ internal fun LinkTubeCreateScreen(
     var featuredPlatform by remember { mutableStateOf("YouTube") }
     var featuredUrl by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
+    var videoCategory by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var showFollowLinks by remember { mutableStateOf(true) }
     var guidelinesAccepted by remember { mutableStateOf(false) }
@@ -213,6 +214,7 @@ internal fun LinkTubeCreateScreen(
                     client = activeClient,
                     creatorId = activeUserId,
                     contentType = contentType,
+                    category = videoCategory,
                     title = title.trim(),
                     description = description.trim(),
                     sourcePlatform = sourcePlatform,
@@ -315,7 +317,26 @@ internal fun LinkTubeCreateScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(13.dp)
                             )
-                            Spacer(Modifier.height(9.dp))
+                            Spacer(Modifier.height(12.dp))
+                            Text(
+                                "Video category",
+                                color = CreateInk,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Text(
+                                "Choose the main topic so people can find your video.",
+                                color = CreateMuted,
+                                fontSize = 10.sp
+                            )
+                            UploadCategorySelector(
+                                selected = videoCategory,
+                                onSelect = {
+                                    videoCategory = it
+                                    validationMessage = ""
+                                }
+                            )
+                            Spacer(Modifier.height(12.dp))
                             OutlinedTextField(
                                 value = description,
                                 onValueChange = { next ->
@@ -542,6 +563,8 @@ internal fun LinkTubeCreateScreen(
                                     } else {
                                         "Paste a valid YouTube video link."
                                     }
+                                } else if (videoCategory !in LINKTUBE_VIDEO_CATEGORIES) {
+                                    validationMessage = "Select a video category before publishing."
                                 } else if (!playbackVerified) {
                                     validationMessage = "Complete the 30-second video review first."
                                 } else if (!guidelinesAccepted) {
@@ -552,6 +575,7 @@ internal fun LinkTubeCreateScreen(
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
                             enabled = title.isNotBlank() && descriptionLines <= 50 &&
+                                videoCategory in LINKTUBE_VIDEO_CATEGORIES &&
                                 sourceValid && featuredValid && playbackVerified &&
                                 guidelinesAccepted && isLoggedIn && !savingSubmission,
                             shape = RoundedCornerShape(14.dp),
@@ -998,6 +1022,49 @@ private fun VideoReviewDialog(
                     ) {
                         Text(if (verifiedSeconds >= 30) "Verification complete" else "Continue watching")
                     }
+                }
+            }
+        }
+    }
+}
+
+
+@Composable
+private fun UploadCategorySelector(
+    selected: String,
+    onSelect: (String) -> Unit
+) {
+    Column(verticalArrangement = Arrangement.spacedBy(7.dp)) {
+        LINKTUBE_VIDEO_CATEGORIES.chunked(3).forEach { categoryRow ->
+            Row(horizontalArrangement = Arrangement.spacedBy(7.dp)) {
+                categoryRow.forEach { category ->
+                    val active = selected == category
+                    Surface(
+                        modifier = Modifier
+                            .weight(1f)
+                            .clickable { onSelect(category) },
+                        shape = RoundedCornerShape(11.dp),
+                        color = if (active) Color(0xFFE8EEFF) else Color(0xFFF1F3F7)
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 4.dp, vertical = 10.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                category,
+                                color = if (active) CreateBlue else CreateInk,
+                                fontSize = 10.sp,
+                                fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Medium,
+                                textAlign = TextAlign.Center,
+                                maxLines = 1
+                            )
+                        }
+                    }
+                }
+                repeat(3 - categoryRow.size) {
+                    Spacer(Modifier.weight(1f))
                 }
             }
         }
