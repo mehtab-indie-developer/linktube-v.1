@@ -308,7 +308,7 @@ internal fun LinkTubeSubscriptionsScreen(
                                         )
                                     }
                                     Text(
-                                        cleanLinkTubeContentTitle(video.title),
+                                        video.title.trim().ifBlank { "YouTube video" },
                                         color = ink,
                                         fontSize = 13.sp,
                                         fontWeight = FontWeight.ExtraBold,
