@@ -283,7 +283,8 @@ internal data class DemoVideo(
     val downloadUrl: String? = null,
     val aspectRatio: Float = videoAspectRatioHint(contentUrl),
     val contentCodeOverride: String? = null,
-    val description: String = ""
+    val description: String = "",
+    val creatorId: String? = null
 ) {
     val contentCode: String get() = contentCodeOverride ?: ("LT-VID-" + id.toString().padStart(8, '0'))
     val isShortForm: Boolean get() = isNonLandscapeAspectRatio(aspectRatio)
@@ -646,6 +647,16 @@ private fun LinkTubeRoot() {
         }
     }
     val subscribedCreators = remember { mutableStateListOf<String>() }
+    var subscriptionCreators by remember { mutableStateOf<List<LinkTubeSubscriptionCreator>>(emptyList()) }
+    var subscriptionFeed by remember { mutableStateOf<List<DemoVideo>>(emptyList()) }
+    var subscriptionsLoading by remember { mutableStateOf(false) }
+    var subscriptionsError by remember { mutableStateOf<String?>(null) }
+    var subscriptionActionCreatorId by remember { mutableStateOf<String?>(null) }
+    var selectedPublicCreatorId by remember { mutableStateOf<String?>(null) }
+    var publicCreatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
+    var publicCreatorLoading by remember { mutableStateOf(false) }
+    var publicCreatorError by remember { mutableStateOf<String?>(null) }
+    var publicCreatorReturnTab by remember { mutableStateOf("Subscriptions") }
     var showIntro by remember { mutableStateOf(true) }
         var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
@@ -760,6 +771,111 @@ private fun LinkTubeRoot() {
             showAccountDialog = true
         }
     }
+    suspend fun reloadSubscriptions(userId: String) {
+        val snapshot = LinkTubeSubscriptionStore.load(LinkTubeAuth.client, userId)
+        subscribedCreators.clear()
+        subscribedCreators.addAll(snapshot.creatorIds)
+        subscriptionCreators = snapshot.creators
+        subscriptionFeed = snapshot.videos
+        subscriptionsError = null
+    }
+
+    val toggleCreatorSubscription: (String) -> Unit = { creatorId ->
+        val subscriberId = signedInUser?.id
+        when {
+            subscriberId == null -> {
+                Toast.makeText(context, "Sign in to subscribe to creators.", Toast.LENGTH_SHORT).show()
+                openProfile()
+            }
+            creatorId == subscriberId -> {
+                Toast.makeText(context, "You cannot subscribe to your own channel.", Toast.LENGTH_SHORT).show()
+            }
+            subscriptionActionCreatorId != null -> Unit
+            else -> scope.launch {
+                subscriptionActionCreatorId = creatorId
+                try {
+                    if (subscribedCreators.contains(creatorId)) {
+                        LinkTubeSubscriptionStore.unsubscribe(LinkTubeAuth.client, subscriberId, creatorId)
+                        subscribedCreators.remove(creatorId)
+                        Toast.makeText(context, "Unsubscribed", Toast.LENGTH_SHORT).show()
+                    } else {
+                        LinkTubeSubscriptionStore.subscribe(LinkTubeAuth.client, subscriberId, creatorId)
+                        if (!subscribedCreators.contains(creatorId)) subscribedCreators.add(creatorId)
+                        Toast.makeText(context, "Subscribed", Toast.LENGTH_SHORT).show()
+                    }
+                    if (activeTab == "Subscriptions") reloadSubscriptions(subscriberId)
+                } catch (error: Exception) {
+                    subscriptionsError = error.message?.take(220) ?: "Could not update your subscription."
+                    runCatching {
+                        subscribedCreators.clear()
+                        subscribedCreators.addAll(
+                            LinkTubeSubscriptionStore.loadCreatorIds(LinkTubeAuth.client, subscriberId)
+                        )
+                    }
+                    Toast.makeText(
+                        context,
+                        subscriptionsError ?: "Could not update your subscription.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } finally {
+                    subscriptionActionCreatorId = null
+                }
+            }
+        }
+    }
+
+    val refreshSubscriptions: () -> Unit = {
+        val userId = signedInUser?.id
+        if (userId != null && !subscriptionsLoading) {
+            scope.launch {
+                subscriptionsLoading = true
+                subscriptionsError = null
+                try {
+                    reloadSubscriptions(userId)
+                } catch (error: Exception) {
+                    subscriptionsError = error.message?.take(220) ?: "Could not load subscriptions."
+                } finally {
+                    subscriptionsLoading = false
+                }
+            }
+        }
+    }
+
+    val openPublicCreatorProfile: (String) -> Unit = { creatorId ->
+        if (signedInUser == null) {
+            Toast.makeText(context, "Sign in to open creator profiles.", Toast.LENGTH_SHORT).show()
+            openProfile()
+        } else {
+            val continueToProfile = {
+                publicCreatorReturnTab = activeTab
+                selectedPublicCreatorId = creatorId
+                publicCreatorBundle = LinkTubeProfileBundle()
+                publicCreatorError = null
+                publicCreatorLoading = true
+                activeTab = "Creator Profile"
+                scope.launch {
+                    try {
+                        val loaded = LinkTubeProfileStore.load(LinkTubeAuth.client, creatorId)
+                        publicCreatorBundle = loaded
+                        if (loaded.profile == null) {
+                            publicCreatorError = "This creator profile is not publicly available."
+                        }
+                    } catch (error: Exception) {
+                        publicCreatorError = error.message?.take(240) ?: "Could not load this creator profile."
+                    } finally {
+                        publicCreatorLoading = false
+                    }
+                }
+            }
+            val activity = linkTubeActivity
+            if (activity != null) {
+                LinkTubeAds.showInterstitialForProfile(activity, continueToProfile)
+            } else {
+                continueToProfile()
+            }
+        }
+    }
+
     suspend fun reloadVideoCollections(userId: String) {
         savedWatchLater = LinkTubeVideoSaveStore.loadWatchLater(LinkTubeAuth.client, userId)
         cloudPlaylists = LinkTubeVideoSaveStore.loadPlaylists(LinkTubeAuth.client, userId)
@@ -1089,6 +1205,40 @@ private fun LinkTubeRoot() {
         }
     }
 
+    LaunchedEffect(signedInUser?.id) {
+        val userId = signedInUser?.id
+        if (userId == null) {
+            subscribedCreators.clear()
+            subscriptionCreators = emptyList()
+            subscriptionFeed = emptyList()
+            subscriptionsError = null
+        } else {
+            runCatching {
+                subscribedCreators.clear()
+                subscribedCreators.addAll(
+                    LinkTubeSubscriptionStore.loadCreatorIds(LinkTubeAuth.client, userId)
+                )
+            }.onFailure {
+                subscriptionsError = it.message?.take(220) ?: "Could not load subscription status."
+            }
+        }
+    }
+
+    LaunchedEffect(activeTab, signedInUser?.id) {
+        val userId = signedInUser?.id
+        if (activeTab == "Subscriptions" && userId != null) {
+            subscriptionsLoading = true
+            subscriptionsError = null
+            try {
+                reloadSubscriptions(userId)
+            } catch (error: Exception) {
+                subscriptionsError = error.message?.take(220) ?: "Could not load subscriptions."
+            } finally {
+                subscriptionsLoading = false
+            }
+        }
+    }
+
     LaunchedEffect(online, activeTab, LinkTubeAuth.isConfigured) {
         if (online && LinkTubeAuth.isConfigured && activeTab == "Home") {
             runCatching {
@@ -1103,13 +1253,14 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Downloads") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Downloads") {
         when {
             browserPlatform != null -> {
                 browserPlatform = null
                 activeTab = browserReturnTab
             }
             activeTab == "Features" -> activeTab = "Profile"
+            activeTab == "Creator Profile" -> activeTab = publicCreatorReturnTab
             activeTab == "Profile Setup" -> activeTab = "Home"
             activeTab == "Profile Edit" -> activeTab = "Profile"
             activeTab == "Shop Editor" -> activeTab = "Profile"
@@ -1294,8 +1445,11 @@ private fun LinkTubeRoot() {
                         LinkTubeWatchPage(
                             video = watchVideo,
                             autoPlaySelectedVideo = autoPlaySelectedWatchVideo,
-                            creatorVideos = creatorVideosFor(watchVideo, videoItems),
-                            otherVideos = videoItems.filter {
+                            creatorVideos = creatorVideosFor(
+                                watchVideo,
+                                (videoItems + publicCreatorFeed + subscriptionFeed).distinctBy { it.contentCode }
+                            ),
+                            otherVideos = (videoItems + publicCreatorFeed + subscriptionFeed).filter {
                                 it.id != watchVideo.id &&
                                     it.creator != watchVideo.creator &&
                                     !it.isShortForm &&
@@ -1401,6 +1555,13 @@ private fun LinkTubeRoot() {
                                 } else {
                                     continueToNextVideo()
                                 }
+                            },
+                            showSubscribeButton = watchVideo.creatorId != null &&
+                                watchVideo.creatorId != signedInUser?.id,
+                            isSubscribed = watchVideo.creatorId?.let { subscribedCreators.contains(it) } == true,
+                            subscriptionBusy = watchVideo.creatorId == subscriptionActionCreatorId,
+                            onToggleSubscription = {
+                                watchVideo.creatorId?.let(toggleCreatorSubscription)
                             }
                         )
                     }
@@ -1463,6 +1624,79 @@ private fun LinkTubeRoot() {
                             }
                         }
                     )
+                } else if (activeTab == "Creator Profile") {
+                    val creatorId = selectedPublicCreatorId
+                    val publicProfile = publicCreatorBundle.profile
+                    when {
+                        publicCreatorLoading -> Box(
+                            modifier = Modifier.fillMaxSize().background(PageBackground),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            CircularProgressIndicator(color = LinkBlue)
+                        }
+                        creatorId == null || publicProfile == null -> Column(
+                            modifier = Modifier.fillMaxSize().background(PageBackground).padding(24.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.Center
+                        ) {
+                            Text(
+                                publicCreatorError ?: "Creator profile unavailable.",
+                                color = Ink,
+                                fontSize = 13.sp,
+                                textAlign = TextAlign.Center
+                            )
+                            Spacer(Modifier.height(12.dp))
+                            Button(
+                                onClick = { activeTab = publicCreatorReturnTab },
+                                colors = ButtonDefaults.buttonColors(containerColor = LinkBlue)
+                            ) { Text("Back", color = Color.White) }
+                        }
+                        else -> LinkTubeCreatorUniverseScreen(
+                            profile = publicProfile,
+                            links = publicCreatorBundle.links,
+                            modules = publicCreatorBundle.modules,
+                            products = publicCreatorBundle.products,
+                            publishedVideos = publicCreatorBundle.publishedVideos,
+                            publishedShorts = publicCreatorBundle.publishedShorts,
+                            availablePlatforms = availablePlatforms,
+                            onPlatformClick = openPlatform,
+                            onOpenVideo = { video ->
+                                playlistQueueIds = emptyList()
+                                playlistQueueIndex = -1
+                                autoPlaySelectedWatchVideo = false
+                                watchReturnTab = "Creator Profile"
+                                selectedWatchVideo = video
+                                activeTab = "Watch"
+                            },
+                            onBack = { activeTab = publicCreatorReturnTab },
+                            onEditProfile = {},
+                            onAddProduct = {},
+                            onOpenProduct = { url ->
+                                runCatching {
+                                    context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                                }.onFailure {
+                                    publicCreatorError = it.message?.take(220) ?: "Could not open this link."
+                                }
+                            },
+                            onShareProfile = {
+                                val shareTarget = publicProfile.websiteUrl
+                                    ?: publicCreatorBundle.links.firstOrNull { it.isVisible && it.platform == "YouTube" }?.url
+                                val shareText = buildString {
+                                    append("Find ${publicProfile.channelName} on LinkTube")
+                                    if (!shareTarget.isNullOrBlank()) append("\n").append(shareTarget)
+                                }
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(Intent.EXTRA_TEXT, shareText)
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share profile"))
+                            },
+                            isOwnProfile = false,
+                            isSubscribed = subscribedCreators.contains(creatorId),
+                            subscriptionBusy = subscriptionActionCreatorId == creatorId,
+                            onToggleSubscription = { toggleCreatorSubscription(creatorId) }
+                        )
+                    }
                 } else if (activeTab == "Profile") {
                     val accountUser = signedInUser
                     val profile = creatorBundle.profile ?: accountUser?.let { user ->
@@ -1725,7 +1959,29 @@ private fun LinkTubeRoot() {
                             }
                             "Downloads" -> LinkTubeDownloaderScreen(onBack = { activeTab = "Home" })
                             "Create" -> SectionPage("Create", "Share a video link or upload your own content.")
-                            "Subscriptions" -> SectionPage("Subscriptions", "Videos and updates from creators you follow.")
+                            "Subscriptions" -> {
+                                if (signedInUser == null) {
+                                    UniverseAuthRequired(onBack = { openProfile() })
+                                } else {
+                                    LinkTubeSubscriptionsScreen(
+                                        creators = subscriptionCreators,
+                                        videos = subscriptionFeed,
+                                        loading = subscriptionsLoading,
+                                        error = subscriptionsError,
+                                        onBack = { activeTab = "Home" },
+                                        onRefresh = refreshSubscriptions,
+                                        onOpenCreator = openPublicCreatorProfile,
+                                        onOpenVideo = { video ->
+                                            playlistQueueIds = emptyList()
+                                            playlistQueueIndex = -1
+                                            autoPlaySelectedWatchVideo = false
+                                            watchReturnTab = "Subscriptions"
+                                            selectedWatchVideo = video
+                                            activeTab = "Watch"
+                                        }
+                                    )
+                                }
+                            }
                             "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
                             "Open" -> LinkTubeOpenToolsScreen()
                             "Settings" -> LinkTubeSettingsScreen(onBack = { activeTab = "Home" })
@@ -2658,7 +2914,11 @@ private fun LinkTubeWatchPage(
     canGoToPrevious: Boolean = false,
     canGoToNext: Boolean = false,
     onPreviousVideo: () -> Unit = {},
-    onNextVideo: () -> Unit = {}
+    onNextVideo: () -> Unit = {},
+    showSubscribeButton: Boolean = false,
+    isSubscribed: Boolean = false,
+    subscriptionBusy: Boolean = false,
+    onToggleSubscription: () -> Unit = {}
 ) {
     val displayTitle = cleanLinkTubeContentTitle(video.title)
     val displayViews = cleanLinkTubeMetadata(video.views)
@@ -2832,6 +3092,32 @@ private fun LinkTubeWatchPage(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text("Creator channel", color = Muted, fontSize = 9.sp)
+                    if (showSubscribeButton) {
+                        Surface(
+                            modifier = Modifier.padding(top = 4.dp)
+                                .height(26.dp)
+                                .clickable(enabled = !subscriptionBusy, onClick = onToggleSubscription),
+                            shape = RoundedCornerShape(30.dp),
+                            color = if (isSubscribed) LinkTubeAppTheme.surfaceMuted else LinkBlue,
+                            border = if (isSubscribed) androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline) else null
+                        ) {
+                            Box(
+                                modifier = Modifier.padding(horizontal = 11.dp),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Text(
+                                    when {
+                                        subscriptionBusy -> "Please wait"
+                                        isSubscribed -> "Subscribed"
+                                        else -> "Subscribe"
+                                    },
+                                    color = if (isSubscribed) Ink else Color.White,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+                    }
                 }
                 if (creatorPlatformLinks.isNotEmpty()) {
                     Row(
