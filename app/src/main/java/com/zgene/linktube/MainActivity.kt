@@ -1484,7 +1484,9 @@ private fun LinkTubeRoot() {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
                     } else {
                         LinkTubeCreatorUniverseScreen(
-                            profile = profile,
+                            profile = profile.copy(
+                                avatarUrl = accountUser?.metadataString("avatar_url", "picture")
+                            ),
                             links = creatorBundle.links,
                             modules = creatorBundle.modules,
                             products = creatorBundle.products,
@@ -1537,8 +1539,7 @@ private fun LinkTubeRoot() {
                         creatorId = signedInUser?.id,
                         creatorChannelName = creatorBundle.profile?.channelName
                             ?: signedInUser?.metadataString("full_name", "name").orEmpty(),
-                        creatorAvatarUrl = creatorBundle.profile?.avatarUrl
-                            ?: signedInUser?.metadataString("avatar_url", "picture").orEmpty(),
+                        creatorAvatarUrl = signedInUser?.metadataString("avatar_url", "picture").orEmpty(),
                         onBack = { activeTab = "Home" },
                         onPublished = {
                             val publishedByUserId = signedInUser?.id
@@ -1577,8 +1578,7 @@ private fun LinkTubeRoot() {
                             onSearch = { activeTab = "Search";  },
                             onNotifications = { activeTab = "Notifications" },
                             onProfile = openProfile,
-                            profileAvatarUrl = creatorBundle.profile?.avatarUrl
-                                ?: signedInUser?.metadataString("avatar_url", "picture"),
+                            profileAvatarUrl = signedInUser?.metadataString("avatar_url", "picture"),
                             onMenu = {
                                 if (activeTab == "Shorts") {
                                     activeTab = "Home"
