@@ -93,9 +93,11 @@ import coil.compose.AsyncImage
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.postgrest
 import io.github.jan.supabase.storage.storage
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonNull
+import kotlinx.serialization.json.JsonArray
 import kotlinx.serialization.json.JsonObject
 import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.booleanOrNull
@@ -188,6 +190,22 @@ internal object LinkTubeProfileStore {
                     .ifBlank { "LinkTube Creator" }
             }
 
+        // Google keeps each creator's profile photo in Supabase Auth provider metadata.
+        // Read only the Google-hosted photo URL for completed public creators. Nothing is
+        // copied into LinkTube's profile table or Storage, and failed lookups don't block feed loading.
+        val creatorAvatars = runCatching {
+            creatorNames.keys.toList().chunked(100).flatMap { batch ->
+                client.postgrest.rpc(
+                    function = "get_public_creator_google_avatars",
+                    parameters = buildJsonObject {
+                        put("p_creator_ids", JsonArray(batch.map { JsonPrimitive(it) }))
+                    }
+                ).decodeList<JsonObject>()
+            }.associate { row ->
+                row.stringValue("creator_id") to row.stringValue("google_avatar_url")
+            }
+        }.getOrDefault(emptyMap())
+
         return client.from("creator_content")
             .select { filter { eq("visibility", "public") } }
             .decodeList<JsonObject>()
@@ -228,7 +246,8 @@ internal object LinkTubeProfileStore {
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
                     description = item.stringValue("description"),
-                    creatorId = creatorId.takeIf { creatorNames.containsKey(it) }
+                    creatorId = creatorId.takeIf { creatorNames.containsKey(it) },
+                    googleAvatarUrl = creatorAvatars[creatorId]
                 )
             }
     }
