@@ -1362,7 +1362,7 @@ private fun LinkTubeRoot() {
             bottomBar = {
                 if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass") {
                     LinkTubeNavigation(
-                        selected = activeTab,
+                        selected = if (activeTab == "Creator Profile") publicCreatorReturnTab else activeTab,
                         onSelected = {
                             if (it == "Profile") openProfile()
                             else { activeTab = it;  }
