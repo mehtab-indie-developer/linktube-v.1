@@ -5422,15 +5422,6 @@ private fun LinkTubePassScreen(
     var creatorPassExpanded by remember { mutableStateOf(false) }
 
     val motion = rememberInfiniteTransition(label = "linktube-pass-premium-motion")
-    val badgeScale by motion.animateFloat(
-        initialValue = 0.975f,
-        targetValue = 1.025f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
-            repeatMode = RepeatMode.Reverse
-        ),
-        label = "pass-badge-scale"
-    )
     val sheenPosition by motion.animateFloat(
         initialValue = -0.55f,
         targetValue = 1.55f,
@@ -5628,12 +5619,7 @@ private fun LinkTubePassScreen(
                                     painter = painterResource(id = item.badgeRes),
                                     contentDescription = item.name + " membership badge",
                                     contentScale = ContentScale.Fit,
-                                    modifier = Modifier
-                                        .size(94.dp)
-                                        .graphicsLayer {
-                                            scaleX = badgeScale
-                                            scaleY = badgeScale
-                                        }
+                                    modifier = Modifier.size(94.dp)
                                 )
                                 Column(
                                     modifier = Modifier.weight(1f),
