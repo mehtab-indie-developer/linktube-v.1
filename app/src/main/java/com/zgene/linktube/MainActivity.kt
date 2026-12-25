@@ -1597,7 +1597,8 @@ private fun LinkTubeRoot() {
                             "Home" -> {
                                 LinkTubeCategories(
                                     selected = selectedCategory,
-                                    onSelect = { selectedCategory = it }
+                                    onSelect = { selectedCategory = it },
+                                    additionalCategories = homeVideoItems.map { it.category }
                                 )
                                 val visible = homeVideoItems.filter { video ->
                                     !video.isShortForm && (
@@ -2016,8 +2017,16 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
 }
 
 @Composable
-private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
-    val categories = listOf("All", "Trending", "Platform Tests") + LINKTUBE_VIDEO_CATEGORIES
+private fun LinkTubeCategories(
+    selected: String,
+    onSelect: (String) -> Unit,
+    additionalCategories: List<String>
+) {
+    val categories = (
+        listOf("All", "Trending", "Platform Tests") +
+            LINKTUBE_VIDEO_CATEGORIES +
+            additionalCategories.map { it.trim() }.filter { it.isNotBlank() }
+        ).distinct()
     LazyRow(
         modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
