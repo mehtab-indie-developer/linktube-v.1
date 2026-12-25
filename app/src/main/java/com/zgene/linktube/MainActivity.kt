@@ -624,6 +624,7 @@ private fun LinkTubeRoot() {
     var pendingShortContentCode by remember { mutableStateOf<String?>(null) }
     var pendingVideoContentCode by remember { mutableStateOf<String?>(null) }
     var watchReturnTab by remember { mutableStateOf("Home") }
+    var shortsReturnTab by remember { mutableStateOf("Home") }
 
     LaunchedEffect(shortFeedItems, pendingShortContentCode) {
         val code = pendingShortContentCode ?: return@LaunchedEffect
@@ -1274,7 +1275,7 @@ private fun LinkTubeRoot() {
                 playlistQueueIndex = -1
                 activeTab = watchReturnTab
             }
-            activeTab == "Shorts" -> activeTab = "Home"
+            activeTab == "Shorts" -> activeTab = shortsReturnTab
             activeTab == "Playlists" -> activeTab = "Home"
             activeTab == "Monetization" -> activeTab = "Home"
             activeTab == "LinkTube Pass" -> activeTab = "Home"
@@ -1663,10 +1664,18 @@ private fun LinkTubeRoot() {
                             onOpenVideo = { video ->
                                 playlistQueueIds = emptyList()
                                 playlistQueueIndex = -1
-                                autoPlaySelectedWatchVideo = false
-                                watchReturnTab = "Creator Profile"
-                                selectedWatchVideo = video
-                                activeTab = "Watch"
+                                if (video.isShortForm) {
+                                    if (videoItems.none { it.contentCode == video.contentCode }) {
+                                        videoItems = videoItems + video
+                                    }
+                                    shortsReturnTab = "Creator Profile"
+                                    pendingShortContentCode = video.contentCode
+                                } else {
+                                    autoPlaySelectedWatchVideo = false
+                                    watchReturnTab = "Creator Profile"
+                                    selectedWatchVideo = video
+                                    activeTab = "Watch"
+                                }
                             },
                             onBack = { activeTab = publicCreatorReturnTab },
                             onEditProfile = {},
@@ -1974,10 +1983,18 @@ private fun LinkTubeRoot() {
                                         onOpenVideo = { video ->
                                             playlistQueueIds = emptyList()
                                             playlistQueueIndex = -1
-                                            autoPlaySelectedWatchVideo = false
-                                            watchReturnTab = "Subscriptions"
-                                            selectedWatchVideo = video
-                                            activeTab = "Watch"
+                                            if (video.isShortForm) {
+                                                if (videoItems.none { it.contentCode == video.contentCode }) {
+                                                    videoItems = videoItems + video
+                                                }
+                                                shortsReturnTab = "Subscriptions"
+                                                pendingShortContentCode = video.contentCode
+                                            } else {
+                                                autoPlaySelectedWatchVideo = false
+                                                watchReturnTab = "Subscriptions"
+                                                selectedWatchVideo = video
+                                                activeTab = "Watch"
+                                            }
                                         }
                                     )
                                 }
