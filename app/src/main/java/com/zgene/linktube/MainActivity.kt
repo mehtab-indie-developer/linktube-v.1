@@ -5115,46 +5115,33 @@ private fun LinkTubePassScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedPass by remember { mutableStateOf("advanced") }
+    var selectedPass by remember { mutableStateOf("golden") }
+    var benefitsExpanded by remember { mutableStateOf(false) }
     var creatorPassExpanded by remember { mutableStateOf(false) }
-    val motion = rememberInfiniteTransition()
-    val orbitRotation by motion.animateFloat(
-        initialValue = 0f,
-        targetValue = 360f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 17000, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        )
-    )
-    val sheenPosition by motion.animateFloat(
-        initialValue = -0.3f,
-        targetValue = 1.3f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 5200, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart
-        )
-    )
+
+    val motion = rememberInfiniteTransition(label = "linktube-pass-badges")
     val badgeScale by motion.animateFloat(
-        initialValue = 0.975f,
-        targetValue = 1.025f,
+        initialValue = 0.985f,
+        targetValue = 1.015f,
         animationSpec = infiniteRepeatable(
-            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            animation = tween(durationMillis = 2800, easing = FastOutSlowInEasing),
             repeatMode = RepeatMode.Reverse
-        )
+        ),
+        label = "pass-badge-float"
     )
 
     val plans = remember {
         listOf(
             LinkTubePassPlan(
-                id = "creator",
-                name = "CREATOR PASS",
-                role = "CREATOR MEMBERSHIP",
+                id = "black",
+                name = "BLACK PASS",
+                role = "CREATOR BADGE",
                 price = "₹99",
-                introductoryPrice = "₹10 introductory offer",
-                description = "The essential toolkit for creators building their audience.",
-                accent = Color(0xFFB9C4D3),
-                darkAccent = Color(0xFF252D39),
-                badgeRes = R.drawable.linktube_badge_creator,
+                introductoryPrice = "Introductory price ₹10",
+                description = "The essential LinkTube creator membership.",
+                accent = Color(0xFFB9C2CE),
+                darkAccent = Color(0xFF252A32),
+                badgeRes = R.drawable.linktube_pass_black,
                 benefits = listOf(
                     LinkTubePassBenefit("15", "LINK UPLOADS / DAY"),
                     LinkTubePassBenefit("1,000", "PROMOTIONAL IMPRESSIONS / DAY"),
@@ -5165,42 +5152,38 @@ private fun LinkTubePassScreen(
                 )
             ),
             LinkTubePassPlan(
-                id = "advanced",
-                name = "ADVANCED CREATOR PASS",
-                role = "ADVANCED CREATOR MEMBERSHIP",
+                id = "golden",
+                name = "GOLDEN PASS",
+                role = "PREMIUM CREATOR BADGE",
                 price = "₹899",
-                introductoryPrice = "₹499 introductory offer",
-                description = "More publishing capacity, deeper insights and greater reach.",
-                accent = Color(0xFFE0BD78),
-                darkAccent = Color(0xFF3C3020),
-                badgeRes = R.drawable.linktube_badge_advanced_creator,
+                introductoryPrice = "Introductory price ₹499",
+                description = "More publishing capacity, deeper insights and greater creator reach.",
+                accent = Color(0xFFFFC247),
+                darkAccent = Color(0xFF3C2D12),
+                badgeRes = R.drawable.linktube_pass_golden,
                 benefits = listOf(
                     LinkTubePassBenefit("40", "LINK UPLOADS / DAY"),
                     LinkTubePassBenefit("5,000", "PROMOTIONAL IMPRESSIONS / DAY"),
                     LinkTubePassBenefit("30 DAYS", "ANALYTICS HISTORY"),
                     LinkTubePassBenefit("45", "ANIMATED PREMIUM BANNERS"),
                     LinkTubePassBenefit("Advanced", "CREATOR ANALYTICS"),
-                    LinkTubePassBenefit("Included", "ADVANCED CREATOR BADGE")
+                    LinkTubePassBenefit("Included", "GOLDEN CREATOR BADGE")
                 )
             ),
             LinkTubePassPlan(
-                id = "developer",
-                name = "DEVELOPER PASS",
-                role = "DEVELOPER MEMBERSHIP",
+                id = "purple",
+                name = "PURPLE PASS",
+                role = "ORGANIZATION & ADVERTISER BADGE",
                 price = "₹1,999",
                 introductoryPrice = null,
-                description = "Publish your own Android apps and games on LinkTube.",
-                accent = Color(0xFFC5A0EE),
-                darkAccent = Color(0xFF392748),
-                badgeRes = R.drawable.linktube_badge_developer,
+                description = "For organizations and companies. Promote ads to up to 10,000 people per day, with optional additional reach.",
+                accent = Color(0xFF963BFF),
+                darkAccent = Color(0xFF2D124C),
+                badgeRes = R.drawable.linktube_pass_purple,
                 benefits = listOf(
-                    LinkTubePassBenefit("100", "LINK UPLOADS / DAY"),
-                    LinkTubePassBenefit("10,000", "PROMOTIONAL IMPRESSIONS / DAY"),
-                    LinkTubePassBenefit("90 DAYS", "ANALYTICS HISTORY"),
-                    LinkTubePassBenefit("500 MB", "MAXIMUM APP / GAME FILE SIZE"),
-                    LinkTubePassBenefit("Included", "DEVELOPER CENTER ACCESS"),
-                    LinkTubePassBenefit("Included", "GAME PAGE PUBLISHING"),
-                    LinkTubePassBenefit("Included", "DEVELOPER BADGE")
+                    LinkTubePassBenefit("10,000", "AD REACH / DAY"),
+                    LinkTubePassBenefit("Optional", "ADDITIONAL REACH"),
+                    LinkTubePassBenefit("Included", "PURPLE ORGANIZATION BADGE")
                 )
             )
         )
@@ -5219,7 +5202,7 @@ private fun LinkTubePassScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 13.dp, vertical = 10.dp),
+                    .padding(horizontal = 10.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
@@ -5229,38 +5212,10 @@ private fun LinkTubePassScreen(
                         tint = Ink
                     )
                 }
-                Column(
-                    modifier = Modifier.weight(1f).padding(start = 5.dp),
-                    verticalArrangement = Arrangement.spacedBy(2.dp)
-                ) {
-                    Text(
-                        "LINKTUBE PASS",
-                        color = Ink,
-                        fontSize = 15.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp
-                    )
-                    Text(
-                        "MEMBERSHIP COLLECTION",
-                        color = Muted,
-                        fontSize = 8.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = 1.15.sp
-                    )
-                }
-                Surface(
-                    color = LinkRed.copy(alpha = 0.09f),
-                    shape = RoundedCornerShape(8.dp)
-                ) {
-                    Text(
-                        "PASS",
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 7.dp),
-                        color = LinkRed,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.8.sp
-                    )
-                }
+                LinkTubeOfficialLogo(
+                    modifier = Modifier.width(132.dp).height(46.dp)
+                )
+                Spacer(modifier = Modifier.weight(1f))
             }
         }
 
@@ -5268,98 +5223,250 @@ private fun LinkTubePassScreen(
             modifier = Modifier
                 .fillMaxSize()
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 15.dp, vertical = 16.dp),
-            verticalArrangement = Arrangement.spacedBy(15.dp)
+                .padding(horizontal = 15.dp, vertical = 18.dp),
+            verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
             Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(
-                    "THE LINKTUBE ADVANTAGE",
-                    color = LinkBlue,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 1.55.sp
-                )
-                Text(
-                    "Built for your next level.",
+                    "Choose your LinkTube Pass",
                     color = Ink,
                     fontSize = 25.sp,
                     lineHeight = 30.sp,
-                    fontWeight = FontWeight.ExtraBold
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = (-0.55).sp
                 )
                 Text(
-                    "More tools. More reach. More opportunities.",
+                    "Select the membership badge for your account.",
                     color = Muted,
-                    fontSize = 12.sp
+                    fontSize = 12.sp,
+                    lineHeight = 17.sp
                 )
             }
 
+            plans.forEach { item ->
+                val active = selectedPass == item.id
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .clickable { selectedPass = item.id },
+                    color = if (active) LinkTubeAppTheme.selectedSurface else LinkTubeAppTheme.surfaceElevated,
+                    shape = RoundedCornerShape(19.dp),
+                    border = androidx.compose.foundation.BorderStroke(
+                        if (active) 1.8.dp else 1.dp,
+                        if (active) LinkBlue else LinkTubeAppTheme.outline
+                    ),
+                    shadowElevation = if (active && !LinkTubeAppTheme.isDark) 3.dp else 0.dp
+                ) {
+                    Box {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 12.dp, top = 13.dp, end = 12.dp, bottom = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(11.dp)
+                        ) {
+                            Image(
+                                painter = painterResource(id = item.badgeRes),
+                                contentDescription = item.name + " badge",
+                                contentScale = ContentScale.Fit,
+                                modifier = Modifier
+                                    .size(92.dp)
+                                    .graphicsLayer {
+                                        scaleX = badgeScale
+                                        scaleY = badgeScale
+                                    }
+                            )
+
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Text(
+                                    item.name.split(" ").joinToString(" ") {
+                                        it.lowercase().replaceFirstChar { ch -> ch.uppercase() }
+                                    },
+                                    color = Ink,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    maxLines = 1
+                                )
+                                Text(
+                                    when (item.id) {
+                                        "black" -> "Creator badge"
+                                        "golden" -> "Premium creator badge"
+                                        else -> "For organizations and companies"
+                                    },
+                                    color = Muted,
+                                    fontSize = 10.sp,
+                                    lineHeight = 14.sp,
+                                    maxLines = 2
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.Bottom,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Text(
+                                        item.price,
+                                        color = Ink,
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        "/ month",
+                                        modifier = Modifier.padding(bottom = 3.dp),
+                                        color = Muted,
+                                        fontSize = 10.sp
+                                    )
+                                }
+                                item.introductoryPrice?.let { offer ->
+                                    Surface(
+                                        color = LinkTubeAppTheme.selectedSurface,
+                                        shape = RoundedCornerShape(20.dp)
+                                    ) {
+                                        Text(
+                                            offer,
+                                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 5.dp),
+                                            color = LinkBlue,
+                                            fontSize = 9.sp,
+                                            fontWeight = FontWeight.Bold
+                                        )
+                                    }
+                                }
+                                if (item.id == "purple") {
+                                    Text(
+                                        "Promote ads to 10,000 people per day",
+                                        color = Color(0xFF8434D7),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        lineHeight = 13.sp
+                                    )
+                                    Text(
+                                        "Optional additional reach",
+                                        color = Muted,
+                                        fontSize = 8.sp
+                                    )
+                                }
+                            }
+
+                            Surface(
+                                modifier = Modifier
+                                    .width(74.dp)
+                                    .height(39.dp)
+                                    .clickable { selectedPass = item.id },
+                                shape = RoundedCornerShape(24.dp),
+                                color = if (active) LinkBlue else LinkTubeAppTheme.surface,
+                                border = androidx.compose.foundation.BorderStroke(
+                                    1.dp,
+                                    if (active) LinkBlue else LinkTubeAppTheme.outline
+                                )
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        if (active) "Selected" else "Select",
+                                        color = if (active) Color.White else LinkBlue,
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                }
+                            }
+                        }
+
+                        if (active) {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.TopEnd)
+                                    .padding(7.dp)
+                                    .size(19.dp)
+                                    .clip(CircleShape)
+                                    .background(LinkBlue),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                Icon(
+                                    Icons.Filled.Verified,
+                                    contentDescription = "Selected",
+                                    tint = Color.White,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             Surface(
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { benefitsExpanded = !benefitsExpanded },
                 color = LinkTubeAppTheme.surfaceElevated,
-                shape = RoundedCornerShape(17.dp),
+                shape = RoundedCornerShape(15.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
             ) {
                 Column(
-                    modifier = Modifier.padding(12.dp),
+                    modifier = Modifier.padding(14.dp),
                     verticalArrangement = Arrangement.spacedBy(9.dp)
                 ) {
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(
-                            "SELECT YOUR MEMBERSHIP",
-                            color = Muted,
-                            fontSize = 8.sp,
+                            "WHAT'S INCLUDED",
+                            color = Ink,
+                            fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.1.sp,
+                            letterSpacing = 0.7.sp,
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            "0" + (plans.indexOfFirst { it.id == selectedPass } + 1) + "  /  03",
-                            color = Muted,
+                            if (benefitsExpanded) "HIDE" else "VIEW DETAILS",
+                            color = LinkBlue,
                             fontSize = 8.sp,
-                            fontWeight = FontWeight.Bold
+                            fontWeight = FontWeight.ExtraBold
                         )
                     }
-                    Row(
-                        modifier = Modifier.fillMaxWidth(),
-                        horizontalArrangement = Arrangement.spacedBy(7.dp)
+                    Text(
+                        plan.description,
+                        color = Muted,
+                        fontSize = 10.sp,
+                        lineHeight = 15.sp
+                    )
+                    androidx.compose.animation.AnimatedVisibility(
+                        visible = benefitsExpanded,
+                        enter = fadeIn() + slideInVertically { it / 6 },
+                        exit = fadeOut()
                     ) {
-                        plans.forEach { item ->
-                            val active = selectedPass == item.id
-                            Surface(
-                                modifier = Modifier
-                                    .weight(1f)
-                                    .clickable { selectedPass = item.id },
-                                color = if (active) item.darkAccent else LinkTubeAppTheme.surface,
-                                shape = RoundedCornerShape(12.dp),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    if (active) 1.4.dp else 1.dp,
-                                    if (active) item.accent else LinkTubeAppTheme.outline
-                                )
-                            ) {
-                                Column(
-                                    modifier = Modifier.padding(vertical = 10.dp, horizontal = 5.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                            plan.benefits.chunked(2).forEach { pair ->
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(8.dp)
                                 ) {
-                                    Image(
-                                        painter = painterResource(id = item.badgeRes),
-                                        contentDescription = item.name + " badge",
-                                        contentScale = ContentScale.Fit,
-                                        modifier = Modifier.size(32.dp)
-                                    )
-                                    Text(
-                                        item.name,
-                                        color = if (active) item.accent else Ink,
-                                        fontSize = 7.sp,
-                                        lineHeight = 8.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.25.sp,
-                                        textAlign = TextAlign.Center,
-                                        maxLines = 2
-                                    )
+                                    pair.forEach { benefit ->
+                                        Surface(
+                                            modifier = Modifier.weight(1f),
+                                            color = plan.darkAccent,
+                                            shape = RoundedCornerShape(11.dp)
+                                        ) {
+                                            Column(
+                                                modifier = Modifier.padding(10.dp),
+                                                verticalArrangement = Arrangement.spacedBy(4.dp)
+                                            ) {
+                                                Text(
+                                                    benefit.value,
+                                                    color = plan.accent,
+                                                    fontSize = 15.sp,
+                                                    fontWeight = FontWeight.ExtraBold,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis
+                                                )
+                                                Text(
+                                                    benefit.label,
+                                                    color = Color(0xFFE0E6EF),
+                                                    fontSize = 7.sp,
+                                                    lineHeight = 10.sp,
+                                                    fontWeight = FontWeight.Bold
+                                                )
+                                            }
+                                        }
+                                    }
+                                    if (pair.size == 1) Spacer(modifier = Modifier.weight(1f))
                                 }
                             }
                         }
@@ -5367,242 +5474,41 @@ private fun LinkTubePassScreen(
                 }
             }
 
-            androidx.compose.animation.AnimatedVisibility(
-                visible = true,
-                enter = fadeIn(animationSpec = tween(500)) +
-                    slideInVertically(animationSpec = tween(500)) { it / 14 }
+            Surface(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable {
+                        Toast.makeText(
+                            context,
+                            "Pass purchases will be enabled after billing integration.",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    },
+                color = LinkBlue,
+                shape = RoundedCornerShape(13.dp),
+                shadowElevation = if (LinkTubeAppTheme.isDark) 0.dp else 3.dp
             ) {
-                Surface(
-                    modifier = Modifier.fillMaxWidth(),
-                    color = Color(0xFF141A24),
-                    shape = RoundedCornerShape(23.dp),
-                    shadowElevation = if (LinkTubeAppTheme.isDark) 0.dp else 7.dp,
-                    border = androidx.compose.foundation.BorderStroke(
-                        1.dp,
-                        plan.accent.copy(alpha = 0.72f)
-                    )
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 15.dp, horizontal = 12.dp),
+                    horizontalArrangement = Arrangement.Center,
+                    verticalAlignment = Alignment.CenterVertically
                 ) {
-                    Column(
-                        modifier = Modifier
-                            .background(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(
-                                        plan.darkAccent.copy(alpha = 0.92f),
-                                        Color(0xFF171D28),
-                                        Color(0xFF10151E)
-                                    ),
-                                    start = Offset(sheenPosition * 520f, 0f),
-                                    end = Offset(sheenPosition * 520f + 480f, 620f)
-                                ),
-                                shape = RoundedCornerShape(23.dp)
-                            )
-                            .padding(17.dp),
-                        verticalArrangement = Arrangement.spacedBy(13.dp)
-                    ) {
-                        Row(
-                            modifier = Modifier.fillMaxWidth(),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            Column(
-                                modifier = Modifier.weight(1f),
-                                verticalArrangement = Arrangement.spacedBy(4.dp)
-                            ) {
-                                Text(
-                                    "LINKTUBE  /  MEMBERSHIP COLLECTION",
-                                    color = plan.accent.copy(alpha = 0.9f),
-                                    fontSize = 8.sp,
-                                    fontWeight = FontWeight.Bold,
-                                    letterSpacing = 1.0.sp
-                                )
-                                Text(
-                                    plan.name,
-                                    color = Color.White,
-                                    fontSize = 25.sp,
-                                    lineHeight = 28.sp,
-                                    fontWeight = FontWeight.Black,
-                                    letterSpacing = 0.65.sp,
-                                    maxLines = 2
-                                )
-                                Text(
-                                    plan.role,
-                                    color = plan.accent,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 1.25.sp
-                                )
-                            }
-                            LinkTubePassBadge(
-                                badgeRes = plan.badgeRes,
-                                contentDescription = plan.name + " badge",
-                                accent = plan.accent,
-                                rotation = orbitRotation,
-                                scale = badgeScale
-                            )
-                        }
-
-                        Text(
-                            plan.description,
-                            color = Color(0xFFBCC5D2),
-                            fontSize = 11.sp,
-                            lineHeight = 16.sp
-                        )
-
-                        Row(
-                            verticalAlignment = Alignment.Bottom,
-                            horizontalArrangement = Arrangement.spacedBy(5.dp)
-                        ) {
-                            Text(
-                                plan.price,
-                                color = Color.White,
-                                fontSize = 29.sp,
-                                fontWeight = FontWeight.ExtraBold
-                            )
-                            Text(
-                                "/ month",
-                                modifier = Modifier.padding(bottom = 5.dp),
-                                color = Color(0xFFB7C1CF),
-                                fontSize = 10.sp
-                            )
-                            Spacer(modifier = Modifier.weight(1f))
-                            plan.introductoryPrice?.let { offer ->
-                                Surface(
-                                    color = plan.accent.copy(alpha = 0.13f),
-                                    shape = RoundedCornerShape(7.dp)
-                                ) {
-                                    Text(
-                                        offer,
-                                        modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
-                                        color = plan.accent,
-                                        fontSize = 8.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                }
-                            }
-                        }
-
-                        Canvas(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .height(1.dp)
-                        ) {
-                            drawLine(
-                                color = Color.White.copy(alpha = 0.15f),
-                                start = Offset(0f, 0f),
-                                end = Offset(size.width, 0f),
-                                strokeWidth = 1.dp.toPx()
-                            )
-                        }
-
-                        Text(
-                            "MEMBERSHIP BENEFITS",
-                            color = Color(0xFFB8C2D0),
-                            fontSize = 8.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 1.1.sp
-                        )
-
-                        plan.benefits.chunked(2).forEach { pair ->
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp)
-                            ) {
-                                pair.forEach { benefit ->
-                                    LinkTubePassBenefitTile(
-                                        benefit = benefit,
-                                        accent = plan.accent,
-                                        modifier = Modifier.weight(1f)
-                                    )
-                                }
-                                if (pair.size == 1) {
-                                    Spacer(modifier = Modifier.weight(1f))
-                                }
-                            }
-                        }
-
-                        if (plan.id == "developer") {
-                            Surface(
-                                color = Color(0xFF251D31),
-                                shape = RoundedCornerShape(13.dp),
-                                border = androidx.compose.foundation.BorderStroke(
-                                    1.dp,
-                                    plan.accent.copy(alpha = 0.35f)
-                                )
-                            ) {
-                                Row(
-                                    modifier = Modifier.fillMaxWidth().padding(12.dp),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.spacedBy(10.dp)
-                                ) {
-                                    Icon(
-                                        Icons.Filled.Computer,
-                                        contentDescription = null,
-                                        tint = plan.accent,
-                                        modifier = Modifier.size(22.dp)
-                                    )
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Text(
-                                            "DEVELOPER PRIVILEGES",
-                                            color = Color.White,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.ExtraBold,
-                                            letterSpacing = 0.65.sp
-                                        )
-                                        Text(
-                                            "Upload Android apps and games, manage releases and publish approved listings in the LinkTube Game Page.",
-                                            color = Color(0xFFC8BBD6),
-                                            fontSize = 9.sp,
-                                            lineHeight = 13.sp
-                                        )
-                                    }
-                                }
-                            }
-                        }
-
-                        Surface(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .clickable {
-                                    Toast.makeText(
-                                        context,
-                                        "Pass purchases will be enabled after billing integration.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                },
-                            color = plan.accent,
-                            shape = RoundedCornerShape(12.dp)
-                        ) {
-                            Row(
-                                modifier = Modifier.fillMaxWidth().padding(vertical = 14.dp),
-                                horizontalArrangement = Arrangement.Center,
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Text(
-                                    "CONTINUE WITH " + plan.name + " PASS",
-                                    color = Color(0xFF151923),
-                                    fontSize = 10.sp,
-                                    fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.75.sp
-                                )
-                                Spacer(modifier = Modifier.width(7.dp))
-                                Icon(
-                                    imageVector = Icons.Filled.ArrowBack,
-                                    contentDescription = null,
-                                    tint = Color(0xFF151923),
-                                    modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = 180f }
-                                )
-                            }
-                        }
-                        Text(
-                            "Secure monthly membership  •  Terms apply",
-                            modifier = Modifier.fillMaxWidth(),
-                            color = Color(0xFF8793A4),
-                            fontSize = 8.sp,
-                            textAlign = TextAlign.Center
-                        )
-                    }
+                    Text(
+                        "CONTINUE WITH " + plan.name,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.45.sp
+                    )
+                    Spacer(modifier = Modifier.width(8.dp))
+                    Icon(
+                        imageVector = Icons.Filled.ArrowBack,
+                        contentDescription = null,
+                        tint = Color.White,
+                        modifier = Modifier.size(14.dp).graphicsLayer { rotationZ = 180f }
+                    )
                 }
             }
 
@@ -5611,11 +5517,11 @@ private fun LinkTubePassScreen(
                     .fillMaxWidth()
                     .clickable { creatorPassExpanded = !creatorPassExpanded },
                 color = LinkTubeAppTheme.surfaceElevated,
-                shape = RoundedCornerShape(16.dp),
+                shape = RoundedCornerShape(15.dp),
                 border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
             ) {
                 Column(
-                    modifier = Modifier.padding(14.dp),
+                    modifier = Modifier.padding(13.dp),
                     verticalArrangement = Arrangement.spacedBy(6.dp)
                 ) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
@@ -5623,7 +5529,7 @@ private fun LinkTubePassScreen(
                             Icons.Filled.Verified,
                             contentDescription = null,
                             tint = LinkBlue,
-                            modifier = Modifier.size(19.dp)
+                            modifier = Modifier.size(18.dp)
                         )
                         Text(
                             "CREATOR PASS",
@@ -5631,7 +5537,7 @@ private fun LinkTubePassScreen(
                             color = Ink,
                             fontSize = 10.sp,
                             fontWeight = FontWeight.ExtraBold,
-                            letterSpacing = 0.8.sp
+                            letterSpacing = 0.65.sp
                         )
                         Text(
                             if (creatorPassExpanded) "HIDE" else "LEARN MORE",
@@ -5684,7 +5590,7 @@ private fun LinkTubePassScreen(
                         modifier = Modifier.size(17.dp)
                     )
                     Text(
-                        "Promotional reach is an impression allocation, not a guarantee of views or earnings. Creator revenue sharing and ads remain unchanged.",
+                        "Membership renews monthly. Promotional reach is an impression allocation, not a guarantee of views or earnings.",
                         color = Muted,
                         fontSize = 9.sp,
                         lineHeight = 13.sp
@@ -5693,7 +5599,7 @@ private fun LinkTubePassScreen(
             }
 
             Text(
-                "LINKTUBE  •  CREATOR & DEVELOPER MEMBERSHIPS",
+                "LINKTUBE PASS  •  MONTHLY MEMBERSHIP",
                 modifier = Modifier.fillMaxWidth().padding(bottom = 12.dp),
                 color = Muted,
                 fontSize = 8.sp,
