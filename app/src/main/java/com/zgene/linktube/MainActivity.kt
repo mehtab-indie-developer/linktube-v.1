@@ -5013,58 +5013,60 @@ private data class LinkTubePassPlan(
     val description: String,
     val accent: Color,
     val darkAccent: Color,
-    val icon: ImageVector,
+    val badgeRes: Int,
     val benefits: List<LinkTubePassBenefit>
 )
 
 @Composable
-private fun LinkTubePassOrb(
+private fun LinkTubePassBadge(
+    badgeRes: Int,
+    contentDescription: String,
     accent: Color,
     rotation: Float,
+    scale: Float,
     modifier: Modifier = Modifier
 ) {
-    Canvas(modifier = modifier.size(92.dp)) {
-        val center = Offset(size.width / 2f, size.height / 2f)
-        val outerRadius = size.minDimension * 0.43f
-        drawCircle(
-            color = accent.copy(alpha = 0.075f),
-            radius = outerRadius,
-            center = center
-        )
-        drawCircle(
-            color = accent.copy(alpha = 0.32f),
-            radius = outerRadius * 0.78f,
-            center = center,
-            style = Stroke(width = 1.dp.toPx())
-        )
-        drawArc(
-            color = accent.copy(alpha = 0.95f),
-            startAngle = rotation,
-            sweepAngle = 92f,
-            useCenter = false,
-            topLeft = Offset(center.x - outerRadius * 0.92f, center.y - outerRadius * 0.92f),
-            size = androidx.compose.ui.geometry.Size(outerRadius * 1.84f, outerRadius * 1.84f),
-            style = Stroke(width = 2.5.dp.toPx(), cap = StrokeCap.Round)
-        )
-        drawArc(
-            color = accent.copy(alpha = 0.38f),
-            startAngle = rotation + 158f,
-            sweepAngle = 48f,
-            useCenter = false,
-            topLeft = Offset(center.x - outerRadius * 0.66f, center.y - outerRadius * 0.66f),
-            size = androidx.compose.ui.geometry.Size(outerRadius * 1.32f, outerRadius * 1.32f),
-            style = Stroke(width = 1.2.dp.toPx(), cap = StrokeCap.Round)
-        )
-        val radians = Math.toRadians(rotation.toDouble())
-        val dot = Offset(
-            center.x + kotlin.math.cos(radians).toFloat() * outerRadius,
-            center.y + kotlin.math.sin(radians).toFloat() * outerRadius
-        )
-        drawCircle(color = accent, radius = 3.dp.toPx(), center = dot)
-        drawCircle(
-            color = accent.copy(alpha = 0.55f),
-            radius = 3.dp.toPx(),
-            center = center
+    Box(
+        modifier = modifier.size(108.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val radius = size.minDimension * 0.47f
+            drawCircle(
+                color = accent.copy(alpha = 0.075f),
+                radius = radius,
+                center = center
+            )
+            drawArc(
+                color = accent.copy(alpha = 0.76f),
+                startAngle = rotation,
+                sweepAngle = 76f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius * 0.88f, center.y - radius * 0.88f),
+                size = androidx.compose.ui.geometry.Size(radius * 1.76f, radius * 1.76f),
+                style = Stroke(width = 1.6.dp.toPx(), cap = StrokeCap.Round)
+            )
+            drawArc(
+                color = accent.copy(alpha = 0.28f),
+                startAngle = rotation + 174f,
+                sweepAngle = 52f,
+                useCenter = false,
+                topLeft = Offset(center.x - radius * 0.76f, center.y - radius * 0.76f),
+                size = androidx.compose.ui.geometry.Size(radius * 1.52f, radius * 1.52f),
+                style = Stroke(width = 1.dp.toPx(), cap = StrokeCap.Round)
+            )
+        }
+        Image(
+            painter = painterResource(id = badgeRes),
+            contentDescription = contentDescription,
+            contentScale = ContentScale.Fit,
+            modifier = Modifier
+                .size(88.dp)
+                .graphicsLayer {
+                    scaleX = scale
+                    scaleY = scale
+                }
         )
     }
 }
@@ -5113,7 +5115,7 @@ private fun LinkTubePassScreen(
     onBack: () -> Unit
 ) {
     val context = LocalContext.current
-    var selectedPass by remember { mutableStateOf("gold") }
+    var selectedPass by remember { mutableStateOf("advanced") }
     var creatorPassExpanded by remember { mutableStateOf(false) }
     val motion = rememberInfiniteTransition()
     val orbitRotation by motion.animateFloat(
@@ -5132,57 +5134,65 @@ private fun LinkTubePassScreen(
             repeatMode = RepeatMode.Restart
         )
     )
+    val badgeScale by motion.animateFloat(
+        initialValue = 0.975f,
+        targetValue = 1.025f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2600, easing = FastOutSlowInEasing),
+            repeatMode = RepeatMode.Reverse
+        )
+    )
 
     val plans = remember {
         listOf(
             LinkTubePassPlan(
-                id = "black",
-                name = "BLACK",
-                role = "CREATOR",
+                id = "creator",
+                name = "CREATOR PASS",
+                role = "CREATOR MEMBERSHIP",
                 price = "₹99",
                 introductoryPrice = "₹10 introductory offer",
                 description = "The essential toolkit for creators building their audience.",
                 accent = Color(0xFFB9C4D3),
                 darkAccent = Color(0xFF252D39),
-                icon = Icons.Filled.Star,
+                badgeRes = R.drawable.linktube_badge_creator,
                 benefits = listOf(
                     LinkTubePassBenefit("15", "LINK UPLOADS / DAY"),
                     LinkTubePassBenefit("1,000", "PROMOTIONAL IMPRESSIONS / DAY"),
                     LinkTubePassBenefit("7 DAYS", "ANALYTICS HISTORY"),
                     LinkTubePassBenefit("10", "PREMIUM PROFILE BANNERS"),
                     LinkTubePassBenefit("Included", "MONETIZATION DASHBOARD"),
-                    LinkTubePassBenefit("Included", "BLACK CREATOR BADGE")
+                    LinkTubePassBenefit("Included", "CREATOR BADGE")
                 )
             ),
             LinkTubePassPlan(
-                id = "gold",
-                name = "GOLDEN",
-                role = "ADVANCED CREATOR",
+                id = "advanced",
+                name = "ADVANCED CREATOR PASS",
+                role = "ADVANCED CREATOR MEMBERSHIP",
                 price = "₹899",
                 introductoryPrice = "₹499 introductory offer",
                 description = "More publishing capacity, deeper insights and greater reach.",
                 accent = Color(0xFFE0BD78),
                 darkAccent = Color(0xFF3C3020),
-                icon = Icons.Filled.EmojiEvents,
+                badgeRes = R.drawable.linktube_badge_advanced_creator,
                 benefits = listOf(
                     LinkTubePassBenefit("40", "LINK UPLOADS / DAY"),
                     LinkTubePassBenefit("5,000", "PROMOTIONAL IMPRESSIONS / DAY"),
                     LinkTubePassBenefit("30 DAYS", "ANALYTICS HISTORY"),
                     LinkTubePassBenefit("45", "ANIMATED PREMIUM BANNERS"),
                     LinkTubePassBenefit("Advanced", "CREATOR ANALYTICS"),
-                    LinkTubePassBenefit("Included", "GOLDEN CREATOR BADGE")
+                    LinkTubePassBenefit("Included", "ADVANCED CREATOR BADGE")
                 )
             ),
             LinkTubePassPlan(
-                id = "purple",
-                name = "PURPLE",
-                role = "DEVELOPER",
+                id = "developer",
+                name = "DEVELOPER PASS",
+                role = "DEVELOPER MEMBERSHIP",
                 price = "₹1,999",
                 introductoryPrice = null,
                 description = "Publish your own Android apps and games on LinkTube.",
                 accent = Color(0xFFC5A0EE),
                 darkAccent = Color(0xFF392748),
-                icon = Icons.Filled.Computer,
+                badgeRes = R.drawable.linktube_badge_developer,
                 benefits = listOf(
                     LinkTubePassBenefit("100", "LINK UPLOADS / DAY"),
                     LinkTubePassBenefit("10,000", "PROMOTIONAL IMPRESSIONS / DAY"),
@@ -5190,7 +5200,7 @@ private fun LinkTubePassScreen(
                     LinkTubePassBenefit("500 MB", "MAXIMUM APP / GAME FILE SIZE"),
                     LinkTubePassBenefit("Included", "DEVELOPER CENTER ACCESS"),
                     LinkTubePassBenefit("Included", "GAME PAGE PUBLISHING"),
-                    LinkTubePassBenefit("Included", "PURPLE DEVELOPER BADGE")
+                    LinkTubePassBenefit("Included", "DEVELOPER BADGE")
                 )
             )
         )
@@ -5334,25 +5344,21 @@ private fun LinkTubePassScreen(
                                     horizontalAlignment = Alignment.CenterHorizontally,
                                     verticalArrangement = Arrangement.spacedBy(5.dp)
                                 ) {
-                                    Icon(
-                                        imageVector = item.icon,
-                                        contentDescription = null,
-                                        tint = if (active) item.accent else Muted,
-                                        modifier = Modifier.size(18.dp)
+                                    Image(
+                                        painter = painterResource(id = item.badgeRes),
+                                        contentDescription = item.name + " badge",
+                                        contentScale = ContentScale.Fit,
+                                        modifier = Modifier.size(32.dp)
                                     )
                                     Text(
                                         item.name,
                                         color = if (active) item.accent else Ink,
-                                        fontSize = 9.sp,
+                                        fontSize = 7.sp,
+                                        lineHeight = 8.sp,
                                         fontWeight = FontWeight.ExtraBold,
-                                        letterSpacing = 0.6.sp
-                                    )
-                                    Text(
-                                        item.role,
-                                        color = if (active) Color(0xFFCBD2DE) else Muted,
-                                        fontSize = 6.sp,
-                                        fontWeight = FontWeight.Bold,
-                                        maxLines = 1
+                                        letterSpacing = 0.25.sp,
+                                        textAlign = TextAlign.Center,
+                                        maxLines = 2
                                     )
                                 }
                             }
@@ -5402,7 +5408,7 @@ private fun LinkTubePassScreen(
                                 verticalArrangement = Arrangement.spacedBy(4.dp)
                             ) {
                                 Text(
-                                    "LINKTUBE  /  PASS " + plan.id.uppercase(),
+                                    "LINKTUBE  /  MEMBERSHIP COLLECTION",
                                     color = plan.accent.copy(alpha = 0.9f),
                                     fontSize = 8.sp,
                                     fontWeight = FontWeight.Bold,
@@ -5411,10 +5417,11 @@ private fun LinkTubePassScreen(
                                 Text(
                                     plan.name,
                                     color = Color.White,
-                                    fontSize = 29.sp,
-                                    lineHeight = 32.sp,
+                                    fontSize = 25.sp,
+                                    lineHeight = 28.sp,
                                     fontWeight = FontWeight.Black,
-                                    letterSpacing = 1.7.sp
+                                    letterSpacing = 0.65.sp,
+                                    maxLines = 2
                                 )
                                 Text(
                                     plan.role,
@@ -5424,9 +5431,12 @@ private fun LinkTubePassScreen(
                                     letterSpacing = 1.25.sp
                                 )
                             }
-                            LinkTubePassOrb(
+                            LinkTubePassBadge(
+                                badgeRes = plan.badgeRes,
+                                contentDescription = plan.name + " badge",
                                 accent = plan.accent,
-                                rotation = orbitRotation
+                                rotation = orbitRotation,
+                                scale = badgeScale
                             )
                         }
 
@@ -5509,7 +5519,7 @@ private fun LinkTubePassScreen(
                             }
                         }
 
-                        if (plan.id == "purple") {
+                        if (plan.id == "developer") {
                             Surface(
                                 color = Color(0xFF251D31),
                                 shape = RoundedCornerShape(13.dp),
