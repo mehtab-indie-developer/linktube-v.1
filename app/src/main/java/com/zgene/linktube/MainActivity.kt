@@ -649,6 +649,7 @@ private fun LinkTubeRoot() {
     var signedInUser by remember { mutableStateOf<UserInfo?>(null) }
     var creatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
     var creatorStudioContent by remember { mutableStateOf<List<LinkTubeCreatorContent>>(emptyList()) }
+    var publicCreatorContent by remember { mutableStateOf<List<LinkTubeCreatorContent>>(emptyList()) }
     var additionalShorts by remember { mutableStateOf<List<DemoShort>>(emptyList()) }
     var selectedCategory by remember { mutableStateOf("All") }
     var searchQuery by remember { mutableStateOf("") }
@@ -658,6 +659,42 @@ private fun LinkTubeRoot() {
     val aspectRatioOverrides = remember { mutableStateMapOf<String, Float>() }
     val creatorChannelName = creatorBundle.profile?.channelName
         ?.takeIf { it.isNotBlank() } ?: "Creator"
+    val browseVideoItems = remember(
+        videoItems,
+        publicCreatorContent,
+        creatorChannelName,
+        signedInUser?.id
+    ) {
+        val publicUploads = publicCreatorContent
+            .filterNot { it.isShort }
+            .mapNotNull { item ->
+                val playableUrl = item.mediaUrl?.takeIf { it.isNotBlank() }
+                    ?: item.sourceUrl?.takeIf { it.isNotBlank() }
+                    ?: return@mapNotNull null
+                DemoVideo(
+                    id = item.id.hashCode(),
+                    creator = if (item.creatorId == signedInUser?.id) creatorChannelName else "LinkTube Creator",
+                    title = item.title,
+                    views = "Creator upload",
+                    age = "Recently added",
+                    category = item.category,
+                    source = item.playerPlatform,
+                    duration = "--:--",
+                    live = false,
+                    first = Color(0xFF32205D),
+                    second = Color(0xFF164B77),
+                    thumbnail = R.drawable.home_featured,
+                    avatar = R.drawable.short_creator,
+                    ratingVotes = listOf(0, 0, 0, 0, 0),
+                    connectedPlatforms = listOf(item.playerPlatform),
+                    contentUrl = playableUrl,
+                    aspectRatio = 16f / 9f,
+                    contentCodeOverride = item.contentCode,
+                    description = item.description
+                )
+            }
+        (videoItems + publicUploads).distinctBy { it.contentCode }
+    }
     val shortFeedItems = remember(
         videoItems,
         aspectRatioOverrides.toMap(),
@@ -1210,6 +1247,16 @@ private fun LinkTubeRoot() {
     }
 
     LaunchedEffect(Unit) {
+        if (LinkTubeAuth.isConfigured) {
+            try {
+                publicCreatorContent = LinkTubeCreatorContentStore.loadPublic(LinkTubeAuth.client)
+            } catch (_: Exception) {
+                // Keep demo content visible if public uploads cannot be reached.
+            }
+        }
+    }
+
+    LaunchedEffect(Unit) {
         // Keep the intro visible until the vector logo formation has completed.
         delay(3000)
         showIntro = false
@@ -1652,7 +1699,7 @@ private fun LinkTubeRoot() {
                     LinkTubeSearchScreen(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
-                        videos = videoItems,
+                        videos = browseVideoItems,
                         availablePlatforms = availablePlatforms,
                         onBack = { activeTab = "Home" },
                         onPlatformClick = openPlatform,
@@ -1713,6 +1760,7 @@ private fun LinkTubeRoot() {
                                     creatorStudioLoading = true
                                     try {
                                         creatorStudioContent = LinkTubeCreatorContentStore.load(LinkTubeAuth.client, creatorId)
+                                        publicCreatorContent = LinkTubeCreatorContentStore.loadPublic(LinkTubeAuth.client)
                                         creatorStudioError = null
                                         activeTab = "Creator Studio"
                                     } catch (error: Exception) {
@@ -1757,7 +1805,7 @@ private fun LinkTubeRoot() {
                                     selected = selectedCategory,
                                     onSelect = { selectedCategory = it }
                                 )
-                                val visible = videoItems.filter { video ->
+                                val visible = browseVideoItems.filter { video ->
                                     !video.isShortForm && (
                                         selectedCategory == "All" ||
                                             video.category == selectedCategory ||
@@ -2311,7 +2359,7 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
 
 @Composable
 private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
-    val categories = listOf("All", "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology")
+    val categories = listOf("All") + LINKTUBE_VIDEO_CATEGORIES
     LazyRow(
         modifier = Modifier.fillMaxWidth().background(Color.White),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
@@ -4575,7 +4623,7 @@ private fun LinkTubeSearchScreen(
         emptyList()
     } else {
         videos.filter { video ->
-            val fields = listOf(video.title, video.creator, video.category, video.source) + video.connectedPlatforms
+            val fields = listOf(video.title, video.creator, video.category, video.description, video.source) + video.connectedPlatforms
             queryTerms.all { term -> fields.any { it.contains(term, ignoreCase = true) } }
         }
     }
