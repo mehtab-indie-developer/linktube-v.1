@@ -2017,7 +2017,7 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
 
 @Composable
 private fun LinkTubeCategories(selected: String, onSelect: (String) -> Unit) {
-    val categories = listOf("All", "Platform Tests", "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology")
+    val categories = listOf("All", "Trending", "Platform Tests") + LINKTUBE_VIDEO_CATEGORIES
     LazyRow(
         modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface),
         contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
