@@ -5072,10 +5072,11 @@ private fun LinkTubePassOrb(
 @Composable
 private fun LinkTubePassBenefitTile(
     benefit: LinkTubePassBenefit,
-    accent: Color
+    accent: Color,
+    modifier: Modifier = Modifier
 ) {
     Surface(
-        modifier = Modifier.weight(1f),
+        modifier = modifier,
         color = Color.White.copy(alpha = 0.055f),
         shape = RoundedCornerShape(12.dp),
         border = androidx.compose.foundation.BorderStroke(
@@ -5305,7 +5306,7 @@ private fun LinkTubePassScreen(
                             modifier = Modifier.weight(1f)
                         )
                         Text(
-                            "01  /  03",
+                            "0" + (plans.indexOfFirst { it.id == selectedPass } + 1) + "  /  03",
                             color = Muted,
                             fontSize = 8.sp,
                             fontWeight = FontWeight.Bold
@@ -5498,7 +5499,8 @@ private fun LinkTubePassScreen(
                                 pair.forEach { benefit ->
                                     LinkTubePassBenefitTile(
                                         benefit = benefit,
-                                        accent = plan.accent
+                                        accent = plan.accent,
+                                        modifier = Modifier.weight(1f)
                                     )
                                 }
                                 if (pair.size == 1) {
