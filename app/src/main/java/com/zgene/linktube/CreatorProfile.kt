@@ -1250,10 +1250,12 @@ internal fun LinkTubeCreatorUniverseScreen(
                     }
                     if (visibleProducts.isEmpty()) {
                         ProfileLightEmptyCard("No products yet")
-                        OutlinedButton(onClick = onAddProduct, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)) {
-                            Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Add Product")
+                        if (isOwnProfile) {
+                            OutlinedButton(onClick = onAddProduct, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)) {
+                                Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Add Product")
+                            }
                         }
                     } else {
                         visibleProducts.take(2).forEach { product ->
