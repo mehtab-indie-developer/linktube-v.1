@@ -284,7 +284,8 @@ internal data class DemoVideo(
     val aspectRatio: Float = videoAspectRatioHint(contentUrl),
     val contentCodeOverride: String? = null,
     val description: String = "",
-    val creatorId: String? = null
+    val creatorId: String? = null,
+    val googleAvatarUrl: String? = null
 ) {
     val contentCode: String get() = contentCodeOverride ?: ("LT-VID-" + id.toString().padStart(8, '0'))
     val isShortForm: Boolean get() = isNonLandscapeAspectRatio(aspectRatio)
@@ -2482,15 +2483,27 @@ private fun LinkTubeHomeVideoCard(
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Box(
-                    modifier = Modifier.size(40.dp).background(LinkTubeAppTheme.selectedSurface, CircleShape),
+                    modifier = Modifier.size(40.dp)
+                        .clip(CircleShape)
+                        .background(LinkTubeAppTheme.selectedSurface)
+                        .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
-                        color = LinkBlue,
-                        fontSize = 23.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
+                    if (!video.googleAvatarUrl.isNullOrBlank()) {
+                        AsyncImage(
+                            model = video.googleAvatarUrl,
+                            contentDescription = "${video.creator} Google profile photo",
+                            modifier = Modifier.fillMaxSize().clip(CircleShape),
+                            contentScale = ContentScale.Crop
+                        )
+                    } else {
+                        Text(
+                            video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
+                            color = LinkBlue,
+                            fontSize = 23.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
                 }
                 Spacer(Modifier.width(10.dp))
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
