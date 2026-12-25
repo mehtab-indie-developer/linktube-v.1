@@ -162,6 +162,8 @@ internal fun LinkTubeCreateScreen(
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
     var videoCategory by remember { mutableStateOf("") }
+    var otherCategoryName by remember { mutableStateOf("") }
+    val categoryToPublish = if (videoCategory == "Other") otherCategoryName.trim() else videoCategory
     var guidelinesAccepted by remember { mutableStateOf(false) }
     var playbackVerified by remember { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
@@ -224,7 +226,7 @@ internal fun LinkTubeCreateScreen(
                 .put("content_code", contentCode)
                 .put("type", contentType)
                 .put("title", title.trim())
-                .put("category", videoCategory)
+                .put("category", categoryToPublish)
                 .put("description", description.trim())
                 .put("source_platform", sourcePlatform)
                 .put("source_url", sourceUrl.trim())
@@ -338,6 +340,28 @@ internal fun LinkTubeCreateScreen(
                                         label = { Text(category, fontSize = 11.sp) }
                                     )
                                 }
+                            }
+                            if (videoCategory == "Other") {
+                                Spacer(Modifier.height(8.dp))
+                                OutlinedTextField(
+                                    value = otherCategoryName,
+                                    onValueChange = { value ->
+                                        if (value.length <= 48) {
+                                            otherCategoryName = value
+                                            validationMessage = ""
+                                        }
+                                    },
+                                    modifier = Modifier.fillMaxWidth(),
+                                    label = { Text("Write your category") },
+                                    placeholder = { Text("e.g. Gardening, Cars, Reviews") },
+                                    singleLine = true,
+                                    shape = RoundedCornerShape(13.dp)
+                                )
+                                Text(
+                                    "Enter a custom category (up to 48 characters).",
+                                    color = CreateMuted,
+                                    fontSize = 11.sp
+                                )
                             }
                             Spacer(Modifier.height(9.dp))
                             OutlinedTextField(
@@ -467,6 +491,9 @@ internal fun LinkTubeCreateScreen(
                                     videoCategory.isBlank() -> {
                                         validationMessage = "Choose a video category before publishing."
                                     }
+                                    videoCategory == "Other" && categoryToPublish.isBlank() -> {
+                                        validationMessage = "Write a category name after choosing Other."
+                                    }
                                     !sourceValid -> {
                                         validationMessage = "Enter a valid YouTube video or Shorts link."
                                     }
@@ -492,7 +519,7 @@ internal fun LinkTubeCreateScreen(
                                                     put("content_code", JsonPrimitive(contentCode))
                                                     put("content_type", JsonPrimitive(if (contentType == "Video") "video" else "shot"))
                                                     put("title", JsonPrimitive(title.trim()))
-                                                    put("category", JsonPrimitive(videoCategory))
+                                                    put("category", JsonPrimitive(categoryToPublish))
                                                     put("description", JsonPrimitive(description.trim()))
                                                     put("source_platform", JsonPrimitive(sourcePlatform))
                                                     put("source_url", JsonPrimitive(sourceUrl.trim()))
@@ -520,7 +547,8 @@ internal fun LinkTubeCreateScreen(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
-                            enabled = !isUploading && title.isNotBlank() && videoCategory.isNotBlank() && descriptionLines <= 50 &&
+                            enabled = !isUploading && title.isNotBlank() && videoCategory.isNotBlank() &&
+                                (videoCategory != "Other" || categoryToPublish.isNotBlank()) && descriptionLines <= 50 &&
                                 sourceValid && playbackVerified &&
                                 guidelinesAccepted && isLoggedIn,
                             shape = RoundedCornerShape(14.dp),
