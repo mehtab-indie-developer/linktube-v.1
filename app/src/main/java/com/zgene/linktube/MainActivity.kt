@@ -846,7 +846,7 @@ private fun LinkTubeRoot() {
             Toast.makeText(context, "Sign in to open creator profiles.", Toast.LENGTH_SHORT).show()
             openProfile()
         } else {
-            val continueToProfile = {
+            val continueToProfile: () -> Unit = {
                 publicCreatorReturnTab = activeTab
                 selectedPublicCreatorId = creatorId
                 publicCreatorBundle = LinkTubeProfileBundle()
