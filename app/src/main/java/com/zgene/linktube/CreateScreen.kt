@@ -20,6 +20,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Box
@@ -34,6 +35,7 @@ import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -54,6 +56,7 @@ import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedTextField
@@ -94,6 +97,11 @@ import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+
+internal val LINKTUBE_VIDEO_CATEGORIES = listOf(
+    "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology",
+    "Entertainment", "Sports", "News", "Comedy", "Lifestyle", "Travel", "Science", "Other"
+)
 
 private val CreateRed = Color(0xFFED102B)
 private val CreateBlue = Color(0xFF075CE5)
@@ -153,6 +161,7 @@ internal fun LinkTubeCreateScreen(
     var sourceUrl by remember { mutableStateOf("") }
     var title by remember { mutableStateOf("") }
     var description by remember { mutableStateOf("") }
+    var videoCategory by remember { mutableStateOf("") }
     var guidelinesAccepted by remember { mutableStateOf(false) }
     var playbackVerified by remember { mutableStateOf(false) }
     var previewOpen by remember { mutableStateOf(false) }
@@ -215,6 +224,7 @@ internal fun LinkTubeCreateScreen(
                 .put("content_code", contentCode)
                 .put("type", contentType)
                 .put("title", title.trim())
+                .put("category", videoCategory)
                 .put("description", description.trim())
                 .put("source_platform", sourcePlatform)
                 .put("source_url", sourceUrl.trim())
@@ -305,6 +315,30 @@ internal fun LinkTubeCreateScreen(
                                 singleLine = true,
                                 shape = RoundedCornerShape(13.dp)
                             )
+                            Spacer(Modifier.height(9.dp))
+                            Text(
+                                "Video category",
+                                color = CreateInk,
+                                fontSize = 13.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                LINKTUBE_VIDEO_CATEGORIES.forEach { category ->
+                                    FilterChip(
+                                        selected = videoCategory == category,
+                                        onClick = {
+                                            videoCategory = category
+                                            validationMessage = ""
+                                        },
+                                        label = { Text(category, fontSize = 11.sp) }
+                                    )
+                                }
+                            }
                             Spacer(Modifier.height(9.dp))
                             OutlinedTextField(
                                 value = description,
@@ -430,6 +464,9 @@ internal fun LinkTubeCreateScreen(
                                     title.trim().length > 180 -> {
                                         validationMessage = "Title must be 180 characters or fewer."
                                     }
+                                    videoCategory.isBlank() -> {
+                                        validationMessage = "Choose a video category before publishing."
+                                    }
                                     !sourceValid -> {
                                         validationMessage = "Enter a valid YouTube video or Shorts link."
                                     }
@@ -455,6 +492,7 @@ internal fun LinkTubeCreateScreen(
                                                     put("content_code", JsonPrimitive(contentCode))
                                                     put("content_type", JsonPrimitive(if (contentType == "Video") "video" else "shot"))
                                                     put("title", JsonPrimitive(title.trim()))
+                                                    put("category", JsonPrimitive(videoCategory))
                                                     put("description", JsonPrimitive(description.trim()))
                                                     put("source_platform", JsonPrimitive(sourcePlatform))
                                                     put("source_url", JsonPrimitive(sourceUrl.trim()))
@@ -482,7 +520,7 @@ internal fun LinkTubeCreateScreen(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
-                            enabled = !isUploading && title.isNotBlank() && descriptionLines <= 50 &&
+                            enabled = !isUploading && title.isNotBlank() && videoCategory.isNotBlank() && descriptionLines <= 50 &&
                                 sourceValid && playbackVerified &&
                                 guidelinesAccepted && isLoggedIn,
                             shape = RoundedCornerShape(14.dp),
