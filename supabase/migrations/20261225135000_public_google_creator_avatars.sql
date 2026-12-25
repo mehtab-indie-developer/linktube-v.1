@@ -18,6 +18,7 @@ as $$
     inner join public.profiles as p
         on p.id = u.id
     where p.profile_complete is true
+      and u.raw_app_meta_data ->> 'provider' = 'google'
       and u.id = any(coalesce(p_creator_ids, array[]::uuid[]))
       and coalesce(
             nullif(u.raw_user_meta_data ->> 'avatar_url', ''),
