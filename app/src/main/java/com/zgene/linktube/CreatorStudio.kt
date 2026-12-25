@@ -69,9 +69,16 @@ import java.time.OffsetDateTime
 import java.time.temporal.ChronoUnit
 import java.util.UUID
 
+internal val LINKTUBE_VIDEO_CATEGORIES = listOf(
+    "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology",
+    "Entertainment", "Sports", "News", "Comedy", "Lifestyle", "Travel", "Science", "Other"
+)
+
 internal data class LinkTubeCreatorContent(
     val id: String,
+    val creatorId: String,
     val contentCode: String,
+    val category: String,
     val contentType: String,
     val title: String,
     val description: String,
@@ -115,7 +122,9 @@ private fun JsonObject.creatorNullableString(key: String): String? =
 
 private fun JsonObject.toCreatorContent(): LinkTubeCreatorContent = LinkTubeCreatorContent(
     id = creatorString("id"),
+    creatorId = creatorString("creator_id"),
     contentCode = creatorString("content_code"),
+    category = creatorString("category").ifBlank { "Other" },
     contentType = creatorString("content_type"),
     title = creatorString("title"),
     description = creatorString("description"),
@@ -192,10 +201,21 @@ internal object LinkTubeCreatorContentStore {
             .sortedByDescending { it.createdAt.orEmpty() }
     }
 
+    suspend fun loadPublic(client: SupabaseClient): List<LinkTubeCreatorContent> {
+        return client.from("creator_content")
+            .select {
+                filter { eq("visibility", "public") }
+            }
+            .decodeList<JsonObject>()
+            .map { it.toCreatorContent() }
+            .sortedByDescending { it.createdAt.orEmpty() }
+    }
+
     suspend fun publish(
         client: SupabaseClient,
         creatorId: String,
         contentType: String,
+        category: String,
         title: String,
         description: String,
         sourcePlatform: String,
@@ -207,6 +227,7 @@ internal object LinkTubeCreatorContentStore {
             "Only videos and Shots can be published."
         }
         require(title.trim().isNotBlank()) { "Enter a title before publishing." }
+        require(category in LINKTUBE_VIDEO_CATEGORIES) { "Select a valid video category." }
         require(sourcePlatform.equals("YouTube", ignoreCase = true)) {
             "LinkTube currently accepts YouTube uploads only."
         }
@@ -227,6 +248,7 @@ internal object LinkTubeCreatorContentStore {
             put("content_code", JsonPrimitive(contentCode))
             put("content_type", JsonPrimitive(contentType.lowercase()))
             put("title", JsonPrimitive(title.trim().take(180)))
+            put("category", JsonPrimitive(category))
             put("description", JsonPrimitive(description.trim()))
             put("source_platform", JsonPrimitive(sourcePlatform))
             put("source_url", JsonPrimitive(sourceUrl.trim()))
@@ -590,6 +612,12 @@ private fun CreatorStudioContentCard(
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(item.title, color = Color.White, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                Text(
+                    "Category: ${item.category}",
+                    color = Color(0xFFBE9BFF),
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold
+                )
                 Text(
                     "Original: ${item.sourcePlatform}  •  Player: ${item.playerPlatform}",
                     color = StudioMuted,
