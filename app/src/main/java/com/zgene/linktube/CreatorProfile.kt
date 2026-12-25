@@ -227,7 +227,8 @@ internal object LinkTubeProfileStore {
                     contentUrl = sourceUrl,
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
-                    description = item.stringValue("description")
+                    description = item.stringValue("description"),
+                    creatorId = creatorId
                 )
             }
     }
@@ -328,7 +329,8 @@ internal object LinkTubeProfileStore {
                     contentUrl = sourceUrl,
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
-                    description = item.stringValue("description")
+                    description = item.stringValue("description"),
+                    creatorId = userId
                 )
             }
 
