@@ -722,7 +722,11 @@ internal fun LinkTubeCreatorUniverseScreen(
     onPlatformClick: (LinkTubePlatform) -> Unit, onOpenVideo: (DemoVideo) -> Unit,
     onBack: () -> Unit, onEditProfile: () -> Unit,
     onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit,
-    totalViews: Long? = profile.totalViews
+    totalViews: Long? = profile.totalViews,
+    isOwnProfile: Boolean = true,
+    isSubscribed: Boolean = false,
+    subscriptionBusy: Boolean = false,
+    onToggleSubscription: () -> Unit = {}
 ) {
     val context = LocalContext.current
     var bannerAssetsReady by remember(profile.id) { mutableStateOf(false) }
@@ -868,14 +872,16 @@ internal fun LinkTubeCreatorUniverseScreen(
                             Box(Modifier.width(76.dp).height(4.dp).clip(RoundedCornerShape(10.dp)).background(UniverseBlue))
                         }
                     }
-                    Surface(
-                        Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
-                            .clickable { showBannerPicker = true },
-                        shape = CircleShape,
-                        color = LinkTubeAppTheme.surfaceElevated
-                    ) {
-                        Box(contentAlignment = Alignment.Center) {
-                            Icon(Icons.Filled.Edit, "Edit banner", tint = UniverseBlue, modifier = Modifier.size(17.dp))
+                    if (isOwnProfile) {
+                        Surface(
+                            Modifier.align(Alignment.TopEnd).padding(8.dp).size(36.dp)
+                                .clickable { showBannerPicker = true },
+                            shape = CircleShape,
+                            color = LinkTubeAppTheme.surfaceElevated
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Icon(Icons.Filled.Edit, "Edit banner", tint = UniverseBlue, modifier = Modifier.size(17.dp))
+                            }
                         }
                     }
                 }
@@ -925,18 +931,43 @@ internal fun LinkTubeCreatorUniverseScreen(
                         Text("Creator", color = UniverseMuted, fontSize = 11.sp)
                     }
                 }
-                Surface(
-                    modifier = Modifier.height(44.dp).clickable(onClick = onEditProfile),
-                    shape = RoundedCornerShape(30.dp),
-                    color = UniverseBlue
-                ) {
-                    Row(
-                        Modifier.padding(horizontal = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(6.dp)
+                if (isOwnProfile) {
+                    Surface(
+                        modifier = Modifier.height(44.dp).clickable(onClick = onEditProfile),
+                        shape = RoundedCornerShape(30.dp),
+                        color = UniverseBlue
                     ) {
-                        Icon(Icons.Filled.Edit, "Edit profile", tint = Color.White, modifier = Modifier.size(16.dp))
-                        Text("Edit Profile", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        Row(
+                            Modifier.padding(horizontal = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Icon(Icons.Filled.Edit, "Edit profile", tint = Color.White, modifier = Modifier.size(16.dp))
+                            Text("Edit Profile", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+                        }
+                    }
+                } else {
+                    Surface(
+                        modifier = Modifier.height(44.dp).clickable(enabled = !subscriptionBusy, onClick = onToggleSubscription),
+                        shape = RoundedCornerShape(30.dp),
+                        color = if (isSubscribed) LinkTubeAppTheme.surfaceElevated else UniverseBlue,
+                        border = if (isSubscribed) BorderStroke(1.dp, LinkTubeAppTheme.outline) else null
+                    ) {
+                        Box(
+                            Modifier.padding(horizontal = 14.dp),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Text(
+                                when {
+                                    subscriptionBusy -> "Please wait"
+                                    isSubscribed -> "Subscribed"
+                                    else -> "Subscribe"
+                                },
+                                color = if (isSubscribed) UniverseInk else Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
                     }
                 }
                 Surface(
@@ -1025,23 +1056,27 @@ internal fun LinkTubeCreatorUniverseScreen(
                     ProfileLightSectionHeading("Shop")
                     if (visibleProducts.isEmpty()) {
                         ProfileLightEmptyCard("No products yet")
-                        Button(
-                            onClick = onAddProduct, modifier = Modifier.fillMaxWidth().height(46.dp),
-                            shape = RoundedCornerShape(11.dp),
-                            colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)
-                        ) {
-                            Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(17.dp))
-                            Spacer(Modifier.width(7.dp))
-                            Text("Add Product", fontWeight = FontWeight.Bold)
+                        if (isOwnProfile) {
+                            Button(
+                                onClick = onAddProduct, modifier = Modifier.fillMaxWidth().height(46.dp),
+                                shape = RoundedCornerShape(11.dp),
+                                colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)
+                            ) {
+                                Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(17.dp))
+                                Spacer(Modifier.width(7.dp))
+                                Text("Add Product", fontWeight = FontWeight.Bold)
+                            }
                         }
                     } else {
                         visibleProducts.forEach { product ->
                             ProfileLightProductCard(product) { onOpenProduct(product.affiliateUrl) }
                         }
-                        OutlinedButton(onClick = onAddProduct, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)) {
-                            Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
-                            Spacer(Modifier.width(6.dp))
-                            Text("Add Product")
+                        if (isOwnProfile) {
+                            OutlinedButton(onClick = onAddProduct, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)) {
+                                Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
+                                Spacer(Modifier.width(6.dp))
+                                Text("Add Product")
+                            }
                         }
                     }
                 }
