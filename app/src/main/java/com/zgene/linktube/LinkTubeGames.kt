@@ -479,7 +479,7 @@ private fun LinkTubeGameArtwork(
     Box(
         modifier = modifier
             .clip(RoundedCornerShape(if (iconOnly) 17.dp else 16.dp))
-            .background(Brush.linearGradient(listOf(game.firstColor, game.secondColor, game.firstColor.copy(alpha = 0.9f))),
+            .background(Brush.linearGradient(listOf(game.firstColor, game.secondColor, game.firstColor.copy(alpha = 0.9f)))),
         contentAlignment = Alignment.Center
     ) {
         Box(
