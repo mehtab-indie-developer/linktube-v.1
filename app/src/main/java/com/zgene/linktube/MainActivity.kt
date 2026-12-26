@@ -3125,30 +3125,12 @@ private fun LinkTubeWatchPage(
                     )
                     Text("Creator channel", color = Muted, fontSize = 9.sp)
                     if (showSubscribeButton) {
-                        Surface(
-                            modifier = Modifier.padding(top = 4.dp)
-                                .height(26.dp)
-                                .clickable(enabled = !subscriptionBusy, onClick = onToggleSubscription),
-                            shape = RoundedCornerShape(30.dp),
-                            color = if (isSubscribed) LinkTubeAppTheme.surfaceMuted else LinkBlue,
-                            border = if (isSubscribed) androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline) else null
-                        ) {
-                            Box(
-                                modifier = Modifier.padding(horizontal = 11.dp),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(
-                                    when {
-                                        subscriptionBusy -> "Please wait"
-                                        isSubscribed -> "Subscribed"
-                                        else -> "Subscribe"
-                                    },
-                                    color = if (isSubscribed) Ink else Color.White,
-                                    fontSize = 9.sp,
-                                    fontWeight = FontWeight.Bold
-                                )
-                            }
-                        }
+                        LinkTubeSubscribePill(
+                            isSubscribed = isSubscribed,
+                            busy = subscriptionBusy,
+                            onClick = onToggleSubscription,
+                            compact = true
+                        )
                     }
                 }
                 if (creatorPlatformLinks.isNotEmpty()) {
