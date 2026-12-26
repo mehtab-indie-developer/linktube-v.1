@@ -1770,7 +1770,11 @@ private fun LinkTubeRoot() {
                                     putExtra(Intent.EXTRA_TEXT, shareText)
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share profile"))
-                            }
+                            },
+                            isOwnProfile = true,
+                            isSubscribed = subscribedCreators.contains(profile.id),
+                            subscriptionBusy = subscriptionActionCreatorId == profile.id,
+                            onToggleSubscription = { toggleCreatorSubscription(profile.id) }
                         )
                     }
                 } else if (activeTab == "Features") {
