@@ -249,7 +249,9 @@ internal object LinkTubeProfileStore {
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
                     description = item.stringValue("description"),
-                    creatorId = creatorId.takeIf { creatorNames.containsKey(it) },
+                    // The content row's creator_id is authoritative even if the
+                    // channel profile is incomplete; subscriptions reference auth.users.
+                    creatorId = creatorId.takeIf { it.isNotBlank() },
                     googleAvatarUrl = creatorAvatars[creatorId]
                 )
             }
