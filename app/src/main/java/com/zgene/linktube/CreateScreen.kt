@@ -381,6 +381,17 @@ internal fun LinkTubeCreateScreen(
                         )
                     }
                     item {
+                        DailyUploadUsageCard(
+                            isLoggedIn = isLoggedIn,
+                            videoCount = videoUploadsToday,
+                            shortCount = shortUploadsToday,
+                            loading = usageLoading,
+                            loaded = usageLoaded,
+                            error = usageError,
+                            onRetry = { uploadScope.launch { refreshDailyUsage() } }
+                        )
+                    }
+                    item {
                         AnimatedContent(
                             targetState = contentType,
                             transitionSpec = {
@@ -408,7 +419,7 @@ internal fun LinkTubeCreateScreen(
                             )
                             Spacer(Modifier.height(9.dp))
                             Text(
-                                "Video category",
+                                if (contentType == "Video") "Video category" else "Short category",
                                 color = CreateInk,
                                 fontSize = 13.sp,
                                 fontWeight = FontWeight.Bold
@@ -419,7 +430,7 @@ internal fun LinkTubeCreateScreen(
                                     .horizontalScroll(rememberScrollState()),
                                 horizontalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                LINKTUBE_VIDEO_CATEGORIES.forEach { category ->
+                                categoriesForType.forEach { category ->
                                     FilterChip(
                                         selected = videoCategory == category,
                                         onClick = {
@@ -456,31 +467,38 @@ internal fun LinkTubeCreateScreen(
                             OutlinedTextField(
                                 value = description,
                                 onValueChange = { next ->
-                                    if (next.lines().size <= 50) description = next
-                                    else validationMessage = "Description can contain up to 50 lines."
+                                    if (descriptionWordCount(next) <= 50) {
+                                        description = next
+                                        validationMessage = ""
+                                    } else {
+                                        validationMessage = "Description can contain no more than 50 words."
+                                    }
                                 },
                                 modifier = Modifier.fillMaxWidth(),
                                 label = { Text("Description") },
-                                placeholder = { Text("Write a short description (maximum 50 lines)") },
+                                placeholder = { Text("Write a short description (maximum 50 words)") },
                                 minLines = 4,
                                 maxLines = 7,
                                 shape = RoundedCornerShape(13.dp)
                             )
                             Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
                                 Text(
-                                    "$descriptionLines / 50 lines",
-                                    color = if (descriptionLines > 50) CreateRed else CreateMuted,
+                                    "$descriptionWords / 50 words",
+                                    color = if (descriptionWords >= 50) CreateRed else CreateMuted,
                                     fontSize = 11.sp
                                 )
                             }
                         }
                     }
                     item {
-                        CreateSectionCard(number = "02", heading = "Video link") {
+                        CreateSectionCard(
+                            number = "02",
+                            heading = if (contentType == "Video") "YouTube video link" else "YouTube Short link"
+                        ) {
                             LinkInput(
-                                label = "YouTube video or Short link",
+                                label = if (contentType == "Video") "Regular YouTube video URL" else "YouTube Shorts URL",
                                 value = sourceUrl,
-                                placeholder = "Paste your YouTube link",
+                                placeholder = if (contentType == "Video") "https://youtube.com/watch?v=..." else "https://youtube.com/shorts/...",
                                 onValueChange = {
                                     sourceUrl = it
                                     playbackVerified = false
@@ -490,7 +508,11 @@ internal fun LinkTubeCreateScreen(
                                 onHistory = { clipboardOpen = true }
                             )
                             Text(
-                                "One link is used for playback. LinkTube identifies the YouTube source from the URL.",
+                                if (contentType == "Video") {
+                                    "Regular YouTube watch links and youtu.be links only. Shorts links are rejected in Video mode."
+                                } else {
+                                    "YouTube /shorts/ links only. Regular watch links are rejected in Short mode."
+                                },
                                 color = CreateMuted,
                                 fontSize = 11.sp
                             )
@@ -784,9 +806,9 @@ private fun ContentTypeSelector(selected: String, onSelect: (String) -> Unit) {
                         modifier = Modifier.size(25.dp)
                     )
                     Spacer(Modifier.height(5.dp))
-                    Text(type, color = if (chosen) CreateBlue else CreateInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
+                    Text(if (type == "Video") "Video" else "Short", color = if (chosen) CreateBlue else CreateInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(
-                        if (type == "Video") "Regular video" else "Short-form reel",
+                        if (type == "Video") "YouTube watch link" else "YouTube Shorts link",
                         color = CreateMuted,
                         fontSize = 10.sp
                     )
