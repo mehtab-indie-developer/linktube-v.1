@@ -1308,7 +1308,7 @@ private fun LinkTubeRoot() {
                             modifier = Modifier.width(154.dp).height(48.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
+                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "LinkTube Games", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
                             NavigationDrawerItem(
                                 label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
                                 selected = activeTab == destination,
@@ -1338,6 +1338,7 @@ private fun LinkTubeRoot() {
                                         "Downloads" -> Icons.Filled.Download
                                         "Music" -> Icons.Filled.MusicNote
                                         "Gaming" -> Icons.Filled.SportsEsports
+                                        "LinkTube Games" -> Icons.Filled.SportsEsports
                                         "Movies" -> Icons.Filled.Movie
                                         "Sports" -> Icons.Filled.EmojiEvents
                                         "Education" -> Icons.Filled.School
@@ -1366,7 +1367,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "Gaming") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games") {
                     LinkTubeNavigation(
                         selected = if (activeTab == "Creator Profile") publicCreatorReturnTab else activeTab,
                         onSelected = {
@@ -1826,7 +1827,7 @@ private fun LinkTubeRoot() {
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (activeTab != "Gaming") {
+                        if (activeTab != "LinkTube Games") {
                             LinkTubeHeader(
                                 onSearch = { activeTab = "Search";  },
                                 onNotifications = { activeTab = "Notifications" },
@@ -1848,7 +1849,7 @@ private fun LinkTubeRoot() {
                         }
 
                         when (activeTab) {
-                            "Gaming" -> LinkTubeGamesScreen(
+                            "LinkTube Games" -> LinkTubeGamesScreen(
                                 onBackToHome = { activeTab = "Home" },
                                 onOpenPass = { activeTab = "LinkTube Pass" }
                             )
