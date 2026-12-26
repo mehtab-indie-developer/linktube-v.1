@@ -1074,13 +1074,12 @@ internal fun LinkTubeCreatorUniverseScreen(
                             )
                         }
                     }
-                } else {
-                    LinkTubeSubscribePill(
-                        isSubscribed = isSubscribed,
-                        busy = subscriptionBusy,
-                        onClick = onToggleSubscription
-                    )
                 }
+                LinkTubeSubscribePill(
+                    isSubscribed = isSubscribed,
+                    busy = subscriptionBusy,
+                    onClick = onToggleSubscription
+                )
                 Surface(
                     modifier = Modifier.size(44.dp).clickable(onClick = onShareProfile),
                     shape = CircleShape,
