@@ -261,6 +261,20 @@ internal object LinkTubeProfileStore {
             .decodeList<JsonObject>()
             .firstOrNull()
 
+        // Resolve the public creator's Google avatar using the same protected RPC
+        // used by Home feed cards. Avatar lookup failure must never block a profile.
+        val publicGoogleAvatarUrl = runCatching {
+            client.postgrest.rpc(
+                function = "get_public_creator_google_avatars",
+                parameters = buildJsonObject {
+                    put("p_creator_ids", JsonArray(listOf(JsonPrimitive(userId))))
+                }
+            ).decodeList<JsonObject>()
+                .firstOrNull()
+                ?.stringValue("google_avatar_url")
+                ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        }.getOrNull()
+
         val links = client.from("profile_links")
             .select { filter { eq("user_id", userId) } }
             .decodeList<JsonObject>()
@@ -362,7 +376,7 @@ internal object LinkTubeProfileStore {
                 channelName = it.stringValue("channel_name"),
                 profession = it.stringValue("profession"),
                 bio = it.stringValue("bio"),
-                avatarUrl = null,
+                avatarUrl = publicGoogleAvatarUrl,
                 country = it.stringValue("country"),
                 websiteUrl = it.nullableStringValue("website_url"),
                 profileComplete = it.booleanValue("profile_complete"),
