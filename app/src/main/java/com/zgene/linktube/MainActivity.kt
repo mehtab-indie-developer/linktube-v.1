@@ -2786,10 +2786,7 @@ internal fun LinkTubeVideoCard(
                     modifier = Modifier
                         .size(43.dp)
                         .clip(CircleShape)
-                        .border(1.dp, Color(0xFFE6EAF1), CircleShape)
-                        .clickable(enabled = !video.creatorId.isNullOrBlank()) {
-                            video.creatorId?.let(onCreatorClick)
-                        },
+                        .border(1.dp, Color(0xFFE6EAF1), CircleShape),
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(10.dp))
