@@ -1366,7 +1366,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "Gaming") {
                     LinkTubeNavigation(
                         selected = if (activeTab == "Creator Profile") publicCreatorReturnTab else activeTab,
                         onSelected = {
@@ -1826,26 +1826,32 @@ private fun LinkTubeRoot() {
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        LinkTubeHeader(
-                            onSearch = { activeTab = "Search";  },
-                            onNotifications = { activeTab = "Notifications" },
-                            onProfile = openProfile,
-                            profileAvatarUrl = signedInUser?.metadataString("avatar_url", "picture"),
-                            onMenu = {
-                                if (activeTab == "Shorts") {
-                                    activeTab = "Home"
-                                } else {
-                                    scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() }
-                                }
-                            },
-                            isShorts = activeTab == "Shorts"
-                        )
+                        if (activeTab != "Gaming") {
+                            LinkTubeHeader(
+                                onSearch = { activeTab = "Search";  },
+                                onNotifications = { activeTab = "Notifications" },
+                                onProfile = openProfile,
+                                profileAvatarUrl = signedInUser?.metadataString("avatar_url", "picture"),
+                                onMenu = {
+                                    if (activeTab == "Shorts") {
+                                        activeTab = "Home"
+                                    } else {
+                                        scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() }
+                                    }
+                                },
+                                isShorts = activeTab == "Shorts"
+                            )
+                        }
     
                         if (!online) {
                             OfflineNotice()
                         }
 
                         when (activeTab) {
+                            "Gaming" -> LinkTubeGamesScreen(
+                                onBackToHome = { activeTab = "Home" },
+                                onOpenPass = { activeTab = "LinkTube Pass" }
+                            )
                             "Home" -> {
                                 LinkTubeCategories(
                                     selected = selectedCategory,
