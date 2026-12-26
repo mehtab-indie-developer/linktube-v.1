@@ -67,14 +67,19 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.postgrest.from
+import io.github.jan.supabase.postgrest.query.filter.eq
 import kotlinx.coroutines.launch
 import kotlinx.serialization.json.JsonPrimitive
+import kotlinx.serialization.json.JsonObject
+import kotlinx.serialization.json.intOrNull
+import kotlinx.serialization.json.jsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.util.UUID
@@ -97,10 +102,17 @@ import kotlinx.coroutines.delay
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
+import java.time.LocalDate
+import java.time.ZoneId
 
 internal val LINKTUBE_VIDEO_CATEGORIES = listOf(
     "Gaming", "Music", "Live", "Action", "Education", "Animals", "Technology",
     "Entertainment", "Sports", "News", "Comedy", "Lifestyle", "Travel", "Science", "Other"
+)
+
+internal val LINKTUBE_SHORT_CATEGORIES = listOf(
+    "Comedy", "Dance", "Gaming", "Music", "Education", "Fitness", "Food",
+    "Sports", "Travel", "Lifestyle", "Technology", "DIY", "Other"
 )
 
 private val CreateRed = Color(0xFFED102B)
@@ -108,6 +120,29 @@ private val CreateBlue = Color(0xFF075CE5)
 private val CreateInk get() = LinkTubeAppTheme.text
 private val CreateMuted get() = LinkTubeAppTheme.mutedText
 private val CreateBackground get() = LinkTubeAppTheme.background
+
+private fun youtubeSourceIdForType(rawUrl: String, contentType: String): String? {
+    val normalized = normalizeWebAddress(rawUrl) ?: return null
+    val uri = runCatching { URI(normalized) }.getOrNull() ?: return null
+    if (!uri.scheme.equals("https", ignoreCase = true)) return null
+    val host = uri.host?.lowercase()?.removePrefix("www.") ?: return null
+    val segments = uri.path.orEmpty().split('/').filter { it.isNotBlank() }
+    val youtubeHosts = setOf("youtube.com", "m.youtube.com")
+    if (host !in youtubeHosts && host != "youtu.be") return null
+
+    val watchId = uri.rawQuery.orEmpty().split('&')
+        .firstOrNull { it.startsWith("v=") }?.substringAfter('=')
+    val candidate = when {
+        contentType == "Video" && host == "youtu.be" -> segments.firstOrNull()
+        contentType == "Video" && host in youtubeHosts && segments.firstOrNull() == "watch" -> watchId
+        contentType != "Video" && host in youtubeHosts && segments.firstOrNull() == "shorts" -> segments.getOrNull(1)
+        else -> null
+    }
+    return candidate?.takeIf { it.matches(Regex("[A-Za-z0-9_-]{11}")) }
+}
+
+private fun descriptionWordCount(value: String): Int =
+    value.trim().split(Regex("\\s+")).count { it.isNotBlank() }
 
 private fun youtubeThumbnailUrl(rawUrl: String): String? {
     val normalized = normalizeWebAddress(rawUrl) ?: return null
