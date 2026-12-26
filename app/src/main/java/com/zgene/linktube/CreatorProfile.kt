@@ -15,6 +15,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.slideInVertically
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
@@ -781,9 +782,15 @@ internal fun LinkTubeSubscribePill(
             .height(if (compact) 27.dp else 40.dp)
             .clip(shape)
             .background(
-                if (isSubscribed) LinkTubeAppTheme.surfaceMuted
-                else Brush.horizontalGradient(
-                    listOf(Color(0xFF0A70F5), UniverseBlue, Color(0xFF064FC4))
+                Brush.horizontalGradient(
+                    if (isSubscribed) {
+                        listOf(
+                            LinkTubeAppTheme.surfaceMuted,
+                            LinkTubeAppTheme.surfaceMuted
+                        )
+                    } else {
+                        listOf(Color(0xFF0A70F5), UniverseBlue, Color(0xFF064FC4))
+                    }
                 )
             )
             .then(reflectionModifier)
