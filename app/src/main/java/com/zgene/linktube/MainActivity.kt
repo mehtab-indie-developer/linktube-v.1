@@ -2895,7 +2895,7 @@ private fun LinkTubeAnimatedSelectButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
             val shineWidth = size.width * 0.30f
             val shineLeft = (size.width + shineWidth) * reflectionProgress - shineWidth
             drawRect(
@@ -5358,7 +5358,7 @@ private fun LinkTubePassBadge(
         modifier = modifier.size(108.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.matchParentSize()) {
+        Canvas(modifier = Modifier.fillMaxSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension * 0.47f
             drawCircle(
