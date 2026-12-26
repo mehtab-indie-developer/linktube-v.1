@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Collections
 import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.ShoppingBag
 import androidx.compose.material.icons.filled.Person
+import androidx.compose.material.icons.filled.PersonAdd
 import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.AutoAwesome
@@ -78,6 +79,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
@@ -736,6 +738,103 @@ private fun CreatorPlatformToken(platform: String, connected: Boolean) {
 }
 
 @Composable
+internal fun LinkTubeSubscribePill(
+    isSubscribed: Boolean,
+    busy: Boolean,
+    onClick: () -> Unit,
+    compact: Boolean = false
+) {
+    val shineProgress by rememberInfiniteTransition(label = "subscribe-reflection").animateFloat(
+        initialValue = -1f,
+        targetValue = 2f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 1900, delayMillis = 550),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "subscribe-reflection-progress"
+    )
+    val shape = RoundedCornerShape(30.dp)
+    val reflectionModifier = if (!isSubscribed && !busy) {
+        Modifier.drawWithCache {
+            val startX = size.width * (shineProgress - 0.58f)
+            val reflectionBrush = Brush.linearGradient(
+                colorStops = arrayOf(
+                    0f to Color.Transparent,
+                    0.45f to Color.White.copy(alpha = 0.42f),
+                    0.58f to Color.White.copy(alpha = 0.18f),
+                    1f to Color.Transparent
+                ),
+                start = Offset(startX, 0f),
+                end = Offset(startX + size.width * 0.62f, size.height)
+            )
+            onDrawWithContent {
+                drawContent()
+                drawRect(reflectionBrush)
+            }
+        }
+    } else {
+        Modifier
+    }
+
+    Box(
+        modifier = Modifier
+            .height(if (compact) 27.dp else 40.dp)
+            .clip(shape)
+            .background(
+                if (isSubscribed) LinkTubeAppTheme.surfaceMuted
+                else Brush.horizontalGradient(
+                    listOf(Color(0xFF0A70F5), UniverseBlue, Color(0xFF064FC4))
+                )
+            )
+            .then(reflectionModifier)
+            .clickable(enabled = !busy, onClick = onClick)
+            .border(
+                width = 1.dp,
+                color = if (isSubscribed) LinkTubeAppTheme.outline else Color.White.copy(alpha = 0.30f),
+                shape = shape
+            )
+            .padding(horizontal = if (compact) 10.dp else 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(if (compact) 4.dp else 6.dp)
+        ) {
+            when {
+                busy -> CircularProgressIndicator(
+                    modifier = Modifier.size(if (compact) 12.dp else 15.dp),
+                    color = if (isSubscribed) UniverseInk else Color.White,
+                    strokeWidth = 1.6.dp
+                )
+                isSubscribed -> Icon(
+                    Icons.Filled.CheckCircle,
+                    contentDescription = null,
+                    tint = UniverseInk,
+                    modifier = Modifier.size(if (compact) 12.dp else 15.dp)
+                )
+                else -> Icon(
+                    Icons.Filled.PersonAdd,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(if (compact) 13.dp else 16.dp)
+                )
+            }
+            Text(
+                when {
+                    busy -> "Please wait"
+                    isSubscribed -> "Subscribed"
+                    else -> "Subscribe"
+                },
+                color = if (isSubscribed) UniverseInk else Color.White,
+                fontSize = if (compact) 9.sp else 11.sp,
+                fontWeight = FontWeight.Bold,
+                maxLines = 1
+            )
+        }
+    }
+}
+
+@Composable
 internal fun LinkTubeCreatorUniverseScreen(
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
     products: List<LinkTubeShopProduct>, publishedVideos: List<DemoVideo>,
@@ -954,42 +1053,26 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 if (isOwnProfile) {
                     Surface(
-                        modifier = Modifier.height(44.dp).clickable(onClick = onEditProfile),
-                        shape = RoundedCornerShape(30.dp),
-                        color = UniverseBlue
+                        modifier = Modifier.size(40.dp).clickable(onClick = onEditProfile),
+                        shape = CircleShape,
+                        color = LinkTubeAppTheme.surfaceElevated,
+                        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                     ) {
-                        Row(
-                            Modifier.padding(horizontal = 13.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            horizontalArrangement = Arrangement.spacedBy(6.dp)
-                        ) {
-                            Icon(Icons.Filled.Edit, "Edit profile", tint = Color.White, modifier = Modifier.size(16.dp))
-                            Text("Edit Profile", color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                        }
-                    }
-                } else {
-                    Surface(
-                        modifier = Modifier.height(44.dp).clickable(enabled = !subscriptionBusy, onClick = onToggleSubscription),
-                        shape = RoundedCornerShape(30.dp),
-                        color = if (isSubscribed) LinkTubeAppTheme.surfaceElevated else UniverseBlue,
-                        border = if (isSubscribed) BorderStroke(1.dp, LinkTubeAppTheme.outline) else null
-                    ) {
-                        Box(
-                            Modifier.padding(horizontal = 14.dp),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Text(
-                                when {
-                                    subscriptionBusy -> "Please wait"
-                                    isSubscribed -> "Subscribed"
-                                    else -> "Subscribe"
-                                },
-                                color = if (isSubscribed) UniverseInk else Color.White,
-                                fontSize = 11.sp,
-                                fontWeight = FontWeight.Bold
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.Edit,
+                                "Edit profile",
+                                tint = UniverseBlue,
+                                modifier = Modifier.size(18.dp)
                             )
                         }
                     }
+                } else {
+                    LinkTubeSubscribePill(
+                        isSubscribed = isSubscribed,
+                        busy = subscriptionBusy,
+                        onClick = onToggleSubscription
+                    )
                 }
                 Surface(
                     modifier = Modifier.size(44.dp).clickable(onClick = onShareProfile),
