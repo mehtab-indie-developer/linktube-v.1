@@ -5322,7 +5322,7 @@ private data class LinkTubePassBenefit(
     val label: String
 )
 
-private data class LinkTubeLinkTubePassPriceDisplay(
+private data class LinkTubePassPriceDisplay(
     val regular: String,
     val introductory: String,
     val period: String,
