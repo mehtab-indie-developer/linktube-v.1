@@ -208,6 +208,55 @@ internal fun LinkTubeCreateScreen(
     var isUploading by remember { mutableStateOf(false) }
     val uploadScope = rememberCoroutineScope()
 
+    var videoUploadsToday by remember { mutableIntStateOf(0) }
+    var shortUploadsToday by remember { mutableIntStateOf(0) }
+    var usageLoading by remember { mutableStateOf(true) }
+    var usageLoaded by remember { mutableStateOf(false) }
+    var usageError by remember { mutableStateOf("") }
+
+    suspend fun refreshDailyUsage() {
+        val ownerId = creatorId?.takeIf { it.isNotBlank() }
+        if (ownerId == null) {
+            usageLoading = false
+            usageLoaded = false
+            videoUploadsToday = 0
+            shortUploadsToday = 0
+            return
+        }
+
+        usageLoading = true
+        usageError = ""
+        try {
+            val indiaDate = LocalDate.now(ZoneId.of("Asia/Kolkata")).toString()
+            val usageRow = client.from("creator_daily_upload_usage").select {
+                filter {
+                    eq("creator_id", ownerId)
+                    eq("usage_date", indiaDate)
+                }
+            }.decodeList<JsonObject>().firstOrNull()
+
+            videoUploadsToday = usageRow?.get("video_count")?.jsonPrimitive?.intOrNull ?: 0
+            shortUploadsToday = usageRow?.get("short_count")?.jsonPrimitive?.intOrNull ?: 0
+            usageLoaded = true
+        } catch (error: Exception) {
+            usageLoaded = false
+            usageError = error.message?.take(180)
+                ?: "Could not load your daily upload allowance."
+        } finally {
+            usageLoading = false
+        }
+    }
+
+    LaunchedEffect(creatorId) {
+        refreshDailyUsage()
+    }
+
+    val contentTypeLabel = if (contentType == "Video") "Video" else "Short"
+    val categoriesForType = if (contentType == "Video") LINKTUBE_VIDEO_CATEGORIES else LINKTUBE_SHORT_CATEGORIES
+    val selectedDailyUsage = if (contentType == "Video") videoUploadsToday else shortUploadsToday
+    val selectedDailyLimit = if (contentType == "Video") 5 else 10
+    val dailyLimitReached = usageLoaded && selectedDailyUsage >= selectedDailyLimit
+
     val clipboardHistory = remember {
         mutableStateListOf<String>().apply {
             val saved = runCatching {
@@ -279,12 +328,17 @@ internal fun LinkTubeCreateScreen(
     fun changeContentType(newType: String) {
         if (newType == contentType) return
         contentType = newType
+        videoCategory = ""
+        otherCategoryName = ""
+        sourceUrl = ""
         playbackVerified = false
+        previewOpen = false
         validationMessage = ""
+        successMessage = ""
     }
 
-    val sourceValid = youtubeThumbnailUrl(sourceUrl) != null
-    val descriptionLines = if (description.isBlank()) 0 else description.lines().size
+    val sourceValid = youtubeSourceIdForType(sourceUrl, contentType) != null
+    val descriptionWords = descriptionWordCount(description)
     BackHandler(enabled = true, onBack = onBack)
 
     var entered by remember { mutableStateOf(false) }
