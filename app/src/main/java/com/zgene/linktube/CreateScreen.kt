@@ -720,6 +720,155 @@ private fun CreateTopBar(onBack: () -> Unit, onClipboard: () -> Unit) {
 }
 
 @Composable
+private fun DailyUploadUsageCard(
+    isLoggedIn: Boolean,
+    videoCount: Int,
+    shortCount: Int,
+    loading: Boolean,
+    loaded: Boolean,
+    error: String,
+    onRetry: () -> Unit
+) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface),
+        shape = RoundedCornerShape(16.dp),
+        elevation = CardDefaults.cardElevation(1.dp)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(13.dp),
+            verticalArrangement = Arrangement.spacedBy(9.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        "Your daily upload usage",
+                        color = CreateInk,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Text(
+                        "Free allowance · Resets at midnight IST",
+                        color = CreateMuted,
+                        fontSize = 10.sp
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(20.dp),
+                    color = Color(0xFFEAF0FF)
+                ) {
+                    Text(
+                        "FREE",
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                        color = CreateBlue,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                }
+            }
+
+            when {
+                !isLoggedIn -> Text(
+                    "Sign in to load your private daily upload counts.",
+                    color = CreateMuted,
+                    fontSize = 12.sp
+                )
+                loading -> Text(
+                    "Loading your Supabase usage…",
+                    color = CreateMuted,
+                    fontSize = 12.sp
+                )
+                !loaded -> {
+                    Text(
+                        error.ifBlank { "Your daily upload usage could not be loaded." },
+                        color = CreateRed,
+                        fontSize = 12.sp
+                    )
+                    Button(
+                        onClick = onRetry,
+                        modifier = Modifier.fillMaxWidth(),
+                        colors = ButtonDefaults.buttonColors(containerColor = CreateBlue),
+                        shape = RoundedCornerShape(11.dp)
+                    ) {
+                        Text("Retry usage check")
+                    }
+                }
+                else -> {
+                    Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        DailyUploadUsageTile(
+                            modifier = Modifier.weight(1f),
+                            label = "Videos",
+                            used = videoCount,
+                            limit = 5
+                        )
+                        DailyUploadUsageTile(
+                            modifier = Modifier.weight(1f),
+                            label = "Shorts",
+                            used = shortCount,
+                            limit = 10
+                        )
+                    }
+                    Text(
+                        "These counts belong only to your signed-in account. A slot is used after a successful publish.",
+                        color = CreateMuted,
+                        fontSize = 10.sp
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun DailyUploadUsageTile(
+    modifier: Modifier = Modifier,
+    label: String,
+    used: Int,
+    limit: Int
+) {
+    val safeUsed = used.coerceAtLeast(0)
+    val progress = (safeUsed.toFloat() / limit.toFloat()).coerceIn(0f, 1f)
+    val reached = safeUsed >= limit
+    Card(
+        modifier = modifier,
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = CreateBackground)
+    ) {
+        Column(
+            modifier = Modifier.fillMaxWidth().padding(11.dp),
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text(label, color = CreateInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "$safeUsed / $limit",
+                color = if (reached) CreateRed else CreateInk,
+                fontSize = 22.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .background(Color(0xFFE2E8F0))
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .background(if (reached) CreateRed else Color(0xFF16A34A))
+                )
+            }
+            Text(
+                if (reached) "Daily limit reached" else (limit - safeUsed).toString() + " remaining today",
+                color = if (reached) CreateRed else CreateMuted,
+                fontSize = 10.sp
+            )
+        }
+    }
+}
+
+@Composable
 private fun CreatorAccountCard(isLoggedIn: Boolean, channelName: String, avatarUrl: String) {
     Card(
         modifier = Modifier.fillMaxWidth(),
