@@ -521,7 +521,7 @@ internal fun LinkTubeCreateScreen(
                     item {
                         CreateSectionCard(number = "03", heading = "Review & publish") {
                             Text(
-                                "Open the selected video and play it for 30 seconds. LinkTube counts actual HTML5 video playback where the platform exposes its player state.",
+                                "Open the selected YouTube $contentTypeLabel and play it for 30 seconds. LinkTube checks actual HTML5 playback where the embedded player exposes its state.",
                                 color = CreateMuted,
                                 fontSize = 12.sp
                             )
@@ -546,7 +546,7 @@ internal fun LinkTubeCreateScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF15803D))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("30 seconds of video playback checked", color = Color(0xFF15803D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("30 seconds of $contentTypeLabel playback checked", color = Color(0xFF15803D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Row(verticalAlignment = Alignment.Top) {
@@ -593,6 +593,12 @@ internal fun LinkTubeCreateScreen(
                                     !online -> {
                                         validationMessage = "Connect to the internet, then try publishing again."
                                     }
+                                    !usageLoaded || usageLoading -> {
+                                        validationMessage = "Your daily upload allowance is still loading. Please retry."
+                                    }
+                                    dailyLimitReached -> {
+                                        validationMessage = "Daily $contentTypeLabel limit reached ($selectedDailyLimit per India calendar day). Try again after midnight IST."
+                                    }
                                     title.isBlank() -> {
                                         validationMessage = "Add a title before publishing."
                                     }
@@ -605,8 +611,15 @@ internal fun LinkTubeCreateScreen(
                                     videoCategory == "Other" && categoryToPublish.isBlank() -> {
                                         validationMessage = "Write a category name after choosing Other."
                                     }
+                                    descriptionWordCount(description) > 50 -> {
+                                        validationMessage = "Description can contain no more than 50 words."
+                                    }
                                     !sourceValid -> {
-                                        validationMessage = "Enter a valid YouTube video or Shorts link."
+                                        validationMessage = if (contentType == "Video") {
+                                            "Enter a valid regular YouTube video link. Shorts links are not accepted here."
+                                        } else {
+                                            "Enter a valid YouTube Shorts link. Regular video links are not accepted here."
+                                        }
                                     }
                                     !playbackVerified -> {
                                         validationMessage = "Complete the 30-second video review first."
@@ -645,11 +658,13 @@ internal fun LinkTubeCreateScreen(
                                                 }
                                                 client.from("creator_content").insert(payload)
                                                 persistSubmission(contentCode)
-                                                successMessage = "Published successfully! Your $contentType is saved to LinkTube."
+                                                refreshDailyUsage()
+                                                successMessage = "Published successfully! Your $contentTypeLabel is saved to LinkTube."
                                                 onPublished()
                                             } catch (error: Exception) {
                                                 validationMessage = error.message?.take(260)
                                                     ?: "Upload failed. Please check your connection and try again."
+                                                runCatching { refreshDailyUsage() }
                                             } finally {
                                                 isUploading = false
                                             }
@@ -658,9 +673,10 @@ internal fun LinkTubeCreateScreen(
                                 }
                             },
                             modifier = Modifier.fillMaxWidth().height(52.dp),
-                            enabled = !isUploading && title.isNotBlank() && videoCategory.isNotBlank() &&
-                                (videoCategory != "Other" || categoryToPublish.isNotBlank()) && descriptionLines <= 50 &&
-                                sourceValid && playbackVerified &&
+                            enabled = !isUploading && usageLoaded && !usageLoading && !dailyLimitReached &&
+                                title.isNotBlank() && videoCategory.isNotBlank() &&
+                                (videoCategory != "Other" || categoryToPublish.isNotBlank()) &&
+                                descriptionWordCount(description) <= 50 && sourceValid && playbackVerified &&
                                 guidelinesAccepted && isLoggedIn,
                             shape = RoundedCornerShape(14.dp),
                             colors = ButtonDefaults.buttonColors(
@@ -670,7 +686,7 @@ internal fun LinkTubeCreateScreen(
                         ) {
                             Icon(Icons.Filled.CloudUpload, null)
                             Spacer(Modifier.width(8.dp))
-                            Text(if (isUploading) "Publishing…" else "Publish $contentType", fontWeight = FontWeight.ExtraBold)
+                            Text(if (isUploading) "Publishing…" else "Publish $contentTypeLabel", fontWeight = FontWeight.ExtraBold)
                         }
                     }
                 }
