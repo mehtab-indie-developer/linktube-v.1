@@ -657,6 +657,7 @@ private fun LinkTubeRoot() {
     var subscriptionsError by remember { mutableStateOf<String?>(null) }
     var subscriptionActionCreatorId by remember { mutableStateOf<String?>(null) }
     var selectedPublicCreatorId by remember { mutableStateOf<String?>(null) }
+    var publicCreatorNavigationPending by remember { mutableStateOf(false) }
     var publicCreatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
     var publicCreatorLoading by remember { mutableStateOf(false) }
     var publicCreatorError by remember { mutableStateOf<String?>(null) }
@@ -846,11 +847,12 @@ private fun LinkTubeRoot() {
     }
 
     val openPublicCreatorProfile: (String) -> Unit = { creatorId ->
-        if (signedInUser == null) {
-            Toast.makeText(context, "Sign in to open creator profiles.", Toast.LENGTH_SHORT).show()
-            openProfile()
+        if (creatorId.isBlank() || publicCreatorNavigationPending) {
+            Unit
         } else {
+            publicCreatorNavigationPending = true
             val continueToProfile: () -> Unit = {
+                publicCreatorNavigationPending = false
                 publicCreatorReturnTab = activeTab
                 selectedPublicCreatorId = creatorId
                 publicCreatorBundle = LinkTubeProfileBundle()
@@ -1873,6 +1875,7 @@ private fun LinkTubeRoot() {
                                                 video = visible.first(),
                                                 availablePlatforms = availablePlatforms,
                                                 onPlatformClick = openPlatform,
+                                                onCreatorClick = openPublicCreatorProfile,
                                                 onSelectClick = selectHomeVideo
                                             )
                                         }
@@ -1895,6 +1898,7 @@ private fun LinkTubeRoot() {
                                             video = video,
                                             availablePlatforms = availablePlatforms,
                                             onPlatformClick = openPlatform,
+                                            onCreatorClick = openPublicCreatorProfile,
                                             onSelectClick = selectHomeVideo
                                         )
                                         if ((index + 1) % 3 == 0) {
@@ -2459,6 +2463,7 @@ private fun LinkTubeHomeVideoCard(
     video: DemoVideo,
     availablePlatforms: List<LinkTubePlatform>,
     onPlatformClick: (LinkTubePlatform) -> Unit,
+    onCreatorClick: (String) -> Unit,
     onSelectClick: (DemoVideo) -> Unit
 ) {
     val displayTitle = cleanLinkTubeContentTitle(video.title)
@@ -2492,7 +2497,10 @@ private fun LinkTubeHomeVideoCard(
                     modifier = Modifier.size(40.dp)
                         .clip(CircleShape)
                         .background(LinkTubeAppTheme.selectedSurface)
-                        .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
+                        .border(1.dp, LinkTubeAppTheme.outline, CircleShape)
+                        .clickable(enabled = !video.creatorId.isNullOrBlank()) {
+                            video.creatorId?.let(onCreatorClick)
+                        },
                     contentAlignment = Alignment.Center
                 ) {
                     if (!video.googleAvatarUrl.isNullOrBlank()) {
@@ -2778,7 +2786,10 @@ internal fun LinkTubeVideoCard(
                     modifier = Modifier
                         .size(43.dp)
                         .clip(CircleShape)
-                        .border(1.dp, Color(0xFFE6EAF1), CircleShape),
+                        .border(1.dp, Color(0xFFE6EAF1), CircleShape)
+                        .clickable(enabled = !video.creatorId.isNullOrBlank()) {
+                            video.creatorId?.let(onCreatorClick)
+                        },
                     contentScale = ContentScale.Crop
                 )
                 Spacer(modifier = Modifier.width(10.dp))
