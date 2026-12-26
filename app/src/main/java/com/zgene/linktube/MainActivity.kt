@@ -1563,8 +1563,9 @@ private fun LinkTubeRoot() {
                                     continueToNextVideo()
                                 }
                             },
-                            showSubscribeButton = watchVideo.creatorId != null &&
-                                watchVideo.creatorId != signedInUser?.id,
+                            // Keep the Subscribe control visible on every creator-owned video.
+                            // The shared toggle handler safely blocks self-subscription.
+                            showSubscribeButton = !watchVideo.creatorId.isNullOrBlank(),
                             isSubscribed = watchVideo.creatorId?.let { subscribedCreators.contains(it) } == true,
                             subscriptionBusy = watchVideo.creatorId == subscriptionActionCreatorId,
                             onToggleSubscription = {
