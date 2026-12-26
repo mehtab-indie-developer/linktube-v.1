@@ -2895,7 +2895,7 @@ private fun LinkTubeAnimatedSelectButton(
             .clickable(onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.matchParentSize()) {
             val shineWidth = size.width * 0.30f
             val shineLeft = (size.width + shineWidth) * reflectionProgress - shineWidth
             drawRect(
@@ -5322,6 +5322,16 @@ private data class LinkTubePassBenefit(
     val label: String
 )
 
+private data class LinkTubeLinkTubePassPriceDisplay(
+    val regular: String,
+    val introductory: String,
+    val period: String,
+    val renewal: String,
+    val saving: String,
+    val discount: String,
+    val purchaseLabel: String
+)
+
 private data class LinkTubePassPlan(
     val id: String,
     val name: String,
@@ -5348,7 +5358,7 @@ private fun LinkTubePassBadge(
         modifier = modifier.size(108.dp),
         contentAlignment = Alignment.Center
     ) {
-        Canvas(modifier = Modifier.fillMaxSize()) {
+        Canvas(modifier = Modifier.matchParentSize()) {
             val center = Offset(size.width / 2f, size.height / 2f)
             val radius = size.minDimension * 0.47f
             drawCircle(
@@ -5524,20 +5534,10 @@ private fun LinkTubePassScreen(
         )
     }
 
-    data class PassPriceDisplay(
-        val regular: String,
-        val introductory: String,
-        val period: String,
-        val renewal: String,
-        val saving: String,
-        val discount: String,
-        val purchaseLabel: String
-    )
-
-    fun priceFor(plan: LinkTubePassPlan, yearly: Boolean): PassPriceDisplay {
+    fun priceFor(plan: LinkTubePassPlan, yearly: Boolean): LinkTubePassPriceDisplay {
         return when (plan.id) {
             "creator" -> if (yearly) {
-                PassPriceDisplay(
+                LinkTubePassPriceDisplay(
                     "₹999 / year", "₹99", "/ year",
                     "First-year offer. Then ₹999/year on renewal.",
                     "YOU SAVE ₹900 ON YOUR FIRST YEAR",
@@ -5545,7 +5545,7 @@ private fun LinkTubePassScreen(
                     "GET CREATOR PASS · ₹99"
                 )
             } else {
-                PassPriceDisplay(
+                LinkTubePassPriceDisplay(
                     "₹99 / month", "₹10", "/ month",
                     "First-purchase offer. Then ₹99/month on renewal.",
                     "YOU SAVE ₹89 ON YOUR FIRST PURCHASE",
@@ -5554,7 +5554,7 @@ private fun LinkTubePassScreen(
                 )
             }
             "advanced" -> if (yearly) {
-                PassPriceDisplay(
+                LinkTubePassPriceDisplay(
                     "₹8,999 / year", "₹4,999", "/ year",
                     "First-year offer. Then ₹8,999/year on renewal.",
                     "YOU SAVE ₹4,000 ON YOUR FIRST YEAR",
@@ -5562,7 +5562,7 @@ private fun LinkTubePassScreen(
                     "GET ADVANCED CREATOR PASS · ₹4,999"
                 )
             } else {
-                PassPriceDisplay(
+                LinkTubePassPriceDisplay(
                     "₹899 / month", "₹499", "/ month",
                     "First-purchase offer. Then ₹899/month on renewal.",
                     "YOU SAVE ₹400 ON YOUR FIRST PURCHASE",
@@ -5571,7 +5571,7 @@ private fun LinkTubePassScreen(
                 )
             }
             else -> if (yearly) {
-                PassPriceDisplay(
+                LinkTubePassPriceDisplay(
                     "₹19,999 / year", "₹9,999", "/ year",
                     "First-year offer. Then ₹19,999/year on renewal.",
                     "YOU SAVE ₹10,000 ON YOUR FIRST YEAR",
@@ -5579,7 +5579,7 @@ private fun LinkTubePassScreen(
                     "GET DEVELOPER PASS · ₹9,999"
                 )
             } else {
-                PassPriceDisplay(
+                LinkTubePassPriceDisplay(
                     "₹1,999 / month", "₹999", "/ month",
                     "First-purchase offer. Then ₹1,999/month on renewal.",
                     "YOU SAVE ₹1,000 ON YOUR FIRST PURCHASE",
@@ -5640,7 +5640,7 @@ private fun LinkTubePassScreen(
                         )
                     )
             ) {
-                Canvas(modifier = Modifier.fillMaxSize()) {
+                Canvas(modifier = Modifier.matchParentSize()) {
                     val x = size.width * heroReflectionPosition
                     drawRect(
                         brush = Brush.linearGradient(
@@ -5821,7 +5821,7 @@ private fun LinkTubePassScreen(
                             .fillMaxWidth()
                             .clip(cardShape)
                     ) {
-                        Canvas(modifier = Modifier.fillMaxSize()) {
+                        Canvas(modifier = Modifier.matchParentSize()) {
                             val x = size.width * reflectionPosition
                             drawRect(
                                 brush = Brush.linearGradient(
@@ -6180,7 +6180,7 @@ private fun LinkTubePassScreen(
                 shadowElevation = 14.dp
             ) {
                 Box {
-                    Canvas(modifier = Modifier.fillMaxSize()) {
+                    Canvas(modifier = Modifier.matchParentSize()) {
                         val x = size.width * heroReflectionPosition
                         drawRect(
                             brush = Brush.linearGradient(
