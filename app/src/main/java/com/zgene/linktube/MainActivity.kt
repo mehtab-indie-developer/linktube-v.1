@@ -3989,13 +3989,23 @@ private fun LinkTubeWatchPage(
                     .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
-                Image(
-                    painter = painterResource(video.avatar),
-                    contentDescription = "${video.creator} avatar",
-                    modifier = Modifier.size(36.dp).clip(CircleShape)
-                        .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
-                    contentScale = ContentScale.Crop
-                )
+                if (!video.googleAvatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = video.googleAvatarUrl,
+                        contentDescription = "${video.creator} avatar",
+                        modifier = Modifier.size(36.dp).clip(CircleShape)
+                            .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Image(
+                        painter = painterResource(video.avatar),
+                        contentDescription = "${video.creator} avatar",
+                        modifier = Modifier.size(36.dp).clip(CircleShape)
+                            .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                }
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
