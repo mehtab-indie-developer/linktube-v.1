@@ -451,48 +451,35 @@ private fun LinkTubeAboutPage(appVersion: String, onOpenUrl: (String) -> Unit) {
     val muted = LinkTubeAppTheme.mutedText
     val card = LinkTubeAppTheme.surfaceElevated
     val outline = LinkTubeAppTheme.outline
+    val accent = Color(0xFF2674E8)
 
-    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
-        Box(
-            modifier = Modifier.fillMaxWidth()
-                .clip(RoundedCornerShape(24.dp))
-                .background(Brush.linearGradient(listOf(Color(0xFF101B2B), Color(0xFF173A5D), Color(0xFF10263D))))
-                .padding(19.dp)
+    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Card(
+            colors = CardDefaults.cardColors(containerColor = Color(0xFF142B45)),
+            shape = RoundedCornerShape(18.dp)
         ) {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Image(
-                        painter = painterResource(R.drawable.linktube_official_logo),
-                        contentDescription = "Official LinkTube logo",
-                        modifier = Modifier.width(176.dp).height(52.dp),
-                        contentScale = ContentScale.Fit
-                    )
-                    Spacer(Modifier.weight(1f))
-                    Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(8.dp)) {
-                        Text("V$appVersion", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
-                    }
-                }
-                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.16f)))
-                Text("A ZGENE NETWORK STUDIO PRODUCT", color = Color(0xFF9EC5E8), fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp)
-                Text("Video discovery,\nwith creators at the centre.", color = Color.White,
-                    fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold)
-                Text("An independent creator-focused platform built to bring YouTube videos, Shorts and creator experiences together.",
-                    color = Color(0xFFD4E0ED), fontSize = 11.sp, lineHeight = 17.sp)
+            Column(
+                Modifier.fillMaxWidth().padding(18.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp)
+            ) {
+                Text("LINKTUBE", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
+                Text("A Zgene Network Studio product", color = Color(0xFFB9D8F3), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Text("Video discovery, with creators at the centre.", color = Color.White, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                Text("Version $appVersion", color = Color(0xFFD4E0ED), fontSize = 10.sp)
             }
         }
+
         AboutNarrativeCard(
             "THE PRODUCT", "About LinkTube",
-            "LinkTube is an independent, creator-focused video discovery app developed by Zgene Network Studio. It brings YouTube videos and Shorts together with creator profiles, subscriptions, playlists and creator tools in one connected experience. Our aim is to make discovering content and following the work of creators feel clear, useful and connected.",
-            "LinkTube is an independent product. It is not owned, operated, sponsored or endorsed by YouTube or Google.",
+            "LinkTube is an independent, creator-focused video discovery app developed by Zgene Network Studio. It brings YouTube videos and Shorts together with creator profiles, subscriptions, playlists and creator tools in one connected experience.",
+            "LinkTube is independent and is not owned, operated, sponsored or endorsed by YouTube or Google.",
             card, ink, muted, Color(0xFFED3044)
         )
         AboutNarrativeCard(
             "THE STUDIO", "Zgene Network Studio",
-            "Zgene Network Studio is an independent creative technology and development studio building applications, games, animation and digital experiences. We are a small, focused team working across product design, engineering and visual craft. We take ideas from concept through experimentation and iteration, with the aim of making products that are useful, engaging and distinctive.",
+            "Zgene Network Studio is an independent creative technology and development studio building applications, games, animation and digital experiences. Product design, engineering and visual craft come together to take ideas from concept through development.",
             "Small team. Distinctive work. Built with curiosity, care and continuous learning.",
-            card, ink, muted, Color(0xFF2674E8)
+            card, ink, muted, accent
         )
         AboutCreditsCard(card, ink, muted, outline)
         AboutCopyrightCard(card, ink, muted, outline, onOpenUrl)
@@ -500,9 +487,11 @@ private fun LinkTubeAboutPage(appVersion: String, onOpenUrl: (String) -> Unit) {
         aboutWebGroups.forEach { group ->
             AboutWebGroupCard(group, card, ink, muted, outline, onOpenUrl)
         }
-        Text("© 2027 Zgene Network Studio. All rights reserved.",
+        Text(
+            "© 2027 Zgene Network Studio. All rights reserved.",
             modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
-            color = muted, fontSize = 10.sp, textAlign = TextAlign.Center)
+            color = muted, fontSize = 10.sp, textAlign = TextAlign.Center
+        )
     }
 }
 
