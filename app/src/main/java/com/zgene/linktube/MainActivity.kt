@@ -1854,7 +1854,7 @@ private fun LinkTubeRoot() {
                         }
 
                         when (activeTab) {
-                            "Memes" -> LinkTubeMemesScreen()
+                            "Memes" -> LinkTubeMemesScreen(viewerId = signedInUser?.id)
                             "LinkTube Games" -> LinkTubeGamesScreen(
                                 onBackToHome = { activeTab = "Home" },
                                 onOpenPass = { activeTab = "LinkTube Pass" }
@@ -2521,7 +2521,7 @@ private fun HomeTopNavigationChip(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinkTubeMemesScreen() {
+private fun LinkTubeMemesScreen(viewerId: String?) {
     val context = LocalContext.current
     val memeSamples = remember {
         listOf(
@@ -2535,25 +2535,79 @@ private fun LinkTubeMemesScreen() {
         pageCount = { Int.MAX_VALUE }
     )
     val likedMemes = remember { mutableStateMapOf<Int, Boolean>() }
-    val countedViewPages = remember { mutableStateMapOf<Int, Boolean>() }
+    // These stable keys identify the three sample memes currently rendered by this page.
+    // When the feed is switched to creator_memes rows, pass each row ID as its meme key.
+    val memeKeys = remember {
+        listOf(
+            "sample_creator_one_night_feed",
+            "sample_daily_mood_episode",
+            "sample_pixel_laughs_sunrise"
+        )
+    }
+    val viewedMemes = remember { mutableStateMapOf<String, Boolean>() }
     var secondsRemaining by remember { mutableIntStateOf(10) }
     var viewCounted by remember { mutableStateOf(false) }
+    var checkingViewStatus by remember { mutableStateOf(false) }
+    var viewTrackingError by remember { mutableStateOf<String?>(null) }
+    val activeMemeKey = memeKeys[pagerState.settledPage % memeKeys.size]
+    val activeMemeCacheKey = listOf(viewerId.orEmpty(), activeMemeKey).joinToString("|")
 
-    LaunchedEffect(pagerState.settledPage) {
-        val activePage = pagerState.settledPage
-        viewCounted = countedViewPages[activePage] == true
-        if (viewCounted) {
-            secondsRemaining = 0
-        } else {
+    LaunchedEffect(activeMemeKey, viewerId) {
+        secondsRemaining = 10
+        viewCounted = viewedMemes[activeMemeCacheKey] == true
+        checkingViewStatus = !viewerId.isNullOrBlank()
+        viewTrackingError = null
+
+        if (viewerId.isNullOrBlank()) {
+            viewCounted = false
+            checkingViewStatus = false
+            viewTrackingError = "Sign in to save your one-time meme views."
+            return@LaunchedEffect
+        }
+
+        try {
+            // The server preserves completed rows, but restarts an unfinished attempt
+            // whenever the player returns to that meme.
+            val alreadyViewed = LinkTubeMemeViewStore.startOrRestart(
+                LinkTubeAuth.client,
+                activeMemeKey
+            )
+            checkingViewStatus = false
+
+            if (alreadyViewed) {
+                viewedMemes[activeMemeCacheKey] = true
+                viewCounted = true
+                secondsRemaining = 0
+                return@LaunchedEffect
+            }
+
+            viewCounted = false
             for (remaining in 10 downTo 1) {
                 secondsRemaining = remaining
                 delay(1000)
             }
-            if (pagerState.settledPage == activePage) {
+
+            // Do not complete a timer after the user has swiped to another meme.
+            if (memeKeys[pagerState.settledPage % memeKeys.size] == activeMemeKey) {
                 secondsRemaining = 0
-                countedViewPages[activePage] = true
-                viewCounted = true
+                val saved = LinkTubeMemeViewStore.complete(
+                    LinkTubeAuth.client,
+                    activeMemeKey
+                )
+                if (saved) {
+                    viewedMemes[activeMemeCacheKey] = true
+                    viewCounted = true
+                } else {
+                    viewTrackingError = "The server could not verify the full 10-second view."
+                }
             }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (error: Exception) {
+            viewTrackingError = error.message?.take(180)
+                ?: "Could not save this meme view. Please try again."
+        } finally {
+            checkingViewStatus = false
         }
     }
 
@@ -2997,7 +3051,13 @@ private fun LinkTubeMemesScreen() {
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (viewCounted) "COUNTED" else "00:${secondsRemaining.toString().padStart(2, '0')}",
+                    when {
+                        viewCounted -> "VIEWED"
+                        viewerId.isNullOrBlank() -> "SIGN IN"
+                        checkingViewStatus -> "CHECKING"
+                        viewTrackingError != null -> "RETRY"
+                        else -> "00:" + secondsRemaining.toString().padStart(2, '0')
+                    },
                     color = if (viewCounted) Color(0xFF11865A) else LinkRed,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
@@ -3019,8 +3079,13 @@ private fun LinkTubeMemesScreen() {
                 )
             }
             Text(
-                if (viewCounted) "View counted for this meme · Swipe whenever you are ready"
-                else "Stay on this meme for 10 seconds to count a view · Swiping is manual",
+                when {
+                    viewCounted -> "Viewed · 10-second timer completed for this meme"
+                    viewerId.isNullOrBlank() -> "Sign in to save your one-time meme view"
+                    checkingViewStatus -> "Checking your saved meme view..."
+                    viewTrackingError != null -> "View not saved · Swipe away and return to retry"
+                    else -> "Stay on this meme for 10 seconds to count a view · Swiping is manual"
+                },
                 color = LinkTubeAppTheme.mutedText,
                 fontSize = 8.sp,
                 maxLines = 1
