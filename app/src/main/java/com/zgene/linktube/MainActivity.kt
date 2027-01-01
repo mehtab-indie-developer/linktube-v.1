@@ -1208,6 +1208,25 @@ private fun LinkTubeRoot() {
         }
     }
 
+    val selectWatchLaterVideo: (DemoVideo) -> Unit = { video ->
+        val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == video.contentCode }
+        val destinationTab = if (shortIndex >= 0) "Shorts" else "Watch"
+        runAdTransition(destinationTab, "REWARDED") {
+            playlistQueueIds = emptyList()
+            playlistQueueIndex = -1
+            if (shortIndex >= 0) {
+                shortsReturnTab = "Watch Later"
+                selectedShortIndex = shortIndex
+                selectedWatchVideo = null
+            } else {
+                autoPlaySelectedWatchVideo = false
+                watchReturnTab = "Watch Later"
+                selectedWatchVideo = video
+                recordContentViewOnce(video.contentId)
+            }
+        }
+    }
+
     LaunchedEffect(LinkTubeAuth.isConfigured) {
         if (!LinkTubeAuth.isConfigured) {
             accountAuthReady = true
@@ -2234,11 +2253,22 @@ private fun LinkTubeRoot() {
                                 } else {
                                     LinkTubeWatchLaterScreen(
                                         savedItems = savedWatchLater,
-                                        videos = videoItems.filterNot { it.isShortForm },
+                                        videos = homeVideoItems,
                                         shorts = shortFeedItems,
                                         loading = videoSaveLoading,
                                         onBack = { activeTab = "Home" },
-                                        onOpenContent = openSavedContent,
+                                        onCreatorClick = openPublicCreatorProfile,
+                                        onSelectVideo = selectWatchLaterVideo,
+                                        onShareVideo = { sharedVideo ->
+                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(
+                                                    Intent.EXTRA_TEXT,
+                                                    "${cleanLinkTubeContentTitle(sharedVideo.title)} — ${sharedVideo.contentUrl ?: "LinkTube"}"
+                                                )
+                                            }
+                                            context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                        },
                                         onRemove = removeWatchLaterItem
                                     )
                                 }
@@ -3412,7 +3442,8 @@ private fun LinkTubeHomeVideoCard(
     onCreatorClick: (String) -> Unit,
     onSelectClick: (DemoVideo) -> Unit,
     onShareClick: (DemoVideo) -> Unit,
-    onSaveClick: (DemoVideo) -> Unit
+    onSaveClick: (DemoVideo) -> Unit,
+    savedInWatchLater: Boolean = false
 ) {
     val displayTitle = cleanLinkTubeContentTitle(video.title)
     var menuExpanded by remember(video.id) { mutableStateOf(false) }
@@ -3745,10 +3776,18 @@ private fun LinkTubeHomeVideoCard(
                         )
                         DropdownMenuItem(
                             text = {
-                                Text("Save", color = LinkTubeAppTheme.text, fontSize = 14.sp)
+                                Text(
+                                    if (savedInWatchLater) "Remove from Watch Later" else "Save",
+                                    color = LinkTubeAppTheme.text,
+                                    fontSize = 14.sp
+                                )
                             },
                             leadingIcon = {
-                                Icon(Icons.Filled.BookmarkBorder, contentDescription = null, tint = LinkTubeAppTheme.text)
+                                Icon(
+                                    if (savedInWatchLater) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                                    contentDescription = null,
+                                    tint = LinkTubeAppTheme.text
+                                )
                             },
                             onClick = {
                                 menuExpanded = false
@@ -5891,6 +5930,29 @@ private fun SaveToPlaylistDialog(
     )
 }
 
+private fun LinkTubeSavedContent.toWatchLaterDemoVideo(): DemoVideo = DemoVideo(
+    id = contentCode.hashCode(),
+    creator = creatorName.ifBlank { "YouTube creator" },
+    title = title,
+    views = "0",
+    age = "",
+    category = "Other",
+    source = sourcePlatform.ifBlank { "YouTube" },
+    duration = duration.ifBlank { if (contentType.equals("shot", true) || contentType.equals("short", true)) "SHORT" else "VIDEO" },
+    live = false,
+    first = Color(0xFF202124),
+    second = Color(0xFF4D6E91),
+    thumbnail = R.drawable.home_featured,
+    avatar = R.drawable.short_creator,
+    ratingVotes = listOf(0, 0, 0, 0, 0),
+    connectedPlatforms = listOf("YouTube"),
+    contentUrl = contentUrl,
+    downloadUrl = downloadUrl,
+    aspectRatio = if (contentType.equals("shot", true) || contentType.equals("short", true)) 9f / 16f else 16f / 9f,
+    contentCodeOverride = contentCode,
+    contentId = contentId
+)
+
 @Composable
 private fun LinkTubeWatchLaterScreen(
     savedItems: List<LinkTubeSavedContent>,
@@ -5898,7 +5960,9 @@ private fun LinkTubeWatchLaterScreen(
     shorts: List<DemoShort>,
     loading: Boolean,
     onBack: () -> Unit,
-    onOpenContent: (LinkTubeSavedContent) -> Unit,
+    onCreatorClick: (String) -> Unit,
+    onSelectVideo: (DemoVideo) -> Unit,
+    onShareVideo: (DemoVideo) -> Unit,
     onRemove: (String) -> Unit
 ) {
     Column(modifier = Modifier.fillMaxSize().background(PageBackground)) {
@@ -5937,33 +6001,83 @@ private fun LinkTubeWatchLaterScreen(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(savedItems, key = { it.contentCode }) { item ->
-                    val video = videos.firstOrNull { it.contentCode == item.contentCode }
-                    val short = shorts.firstOrNull { it.contentCode == item.contentCode }
-                    Card(
-                        modifier = Modifier.fillMaxWidth().clickable { onOpenContent(item) },
-                        shape = RoundedCornerShape(13.dp),
-                        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
-                    ) {
-                        Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                            Box(
-                                modifier = Modifier.size(width = 112.dp, height = 72.dp).clip(RoundedCornerShape(9.dp))
-                                    .background(Brush.linearGradient(listOf(LinkBlue, LinkRed))),
-                                contentAlignment = Alignment.Center
+                    val resolvedVideo = videos.firstOrNull { it.contentCode == item.contentCode }
+                        ?: item.toWatchLaterDemoVideo()
+                    val isShortItem = item.contentType.equals("shot", true) ||
+                        item.contentType.equals("short", true) ||
+                        resolvedVideo.isShortForm
+
+                    if (!isShortItem) {
+                        // Reuse the exact Home feed card. The thumbnail itself is not clickable;
+                        // SELECT VIDEO is the only way to open the in-app Watch player.
+                        LinkTubeHomeVideoCard(
+                            video = resolvedVideo,
+                            onCreatorClick = onCreatorClick,
+                            onSelectClick = onSelectVideo,
+                            onShareClick = onShareVideo,
+                            onSaveClick = { onRemove(item.contentCode) },
+                            savedInWatchLater = true
+                        )
+                    } else {
+                        // Keep Shorts visually distinct, but remove the old whole-card/direct URL
+                        // click. The animated Select action routes through LinkTube's own player.
+                        val shortPreview = shorts.firstOrNull { it.contentCode == item.contentCode }?.toDemoVideo()
+                            ?: if (resolvedVideo.isShortForm) resolvedVideo
+                            else resolvedVideo.copy(aspectRatio = 9f / 16f)
+                        Card(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(13.dp),
+                            colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
+                            elevation = CardDefaults.cardElevation(defaultElevation = if (LinkTubeAppTheme.isDark) 0.dp else 2.dp),
+                            border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                        ) {
+                            Column(
+                                modifier = Modifier.fillMaxWidth().padding(9.dp),
+                                verticalArrangement = Arrangement.spacedBy(9.dp)
                             ) {
-                                when {
-                                    video != null -> Image(painterResource(video.thumbnail), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    short != null -> Image(painterResource(short.thumbnail), null, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
-                                    else -> Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(30.dp))
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    Box(
+                                        modifier = Modifier.size(width = 112.dp, height = 72.dp)
+                                            .clip(RoundedCornerShape(9.dp))
+                                            .background(Color.Black),
+                                        contentAlignment = Alignment.Center
+                                    ) {
+                                        LinkTubeVideoThumbnail(
+                                            rawUrl = shortPreview.contentUrl,
+                                            platformName = "YouTube",
+                                            contentDescription = "${shortPreview.title} thumbnail",
+                                            modifier = Modifier.fillMaxSize()
+                                        )
+                                    }
+                                    Spacer(Modifier.width(10.dp))
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(3.dp)
+                                    ) {
+                                        Text(
+                                            cleanLinkTubeContentTitle(shortPreview.title),
+                                            color = Ink,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis
+                                        )
+                                        Text(shortPreview.creator, color = Muted, fontSize = 10.sp, maxLines = 1)
+                                        Text("SHORT · YouTube", color = LinkBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                    }
+                                    IconButton(onClick = { onRemove(item.contentCode) }) {
+                                        Icon(Icons.Filled.Bookmark, contentDescription = "Remove from Watch Later", tint = LinkBlue)
+                                    }
                                 }
-                            }
-                            Spacer(Modifier.width(10.dp))
-                            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                                Text(item.title, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                                Text(item.creatorName, color = Muted, fontSize = 10.sp, maxLines = 1)
-                                Text(item.contentType.uppercase() + " · " + item.sourcePlatform, color = LinkBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                            }
-                            IconButton(onClick = { onRemove(item.contentCode) }) {
-                                Icon(Icons.Filled.Bookmark, contentDescription = "Remove from Watch Later", tint = LinkBlue)
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.End
+                                ) {
+                                    LinkTubeAnimatedSelectButton(
+                                        onClick = { onSelectVideo(shortPreview) },
+                                        modifier = Modifier.width(128.dp)
+                                    )
+                                }
                             }
                         }
                     }
