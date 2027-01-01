@@ -2719,10 +2719,11 @@ private fun LinkTubeMemesScreen() {
                             .padding(8.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(Color(0xFFFBF4E8))
-                            .padding(13.dp)
+                            .padding(horizontal = 14.dp, vertical = 12.dp)
                     ) {
                         Column(
                             modifier = Modifier.fillMaxSize(),
+                            horizontalAlignment = Alignment.CenterHorizontally,
                             verticalArrangement = Arrangement.SpaceBetween
                         ) {
                             Surface(
@@ -2731,65 +2732,73 @@ private fun LinkTubeMemesScreen() {
                             ) {
                                 Text(
                                     "RELATABLE",
-                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
                                     color = Color(0xFF52647E),
-                                    fontSize = 8.sp,
+                                    fontSize = 9.sp,
                                     fontWeight = FontWeight.ExtraBold,
-                                    letterSpacing = 0.45.sp
+                                    letterSpacing = 0.55.sp
                                 )
                             }
 
-                            Row(
+                            Column(
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .weight(1f),
-                                verticalAlignment = Alignment.CenterVertically,
-                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
                             ) {
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(5.dp)
-                                ) {
-                                    Text(
-                                        "POV: ME AT NIGHT",
-                                        color = Color(0xFF667891),
-                                        fontSize = 10.sp,
-                                        fontWeight = FontWeight.ExtraBold
-                                    )
-                                    Text(
-                                        meme[2],
-                                        color = Color(0xFF172C48),
-                                        fontSize = 22.sp,
-                                        fontWeight = FontWeight.Black,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        meme[3],
-                                        color = Color(0xFFE34442),
-                                        fontSize = 21.sp,
-                                        fontWeight = FontWeight.Black,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        meme[4],
-                                        color = Color(0xFF617087),
-                                        fontSize = 9.sp,
-                                        fontWeight = FontWeight.Bold
-                                    )
-                                    Text(
-                                        meme[5],
-                                        color = Color(0xFF172C48),
-                                        fontSize = 17.sp,
-                                        fontWeight = FontWeight.Black
-                                    )
-                                }
+                                Text(
+                                    "POV: ME AT NIGHT",
+                                    color = Color(0xFF667891),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.45.sp,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(7.dp))
+                                Text(
+                                    meme[2],
+                                    color = Color(0xFF172C48),
+                                    fontSize = 31.sp,
+                                    lineHeight = 35.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    meme[3],
+                                    color = Color(0xFFE34442),
+                                    fontSize = 29.sp,
+                                    lineHeight = 33.sp,
+                                    fontWeight = FontWeight.Black,
+                                    maxLines = 2,
+                                    textAlign = TextAlign.Center
+                                )
+                                Spacer(Modifier.height(5.dp))
+                                Text(
+                                    meme[4],
+                                    color = Color(0xFF617087),
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    textAlign = TextAlign.Center
+                                )
+                                Text(
+                                    meme[5],
+                                    color = Color(0xFF172C48),
+                                    fontSize = 25.sp,
+                                    lineHeight = 29.sp,
+                                    fontWeight = FontWeight.Black,
+                                    textAlign = TextAlign.Center
+                                )
 
-                                Column(
-                                    modifier = Modifier.width(91.dp),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                Spacer(Modifier.height(13.dp))
+
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Canvas(modifier = Modifier.size(69.dp)) {
+                                    Canvas(modifier = Modifier.size(116.dp)) {
                                         val cx = size.width / 2f
                                         val cy = size.height / 2f
                                         drawCircle(Color(0xFFF7C65D))
@@ -2798,66 +2807,75 @@ private fun LinkTubeMemesScreen() {
                                             color = Color(0xFF344A66),
                                             start = Offset(cx, cy),
                                             end = Offset(cx, cy - size.height * 0.23f),
-                                            strokeWidth = 4.dp.toPx(),
+                                            strokeWidth = 6.dp.toPx(),
                                             cap = StrokeCap.Round
                                         )
                                         drawLine(
                                             color = Color(0xFF344A66),
                                             start = Offset(cx, cy),
                                             end = Offset(cx + size.width * 0.20f, cy + size.height * 0.12f),
-                                            strokeWidth = 4.dp.toPx(),
+                                            strokeWidth = 6.dp.toPx(),
                                             cap = StrokeCap.Round
                                         )
-                                        drawCircle(Color(0xFF344A66), radius = 3.dp.toPx())
+                                        drawCircle(Color(0xFF344A66), radius = 4.dp.toPx())
                                     }
+
+                                    Spacer(Modifier.width(18.dp))
 
                                     Surface(
                                         modifier = Modifier
-                                            .width(79.dp)
-                                            .height(92.dp),
+                                            .width(116.dp)
+                                            .height(158.dp),
                                         color = Color(0xFF233C5B),
-                                        shape = RoundedCornerShape(13.dp)
+                                        shape = RoundedCornerShape(18.dp),
+                                        shadowElevation = 5.dp
                                     ) {
                                         Column(
                                             modifier = Modifier
                                                 .fillMaxSize()
-                                                .padding(6.dp)
-                                                .clip(RoundedCornerShape(9.dp))
+                                                .padding(7.dp)
+                                                .clip(RoundedCornerShape(12.dp))
                                                 .background(Color(0xFFDCE7F1))
-                                                .padding(6.dp),
+                                                .padding(8.dp),
                                             horizontalAlignment = Alignment.CenterHorizontally,
-                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                            verticalArrangement = Arrangement.spacedBy(9.dp)
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .width(28.dp)
-                                                    .height(4.dp)
+                                                    .width(39.dp)
+                                                    .height(5.dp)
                                                     .clip(CircleShape)
                                                     .background(Color(0xFF233C5B))
                                             )
-                                            repeat(2) { index ->
+                                            repeat(3) { index ->
                                                 Surface(
                                                     modifier = Modifier
                                                         .fillMaxWidth()
-                                                        .height(21.dp),
+                                                        .height(29.dp),
                                                     color = Color.White,
-                                                    shape = RoundedCornerShape(5.dp)
+                                                    shape = RoundedCornerShape(7.dp)
                                                 ) {
                                                     Row(
-                                                        modifier = Modifier.padding(horizontal = 5.dp),
+                                                        modifier = Modifier.padding(horizontal = 7.dp),
                                                         verticalAlignment = Alignment.CenterVertically
                                                     ) {
                                                         Box(
                                                             modifier = Modifier
-                                                                .size(7.dp)
+                                                                .size(10.dp)
                                                                 .clip(CircleShape)
-                                                                .background(if (index == 0) LinkRed else Color(0xFFE6B34A))
+                                                                .background(
+                                                                    when (index) {
+                                                                        0 -> LinkRed
+                                                                        1 -> Color(0xFFE6B34A)
+                                                                        else -> LinkBlue
+                                                                    }
+                                                                )
                                                         )
-                                                        Spacer(Modifier.width(5.dp))
+                                                        Spacer(Modifier.width(7.dp))
                                                         Box(
                                                             modifier = Modifier
                                                                 .fillMaxWidth()
-                                                                .height(5.dp)
+                                                                .height(6.dp)
                                                                 .clip(CircleShape)
                                                                 .background(Color(0xFFAAB9CB))
                                                         )
@@ -2873,15 +2891,14 @@ private fun LinkTubeMemesScreen() {
                                 "THE FEED NEVER SLEEPS.",
                                 modifier = Modifier.fillMaxWidth(),
                                 color = Color(0xFF738198),
-                                fontSize = 9.sp,
+                                fontSize = 10.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 textAlign = TextAlign.Center,
-                                letterSpacing = 0.35.sp
+                                letterSpacing = 0.45.sp
                             )
                         }
                     }
                 }
-
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
