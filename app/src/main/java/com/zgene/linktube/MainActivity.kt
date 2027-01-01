@@ -2561,8 +2561,8 @@ private fun LinkTubeMemesScreen() {
         modifier = Modifier
             .fillMaxSize()
             .background(PageBackground)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(7.dp)
+            .padding(horizontal = 12.dp, vertical = 4.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)
     ) {
         Row(
             modifier = Modifier
@@ -2635,7 +2635,7 @@ private fun LinkTubeMemesScreen() {
             modifier = Modifier.weight(1f),
             beyondViewportPageCount = 1,
             userScrollEnabled = true,
-            pageSpacing = 8.dp
+            pageSpacing = 4.dp
         ) { page ->
             val sampleIndex = page % memeSamples.size
             val meme = memeSamples[sampleIndex]
@@ -2657,7 +2657,7 @@ private fun LinkTubeMemesScreen() {
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(49.dp),
+                        .height(45.dp),
                     color = LinkTubeAppTheme.surfaceElevated,
                     shape = RoundedCornerShape(14.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
@@ -2899,25 +2899,10 @@ private fun LinkTubeMemesScreen() {
                         }
                     }
                 }
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(25.dp)
-                        .clip(RoundedCornerShape(10.dp))
-                        .background(LinkTubeAppTheme.surfaceElevated)
-                        .border(1.dp, LinkTubeAppTheme.outline, RoundedCornerShape(10.dp))
-                        .padding(horizontal = 10.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Text("↑ Swipe up", color = LinkTubeAppTheme.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.weight(1f))
-                    Text("Swipe down ↓", color = LinkTubeAppTheme.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
-                }
-
                 Surface(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(62.dp),
+                        .height(58.dp),
                     color = LinkTubeAppTheme.surfaceElevated,
                     shape = RoundedCornerShape(16.dp),
                     border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
