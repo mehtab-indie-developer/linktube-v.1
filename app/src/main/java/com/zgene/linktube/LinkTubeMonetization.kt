@@ -254,7 +254,7 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
             ) {
                 if (loadError != null) Notice("Refresh incomplete", loadError.orEmpty(), Tone.Warning)
                 when (page) {
-                    "overview" -> OverviewPage(loaded)
+                    "overview" -> OverviewPage(loaded, creatorAdSummary)
                     "content" -> ContentPage(loaded)
                     "ads" -> AdFormatEarningsPage(creatorAdSummary)
                     "earnings" -> EarningsPage(loaded, creatorAdSummary)
@@ -320,7 +320,7 @@ private fun EligibilityNotice(data: MonetizationData) {
 }
 
 @Composable
-private fun OverviewPage(data: MonetizationData) {
+private fun OverviewPage(data: MonetizationData, adSummary: JsonObject?) {
     Text("Overview", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     Text("Your creator performance and earnings at a glance.", color = MonetizationMuted, fontSize = 11.sp)
     EligibilityNotice(data)
@@ -334,12 +334,19 @@ private fun OverviewPage(data: MonetizationData) {
                 if (data.eligibility == "eligible") "ESTIMATED CREATOR EARNINGS · LIFETIME" else "CREATOR EARNINGS",
                 color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp
             )
-            if (data.eligibility == "eligible" && data.estimateMin != null && data.estimateMax != null && data.rate != null) {
+            val formatRows = adSummary?.array("estimated_formats")?.mapNotNull { it as? JsonObject }.orEmpty()
+            val pricedRows = formatRows.filter { it.decimal("estimated_creator_share_7d") != null }
+            val estimateCurrency = pricedRows.firstOrNull()?.str("currency_code")?.ifBlank { "USD" } ?: "USD"
+            val creatorEstimate = pricedRows.sumOf { it.decimal("estimated_creator_share_7d") ?: 0.0 }
+            if (data.eligibility == "eligible" && pricedRows.isNotEmpty()) {
                 Text(
-                    "${monetizationMoney(data.estimateMin, data.rate.currency)} – ${monetizationMoney(data.estimateMax, data.rate.currency)}",
+                    monetizationMoney(creatorEstimate, estimateCurrency),
                     color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
                 )
-                Text("Estimated creator share · Subject to market adjustments", color = Color(0xFFC6D8F2), fontSize = 10.sp)
+                Text("Estimated creator share · Last 7 days · " + estimateCurrency, color = Color(0xFFC6D8F2), fontSize = 10.sp)
+            } else if (data.eligibility == "eligible") {
+                Text("Waiting for AdMob data", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                Text("Format-level estimates appear after the daily network report is connected.", color = Color(0xFFC6D8F2), fontSize = 10.sp)
             } else {
                 Text("Not active yet", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
                 Text("Estimated earnings appear after eligibility approval.", color = Color(0xFFC6D8F2), fontSize = 10.sp)
@@ -371,13 +378,7 @@ private fun OverviewPage(data: MonetizationData) {
     } else data.actual.forEach {
         SimpleRow("Your reported ad share · ${it.currency}", "${it.paidEvents} SDK paid events · Last 30 days ${monetizationMoney(it.last30DaysCreatorShare, it.currency)}", monetizationMoney(it.creatorShare, it.currency))
     }
-    data.rate?.let {
-        SimpleRow(
-            "Current market estimate",
-            "Gross range per ${monetizationCount(it.baseViews.toLong())} eligible views",
-            "${monetizationMoney(it.grossMin, it.currency)} – ${monetizationMoney(it.grossMax, it.currency)}"
-        )
-    }
+    AdFormatSummarySection(adSummary)
 }
 
 @Composable
@@ -447,12 +448,6 @@ private fun EarningsPage(data: MonetizationData, adSummary: JsonObject?) {
         SimpleRow("LinkTube share", "Platform portion of those paid events", monetizationMoney(it.platformShare, it.currency))
     }
     Text("Estimated shared advertising by ad format", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    if (data.eligibility != "eligible" || data.estimateMin == null || data.estimateMax == null || data.rate == null) {
-        EmptyCard("Estimate not activated", "Estimated banner, interstitial and native revenue is available only to approved creators.")
-    } else {
-        SimpleRow("Creator estimate", "Your ${data.rate.creatorShare}% share of gross market estimate", "${monetizationMoney(data.estimateMin, data.rate.currency)} – ${monetizationMoney(data.estimateMax, data.rate.currency)}")
-        SimpleRow("LinkTube share", "${data.rate.platformShare}% of gross estimate", "${monetizationMoney(data.estimateMin * data.rate.platformShare / data.rate.creatorShare, data.rate.currency)} – ${monetizationMoney(data.estimateMax * data.rate.platformShare / data.rate.creatorShare, data.rate.currency)}")
-    }
     AdFormatSummarySection(adSummary)
     Notice(
         "Estimates are not payable balances",
@@ -464,41 +459,9 @@ private fun EarningsPage(data: MonetizationData, adSummary: JsonObject?) {
 @Composable
 private fun RatesPage(data: MonetizationData, adSummary: JsonObject?) {
     Text("Rate details", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("The active market estimate used for eligible content.", color = MonetizationMuted, fontSize = 11.sp)
-    val rate = data.rate
-    if (rate == null) {
-        DynamicAdRateInfo(adSummary)
-        return
-    }
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(17.dp),
-        colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-        border = BorderStroke(1.dp, MonetizationLine)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            Text("CURRENT GROSS MARKET RANGE", color = MonetizationMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text("${monetizationMoney(rate.grossMin, rate.currency)} – ${monetizationMoney(rate.grossMax, rate.currency)}", color = MonetizationInk, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Per ${monetizationCount(rate.baseViews.toLong())} eligible views", color = MonetizationMuted, fontSize = 10.sp)
-            HorizontalDivider(color = MonetizationLine)
-            SimpleRow("Creator share", "Share of eligible gross estimate", "${rate.creatorShare}%")
-            SimpleRow("LinkTube share", "Platform share of gross estimate", "${rate.platformShare}%")
-            HorizontalDivider(color = MonetizationLine)
-            Text("YOUR ESTIMATED SHARE PER ${monetizationCount(rate.baseViews.toLong())} VIEWS", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-            Text(
-                "${monetizationMoney(rate.grossMin * rate.creatorShare / 100.0, rate.currency)} – ${monetizationMoney(rate.grossMax * rate.creatorShare / 100.0, rate.currency)}",
-                color = MonetizationGreen, fontSize = 18.sp, fontWeight = FontWeight.ExtraBold
-            )
-            Text("Rate schedule: ${rate.name} · Version ${rate.version}", color = MonetizationMuted, fontSize = 9.sp)
-        }
-    }
-    Notice(
-        "How estimates are calculated",
-        "The current schedule uses the global market range for all topics. Topic-specific rates and like-engagement bonuses activate only when their thresholds are configured in an active rate version. Ad impression counts are used internally and are not shown here.",
-        Tone.Info
-    )
+    Text("Daily AdMob reporting · separate rates by advertising format and country.", color = MonetizationMuted, fontSize = 11.sp)
+    DynamicAdRateInfo(adSummary)
 }
-
 @Composable
 private fun PayoutsPage(data: MonetizationData) {
     Text("Payouts", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
