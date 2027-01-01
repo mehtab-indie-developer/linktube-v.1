@@ -1839,6 +1839,7 @@ private fun LinkTubeRoot() {
                             ) { Text("Back", color = Color.White) }
                         }
                         else -> LinkTubeCreatorUniverseScreen(
+                            client = LinkTubeAuth.client,
                             profile = publicProfile,
                             links = publicCreatorBundle.links,
                             modules = publicCreatorBundle.modules,
@@ -1914,6 +1915,7 @@ private fun LinkTubeRoot() {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
                     } else {
                         LinkTubeCreatorUniverseScreen(
+                            client = LinkTubeAuth.client,
                             profile = profile.copy(
                                 avatarUrl = signedInProfileAvatarUrl ?: profile.avatarUrl
                             ),
