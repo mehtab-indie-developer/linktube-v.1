@@ -1914,7 +1914,8 @@ private fun LinkTubeRoot() {
                         creatorId = signedInUser?.id,
                         creatorChannelName = creatorBundle.profile?.channelName
                             ?: signedInUser?.metadataString("full_name", "name").orEmpty(),
-                        creatorAvatarUrl = signedInUser?.metadataString("avatar_url", "picture").orEmpty(),
+                        creatorAvatarUrl = creatorBundle.profile?.avatarUrl
+                            ?: signedInUser?.metadataString("avatar_url", "picture").orEmpty(),
                         onBack = { activeTab = "Home" },
                         onPublished = {
                             val publishedByUserId = signedInUser?.id
@@ -1954,7 +1955,8 @@ private fun LinkTubeRoot() {
                                 onSearch = { activeTab = "Search";  },
                                 onNotifications = { activeTab = "Notifications" },
                                 onProfile = openProfile,
-                                profileAvatarUrl = signedInUser?.metadataString("avatar_url", "picture"),
+                                profileAvatarUrl = creatorBundle.profile?.avatarUrl
+                                    ?: signedInUser?.metadataString("avatar_url", "picture"),
                                 onMenu = {
                                     if (activeTab == "Shorts" || activeTab == "Memes") {
                                         activeTab = "Home"
@@ -4136,13 +4138,11 @@ private fun LinkTubeWatchPage(
                         contentScale = ContentScale.Crop
                     )
                 } else {
-                    Image(
-                        painter = painterResource(video.avatar),
-                        contentDescription = "${video.creator} avatar",
-                        modifier = Modifier.size(36.dp).clip(CircleShape)
-                            .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
-                        contentScale = ContentScale.Crop
-                    )
+                    Box(Modifier.size(36.dp).clip(CircleShape)
+                        .background(LinkTubeAppTheme.surfaceMuted), contentAlignment = Alignment.Center) {
+                        Text(video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
+                            color = LinkBlue, fontWeight = FontWeight.Bold)
+                    }
                 }
                 Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
