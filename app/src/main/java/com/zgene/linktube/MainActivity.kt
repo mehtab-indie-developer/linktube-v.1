@@ -2535,26 +2535,32 @@ private fun LinkTubeMemesScreen() {
         pageCount = { Int.MAX_VALUE }
     )
     val likedMemes = remember { mutableStateMapOf<Int, Boolean>() }
-    var autoNext by remember { mutableStateOf(true) }
+    val countedViewPages = remember { mutableStateMapOf<Int, Boolean>() }
     var secondsRemaining by remember { mutableIntStateOf(10) }
+    var viewCounted by remember { mutableStateOf(false) }
 
-    LaunchedEffect(autoNext, pagerState.settledPage) {
-        if (!autoNext) {
+    LaunchedEffect(pagerState.settledPage) {
+        val activePage = pagerState.settledPage
+        viewCounted = countedViewPages[activePage] == true
+        if (viewCounted) {
             secondsRemaining = 0
-            return@LaunchedEffect
+        } else {
+            for (remaining in 10 downTo 1) {
+                secondsRemaining = remaining
+                delay(1000)
+            }
+            if (pagerState.settledPage == activePage) {
+                secondsRemaining = 0
+                countedViewPages[activePage] = true
+                viewCounted = true
+            }
         }
-        for (remaining in 10 downTo 1) {
-            secondsRemaining = remaining
-            delay(1000)
-        }
-        secondsRemaining = 0
-        pagerState.animateScrollToPage(pagerState.settledPage + 1)
     }
 
-    val progress = if (autoNext) {
-        ((10 - secondsRemaining).coerceIn(0, 10)) / 10f
+    val progress = if (viewCounted) {
+        1f
     } else {
-        0f
+        ((10 - secondsRemaining).coerceIn(0, 10)) / 10f
     }
 
     Column(
@@ -2570,7 +2576,7 @@ private fun LinkTubeMemesScreen() {
                 .padding(horizontal = 3.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 Text(
                     "Memes",
                     color = LinkTubeAppTheme.text,
@@ -2582,51 +2588,6 @@ private fun LinkTubeMemesScreen() {
                     color = LinkTubeAppTheme.mutedText,
                     fontSize = 11.sp
                 )
-                Text(
-                    if (autoNext) "AUTO ON · 10 SEC" else "AUTO OFF · MANUAL SWIPE",
-                    color = if (autoNext) Color(0xFF11865A) else LinkTubeAppTheme.mutedText,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.ExtraBold,
-                    letterSpacing = 0.35.sp
-                )
-            }
-
-            Surface(
-                modifier = Modifier
-                    .clip(RoundedCornerShape(15.dp))
-                    .clickable { autoNext = !autoNext }
-                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
-                color = LinkTubeAppTheme.surfaceElevated,
-                shape = RoundedCornerShape(15.dp),
-                border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
-            ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
-                ) {
-                    Text(
-                        "AUTO NEXT",
-                        color = LinkTubeAppTheme.text,
-                        fontSize = 10.sp,
-                        fontWeight = FontWeight.ExtraBold
-                    )
-                    Box(
-                        modifier = Modifier
-                            .width(40.dp)
-                            .height(23.dp)
-                            .clip(CircleShape)
-                            .background(if (autoNext) Color(0xFF15996A) else Color(0xFF98A3B2)),
-                        contentAlignment = if (autoNext) Alignment.CenterEnd else Alignment.CenterStart
-                    ) {
-                        Box(
-                            modifier = Modifier
-                                .padding(3.dp)
-                                .size(17.dp)
-                                .background(Color.White, CircleShape)
-                        )
-                    }
-                }
             }
         }
 
@@ -3028,7 +2989,7 @@ private fun LinkTubeMemesScreen() {
         ) {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
-                    "NEXT MEME",
+                    "VIEW COUNT",
                     color = LinkTubeAppTheme.mutedText,
                     fontSize = 9.sp,
                     fontWeight = FontWeight.ExtraBold,
@@ -3036,8 +2997,8 @@ private fun LinkTubeMemesScreen() {
                 )
                 Spacer(Modifier.weight(1f))
                 Text(
-                    if (autoNext) "00:${secondsRemaining.toString().padStart(2, '0')}" else "PAUSED",
-                    color = LinkRed,
+                    if (viewCounted) "COUNTED" else "00:${secondsRemaining.toString().padStart(2, '0')}",
+                    color = if (viewCounted) Color(0xFF11865A) else LinkRed,
                     fontSize = 12.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
@@ -3054,12 +3015,12 @@ private fun LinkTubeMemesScreen() {
                         .fillMaxWidth(progress)
                         .fillMaxHeight()
                         .clip(CircleShape)
-                        .background(LinkRed)
+                        .background(if (viewCounted) Color(0xFF15996A) else LinkRed)
                 )
             }
             Text(
-                if (autoNext) "Auto advances every 10 seconds · Manual swipe always works"
-                else "Auto Next is paused · Swipe manually to change memes",
+                if (viewCounted) "View counted for this meme · Swipe whenever you are ready"
+                else "Stay on this meme for 10 seconds to count a view · Swiping is manual",
                 color = LinkTubeAppTheme.mutedText,
                 fontSize = 8.sp,
                 maxLines = 1
