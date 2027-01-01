@@ -24,6 +24,8 @@ const json = (body: unknown, status = 200) =>
 
 let amazonAccessToken: string | null = null;
 let amazonTokenExpiresAt = 0;
+const productPreviewCache = new Map<string, { product: ProductPreview; expiresAt: number }>();
+const requestRateLimits = new Map<string, { windowStartedAt: number; count: number }>();
 
 async function resolveShortLink(input: URL): Promise<URL> {
   const host = input.hostname.toLowerCase();
@@ -31,18 +33,19 @@ async function resolveShortLink(input: URL): Promise<URL> {
   const isShortFlipkart = host === "fkrt.it";
   if (!isShortAmazon && !isShortFlipkart) return input;
 
-  const response = await fetch(input.toString(), {
+  let response = await fetch(input.toString(), {
     method: "HEAD",
     redirect: "follow",
     signal: AbortSignal.timeout(8000),
-  }).catch(async () => {
-    return await fetch(input.toString(), {
+  }).catch(() => null);
+  if (!response || !response.ok || new URL(response.url).hostname.toLowerCase() === host) {
+    response = await fetch(input.toString(), {
       method: "GET",
       headers: { Range: "bytes=0-0" },
       redirect: "follow",
       signal: AbortSignal.timeout(8000),
     });
-  });
+  }
   const resolved = new URL(response.url);
   if (isShortAmazon && !/(^|\.)amazon\.in$/i.test(resolved.hostname)) {
     throw new Error("This short link does not resolve to an Amazon India product.");
@@ -228,8 +231,36 @@ Deno.serve(async (req) => {
   if (req.method === "OPTIONS") return new Response("ok", { headers: corsHeaders });
   if (req.method !== "POST") return json({ error: "Method not allowed." }, 405);
 
-  const authHeader = req.headers.get("Authorization");
-  if (!authHeader?.startsWith("Bearer ")) return json({ error: "Sign in to preview affiliate products." }, 401);
+  const suppliedKey = req.headers.get("apikey") || "";
+  const allowedKeys: string[] = [];
+  const publicKeysJson = Deno.env.get("SUPABASE_PUBLISHABLE_KEYS");
+  if (publicKeysJson) {
+    try {
+      const values = Object.values(JSON.parse(publicKeysJson) as Record<string, unknown>);
+      for (const value of values) {
+        if (typeof value === "string") allowedKeys.push(value);
+      }
+    } catch {
+      // Fall through to the legacy anon key for older Supabase projects.
+    }
+  }
+  const legacyAnonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  if (legacyAnonKey) allowedKeys.push(legacyAnonKey);
+  if (!suppliedKey || !allowedKeys.includes(suppliedKey)) {
+    return json({ error: "LinkTube could not authenticate this Shop request." }, 401);
+  }
+
+  const clientKey = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
+  const now = Date.now();
+  const rateLimit = requestRateLimits.get(clientKey);
+  if (!rateLimit || now - rateLimit.windowStartedAt >= 60_000) {
+    requestRateLimits.set(clientKey, { windowStartedAt: now, count: 1 });
+  } else {
+    rateLimit.count += 1;
+    if (rateLimit.count > 30) {
+      return json({ error: "Shop product preview limit reached. Try again in a minute." }, 429);
+    }
+  }
 
   let body: { affiliateUrl?: string; affiliateUrls?: string[] };
   try {
@@ -246,8 +277,17 @@ Deno.serve(async (req) => {
   }
 
   const products = await Promise.all(urls.map(async (affiliateUrl) => {
+    const cached = productPreviewCache.get(affiliateUrl);
+    if (cached && cached.expiresAt > Date.now()) return cached.product;
     try {
-      return await previewOne(affiliateUrl);
+      const product = await previewOne(affiliateUrl);
+      if (product.title) {
+        productPreviewCache.set(affiliateUrl, {
+          product,
+          expiresAt: Date.now() + 5 * 60_000,
+        });
+      }
+      return product;
     } catch (error) {
       return {
         affiliateUrl,
