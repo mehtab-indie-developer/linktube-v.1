@@ -258,7 +258,7 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
                     "content" -> ContentPage(loaded)
                     "ads" -> AdFormatEarningsPage(creatorAdSummary)
                     "earnings" -> EarningsPage(loaded, creatorAdSummary)
-                    "rates" -> RatesPage(loaded, creatorAdSummary)
+                    "rates" -> RatesPage(creatorAdSummary)
                     "market" -> AdMarketAdminPage(adminMarket)
                     "payouts" -> PayoutsPage(loaded)
                     "history" -> HistoryPage(loaded)
@@ -457,7 +457,7 @@ private fun EarningsPage(data: MonetizationData, adSummary: JsonObject?) {
 }
 
 @Composable
-private fun RatesPage(data: MonetizationData, adSummary: JsonObject?) {
+private fun RatesPage(adSummary: JsonObject?) {
     Text("Rate details", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
     Text("Daily AdMob reporting · separate rates by advertising format and country.", color = MonetizationMuted, fontSize = 11.sp)
     DynamicAdRateInfo(adSummary)
@@ -482,8 +482,8 @@ private fun PayoutsPage(data: MonetizationData) {
         Tone.Info
     )
     Notice(
-        "Currency conversion and additional fees",
-        "AdMob earnings are recorded in the currency reported for LinkTube's publisher account. If a creator is paid in another currency, the payout provider or bank may apply its own exchange rate and additional conversion fees. These costs are separate from the 71/29 revenue split and will be shown separately using the actual payout confirmation. No fixed fee is assumed before a provider rate is configured.",
+        "Source currency, conversion and fees",
+        "AdMob earnings and the creator's 71% share are first recorded in the currency reported for LinkTube's AdMob publisher account. If a later creator payout uses another currency, the bank or payout provider may apply its actual exchange rate, currency-conversion fee, transfer fee or intermediary-bank charge. These costs are shown separately from the 71/29 revenue split using the actual payout confirmation. No exchange rate or fee is assumed in advance.",
         Tone.Info
     )
     Card(
@@ -503,11 +503,7 @@ private fun PayoutsPage(data: MonetizationData) {
             }
         }
     }
-    Notice(
-        "Currency conversion and additional fees",
-        "AdMob pays LinkTube in the currency shown by the publisher account. If a creator is paid in another currency, the bank or payout provider may apply an exchange rate and additional conversion fees. The actual rate and fee are recorded separately from the 71/29 revenue split; no fixed fee is assumed before the provider confirms it.",
-        Tone.Info
-    )
+
     val paid = data.ledger.filter { it.type == "payout" && it.status == "paid" }
     if (paid.isNotEmpty()) {
         Text("Recorded payouts", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
