@@ -2744,66 +2744,6 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                         verticalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth().height(45.dp),
-                            color = LinkTubeAppTheme.surfaceElevated,
-                            shape = RoundedCornerShape(14.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
-                        ) {
-                            Row(
-                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Surface(
-                                    modifier = Modifier.size(36.dp),
-                                    shape = CircleShape,
-                                    color = LinkTubeAppTheme.selectedSurface
-                                ) {
-                                    if (!meme.creatorAvatarUrl.isNullOrBlank()) {
-                                        AsyncImage(
-                                            model = meme.creatorAvatarUrl,
-                                            contentDescription = meme.creatorName + " profile photo",
-                                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                                            contentScale = ContentScale.Crop
-                                        )
-                                    } else {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                meme.creatorName.firstOrNull()?.uppercaseChar()?.toString() ?: "M",
-                                                color = LinkBlue,
-                                                fontSize = 16.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                        }
-                                    }
-                                }
-                                Spacer(Modifier.width(9.dp))
-                                Column(
-                                    modifier = Modifier.weight(1f),
-                                    verticalArrangement = Arrangement.spacedBy(1.dp)
-                                ) {
-                                    Text(
-                                        meme.creatorName,
-                                        color = LinkTubeAppTheme.text,
-                                        fontSize = 12.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 1
-                                    )
-                                    Text(
-                                        "Original meme · " + meme.createdAt.take(10),
-                                        color = LinkTubeAppTheme.mutedText,
-                                        fontSize = 9.sp
-                                    )
-                                }
-                                Icon(
-                                    Icons.Filled.MoreVert,
-                                    contentDescription = "Meme options",
-                                    tint = LinkTubeAppTheme.mutedText,
-                                    modifier = Modifier.size(20.dp)
-                                )
-                            }
-                        }
-
-                        Surface(
                             modifier = Modifier.fillMaxWidth().weight(1f),
                             color = Color(0xFF14243A),
                             shape = RoundedCornerShape(22.dp)
@@ -2820,6 +2760,54 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                                     modifier = Modifier.fillMaxSize(),
                                     contentScale = ContentScale.Fit
                                 )
+                                Row(
+                                    modifier = Modifier.align(Alignment.TopStart)
+                                        .padding(horizontal = 12.dp, vertical = 11.dp),
+                                    verticalAlignment = Alignment.CenterVertically
+                                ) {
+                                    Surface(
+                                        modifier = Modifier.size(36.dp),
+                                        shape = CircleShape,
+                                        color = Color.Black.copy(alpha = 0.38f),
+                                        border = androidx.compose.foundation.BorderStroke(
+                                            1.dp,
+                                            Color.White.copy(alpha = 0.72f)
+                                        )
+                                    ) {
+                                        if (!meme.creatorAvatarUrl.isNullOrBlank()) {
+                                            AsyncImage(
+                                                model = meme.creatorAvatarUrl,
+                                                contentDescription = meme.creatorName + " profile photo",
+                                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                                contentScale = ContentScale.Crop
+                                            )
+                                        } else {
+                                            Box(contentAlignment = Alignment.Center) {
+                                                Text(
+                                                    meme.creatorName.firstOrNull()?.uppercaseChar()?.toString() ?: "M",
+                                                    color = Color.White,
+                                                    fontSize = 16.sp,
+                                                    fontWeight = FontWeight.ExtraBold
+                                                )
+                                            }
+                                        }
+                                    }
+                                    Spacer(Modifier.width(9.dp))
+                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                        Text(
+                                            meme.creatorName,
+                                            color = Color.White,
+                                            fontSize = 12.sp,
+                                            fontWeight = FontWeight.ExtraBold,
+                                            maxLines = 1
+                                        )
+                                        Text(
+                                            "Original meme · " + meme.createdAt.take(10),
+                                            color = Color.White.copy(alpha = 0.82f),
+                                            fontSize = 9.sp
+                                        )
+                                    }
+                                }
                                 Column(
                                     modifier = Modifier.align(Alignment.BottomStart)
                                         .fillMaxWidth()
@@ -2853,10 +2841,10 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                             border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
                         ) {
                             Row(
-                                modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 7.dp),
+                                modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Row(
+                                Column(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable(
@@ -2884,33 +2872,22 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                                                 }
                                             }
                                         },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-                                    Surface(
-                                        modifier = Modifier.size(31.dp),
-                                        color = if (liked) Color(0xFFFFEEF0) else LinkTubeAppTheme.selectedSurface,
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text(
-                                                if (liked) "♥" else "♡",
-                                                color = if (liked) LinkRed else LinkTubeAppTheme.mutedText,
-                                                fontSize = 20.sp,
-                                                fontWeight = FontWeight.Bold
-                                            )
-                                        }
-                                    }
-                                    Spacer(Modifier.width(6.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text(
-                                            formatLinkTubeMemeCount(currentLikes),
-                                            color = LinkTubeAppTheme.text,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Text("Likes", color = LinkTubeAppTheme.mutedText, fontSize = 9.sp)
-                                    }
+                                    Text(
+                                        if (liked) "♥" else "♡",
+                                        color = if (liked) LinkRed else LinkTubeAppTheme.mutedText,
+                                        fontSize = 19.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        formatLinkTubeMemeCount(currentLikes) + " Likes",
+                                        color = LinkTubeAppTheme.text,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
                                 }
 
                                 Box(
@@ -2918,30 +2895,19 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                                         .background(LinkTubeAppTheme.outline)
                                 )
 
-                                Row(
+                                Column(
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-                                    Surface(
-                                        modifier = Modifier.size(31.dp),
-                                        color = LinkTubeAppTheme.selectedSurface,
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text("◉", color = LinkBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    Spacer(Modifier.width(6.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text(
-                                            formatLinkTubeMemeCount(currentViews),
-                                            color = LinkTubeAppTheme.text,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                        Text("Views", color = LinkTubeAppTheme.mutedText, fontSize = 9.sp)
-                                    }
+                                    Text("◉", color = LinkBlue, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        formatLinkTubeMemeCount(currentViews) + " Views",
+                                        color = LinkTubeAppTheme.text,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.SemiBold,
+                                        maxLines = 1
+                                    )
                                 }
 
                                 Box(
@@ -2949,7 +2915,18 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                                         .background(LinkTubeAppTheme.outline)
                                 )
 
-                                Row(
+                                LinkTubeMemeDownloadPngAction(
+                                    title = meme.title,
+                                    imageUrl = meme.imageUrl,
+                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                )
+
+                                Box(
+                                    modifier = Modifier.width(1.dp).height(34.dp)
+                                        .background(LinkTubeAppTheme.outline)
+                                )
+
+                                Column(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable {
@@ -2971,23 +2948,16 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                                                 ).show()
                                             }
                                         },
-                                    verticalAlignment = Alignment.CenterVertically,
-                                    horizontalArrangement = Arrangement.Center
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.Center
                                 ) {
-                                    Surface(
-                                        modifier = Modifier.size(31.dp),
-                                        color = LinkTubeAppTheme.selectedSurface,
-                                        shape = RoundedCornerShape(10.dp)
-                                    ) {
-                                        Box(contentAlignment = Alignment.Center) {
-                                            Text("↗", color = LinkBlue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
-                                        }
-                                    }
-                                    Spacer(Modifier.width(6.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
-                                        Text("Share", color = LinkTubeAppTheme.text, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
-                                        Text("Send meme", color = LinkTubeAppTheme.mutedText, fontSize = 8.sp)
-                                    }
+                                    Text("↗", color = LinkBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Text(
+                                        "Share",
+                                        color = LinkTubeAppTheme.text,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.SemiBold
+                                    )
                                 }
                             }
                         }
