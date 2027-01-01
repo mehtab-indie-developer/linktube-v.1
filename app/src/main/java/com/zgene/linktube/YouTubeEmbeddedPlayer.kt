@@ -222,9 +222,9 @@ internal fun LinkTubeVideoPlayer(
     onVerticalSwipe: ((Int) -> Unit)? = null,
     shortsOverlayViewsLabel: String? = null,
     shortsOverlayLiked: Boolean = false,
+    shortsOverlayLikeCount: String = "0",
     onShortsOverlayLike: (() -> Unit)? = null,
     onShortsOverlayShare: (() -> Unit)? = null,
-    onQualifiedView: (() -> Unit)? = null
 ) {
     LinkTubeEmbeddedWebPlayer(
         url = url,
@@ -234,9 +234,9 @@ internal fun LinkTubeVideoPlayer(
         onVerticalSwipe = onVerticalSwipe,
         shortsOverlayViewsLabel = shortsOverlayViewsLabel,
         shortsOverlayLiked = shortsOverlayLiked,
+        shortsOverlayLikeCount = shortsOverlayLikeCount,
         onShortsOverlayLike = onShortsOverlayLike,
         onShortsOverlayShare = onShortsOverlayShare,
-        onQualifiedView = onQualifiedView
     )
 }
 
@@ -250,16 +250,15 @@ private fun LinkTubeEmbeddedWebPlayer(
     onVerticalSwipe: ((Int) -> Unit)? = null,
     shortsOverlayViewsLabel: String? = null,
     shortsOverlayLiked: Boolean = false,
+    shortsOverlayLikeCount: String = "0",
     onShortsOverlayLike: (() -> Unit)? = null,
     onShortsOverlayShare: (() -> Unit)? = null,
-    onQualifiedView: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
     val latestVerticalSwipeCallback = rememberUpdatedState(onVerticalSwipe)
     val latestShortsOverlayLike = rememberUpdatedState(onShortsOverlayLike)
     val latestShortsOverlayShare = rememberUpdatedState(onShortsOverlayShare)
-    val latestQualifiedViewCallback = rememberUpdatedState(onQualifiedView)
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val target = remember(url, context.packageName, autoPlay) {
@@ -271,7 +270,6 @@ private fun LinkTubeEmbeddedWebPlayer(
     val loadErrorState = remember { mutableStateOf<String?>(null) }
     val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
     val youtubePlayerState = remember(target.key) { mutableStateOf<Int?>(null) }
-    val qualifiedViewReported = remember(target.key, webViewGeneration.value) { mutableStateOf(false) }
     val isFullscreen = remember { mutableStateOf(false) }
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
@@ -367,13 +365,6 @@ private fun LinkTubeEmbeddedWebPlayer(
                         youtubePlayerReadyState.value = true
                         loadErrorState.value = null
                         webViewState.value?.visibility = View.VISIBLE
-                    }
-
-                    if (message.contains("LINKTUBE_YT_QUALIFIED_VIEW") &&
-                        !qualifiedViewReported.value
-                    ) {
-                        qualifiedViewReported.value = true
-                        latestQualifiedViewCallback.value?.invoke()
                     }
 
                     val stateCode = Regex("LINKTUBE_YT_STATE:(-?\\d+)")
@@ -525,6 +516,7 @@ private fun LinkTubeEmbeddedWebPlayer(
         onVerticalSwipe != null,
         shortsOverlayViewsLabel,
         shortsOverlayLiked,
+        shortsOverlayLikeCount,
         onShortsOverlayLike != null,
         onShortsOverlayShare != null
     ) {
@@ -590,13 +582,14 @@ private fun LinkTubeEmbeddedWebPlayer(
                     }
 
                     val likeButton = android.widget.TextView(context).apply {
-                        text = if (shortsOverlayLiked) "👍\nLiked" else "👍\nLike"
+                        text = "👍\n$shortsOverlayLikeCount\n" +
+                            (if (shortsOverlayLiked) "Liked" else "Like")
                         setTextColor(android.graphics.Color.WHITE)
-                        textSize = 9f
+                        textSize = 8f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
                         gravity = android.view.Gravity.CENTER
-                        maxLines = 2
-                        setPadding(dp(2), dp(6), dp(2), dp(6))
+                        maxLines = 3
+                        setPadding(dp(2), dp(5), dp(2), dp(5))
                         isClickable = true
                         isFocusable = true
                         background = pillBackground()
@@ -604,7 +597,7 @@ private fun LinkTubeEmbeddedWebPlayer(
                     }
                     actions.addView(
                         likeButton,
-                        android.widget.LinearLayout.LayoutParams(dp(56), dp(48)).apply {
+                        android.widget.LinearLayout.LayoutParams(dp(56), dp(58)).apply {
                             bottomMargin = dp(8)
                         }
                     )
@@ -912,28 +905,6 @@ private fun createLinkTubeVideoTarget(
                     events: {
                       onReady: function(event) {
                         console.info('LINKTUBE_YT_READY');
-                        var linktubePlayedSeconds = 0;
-                        var linktubePreviousTick = 0;
-                        var linktubeQualifiedViewSent = false;
-                        window.setInterval(function() {
-                          try {
-                            var now = Date.now();
-                            if (event.target.getPlayerState() === YT.PlayerState.PLAYING) {
-                              if (linktubePreviousTick > 0) {
-                                linktubePlayedSeconds += Math.min((now - linktubePreviousTick) / 1000, 1.5);
-                              }
-                              linktubePreviousTick = now;
-                              if (!linktubeQualifiedViewSent && linktubePlayedSeconds >= 10) {
-                                linktubeQualifiedViewSent = true;
-                                console.info('LINKTUBE_YT_QUALIFIED_VIEW');
-                              }
-                            } else {
-                              linktubePreviousTick = 0;
-                            }
-                          } catch (ignored) {
-                            linktubePreviousTick = 0;
-                          }
-                        }, 1000);
                         if (${if (autoPlay) "true" else "false"}) {
                           event.target.setVolume(100);
                           event.target.unMute();
