@@ -1256,6 +1256,23 @@ private fun LinkTubeRoot() {
         }
     }
 
+    LaunchedEffect(activeTab, signedInUser?.id, profileDataLoading) {
+        val userId = signedInUser?.id
+        if (activeTab == "Profile" && userId != null && !profileDataLoading) {
+            try {
+                // Refresh engagement counters when the creator returns to their profile.
+                val refreshed = LinkTubeProfileStore.load(LinkTubeAuth.client, userId)
+                if (refreshed.profile?.id == userId) {
+                    creatorBundle = refreshed
+                    profileDataError = null
+                }
+            } catch (error: Exception) {
+                profileDataError = error.message?.take(220)
+                    ?: "Could not refresh creator profile statistics."
+            }
+        }
+    }
+
     LaunchedEffect(Unit) {
         // Keep the intro visible until the vector logo formation has completed.
         delay(3000)
