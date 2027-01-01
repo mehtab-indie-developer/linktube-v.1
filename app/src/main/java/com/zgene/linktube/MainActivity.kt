@@ -395,7 +395,7 @@ private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
     contentId = contentId
 )
 
-private fun DemoVideo.toDemoShort() = DemoShort(
+internal fun DemoVideo.toDemoShort() = DemoShort(
     id = 300_000 + id,
     creator = creator,
     title = title,
@@ -1054,10 +1054,17 @@ private fun LinkTubeRoot() {
                         ids.add(created.id)
                     }
                     val distinctIds = ids.distinct()
+                    val alreadyContainingIds = cloudPlaylists
+                        .filter { playlist -> playlist.items.any { it.contentCode == content.contentCode } }
+                        .map { it.id }
+                        .toSet()
+                    val idsToAdd = distinctIds.filterNot { it in alreadyContainingIds }
                     if (distinctIds.isEmpty()) {
                         Toast.makeText(context, "Choose a playlist or create one.", Toast.LENGTH_SHORT).show()
+                    } else if (idsToAdd.isEmpty()) {
+                        Toast.makeText(context, "Already in the selected playlist(s).", Toast.LENGTH_SHORT).show()
                     } else {
-                        distinctIds.forEach { playlistId ->
+                        idsToAdd.forEach { playlistId ->
                             val order = cloudPlaylists.firstOrNull { it.id == playlistId }?.items?.size ?: 0
                             LinkTubeVideoSaveStore.addToPlaylist(LinkTubeAuth.client, userId, playlistId, content, order)
                         }
@@ -1837,22 +1844,33 @@ private fun LinkTubeRoot() {
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
                         videos = homeVideoItems,
-                        availablePlatforms = availablePlatforms,
                         onBack = { activeTab = "Home" },
-                        onPlatformClick = openPlatform,
                         onVideoClick = { video ->
                             playlistQueueIds = emptyList()
                             playlistQueueIndex = -1
                             val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == video.contentCode }
                             if (shortIndex >= 0) {
                                 selectedShortIndex = shortIndex
+                                shortsReturnTab = "Search"
                                 activeTab = "Shorts"
                             } else {
                                 watchReturnTab = "Search"
                                 selectedWatchVideo = video
                                 activeTab = "Watch"
                             }
-                        }
+                        },
+                        onCreatorClick = openPublicCreatorProfile,
+                        onShareVideo = { searchVideo ->
+                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(Intent.EXTRA_TEXT, "${cleanLinkTubeContentTitle(searchVideo.title)} — ${searchVideo.contentUrl ?: "LinkTube"}")
+                            }
+                            context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                        },
+                        onToggleWatchLater = { searchVideo ->
+                            toggleWatchLater(searchVideo.toSavedContent())
+                        },
+                        savedWatchLaterContentCodes = savedWatchLater.map { it.contentCode }.toSet()
                     )
                 } else if (activeTab == "Creator Profile") {
                     val creatorId = selectedPublicCreatorId
@@ -2265,13 +2283,12 @@ private fun LinkTubeRoot() {
                             )
                             "History" -> LinkTubeHistoryScreen(
                                 items = historyVideos,
-                                availablePlatforms = availablePlatforms,
-                                onPlatformClick = openPlatform,
                                 onBack = { activeTab = "Home" },
                                 onClearHistory = {
                                     watchHistoryCodes = emptyList()
                                     historyPrefs.edit().putString("content_codes", "[]").apply()
                                 },
+                                onCreatorClick = openPublicCreatorProfile,
                                 onOpenVideo = { historyVideo ->
                                     if (historyVideo.isShortForm) {
                                         val shortIndex = shortFeedItems.indexOfFirst {
@@ -2290,7 +2307,18 @@ private fun LinkTubeRoot() {
                                         selectedWatchVideo = historyVideo
                                         activeTab = "Watch"
                                     }
-                                }
+                                },
+                                onShareVideo = { historyVideo ->
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(Intent.EXTRA_TEXT, "${cleanLinkTubeContentTitle(historyVideo.title)} — ${historyVideo.contentUrl ?: "LinkTube"}")
+                                    }
+                                    context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                },
+                                onToggleWatchLater = { historyVideo ->
+                                    toggleWatchLater(historyVideo.toSavedContent())
+                                },
+                                savedWatchLaterContentCodes = savedWatchLater.map { it.contentCode }.toSet()
                             )
                             "Watch Later" -> {
                                 if (signedInUser == null) {
@@ -3351,7 +3379,7 @@ private fun ShortsStrip(shorts: List<DemoShort>, onSeeAll: () -> Unit, onShortCl
 }
 
 @Composable
-private fun ShortsCard(
+internal fun ShortsCard(
     short: DemoShort,
     modifier: Modifier = Modifier,
     onRemoveClick: (() -> Unit)? = null
@@ -3503,7 +3531,7 @@ private fun RatingStars(rating: Int?, fontSize: Int = 13) {
 }
 
 @Composable
-private fun LinkTubeHomeVideoCard(
+internal fun LinkTubeHomeVideoCard(
     video: DemoVideo,
     onCreatorClick: (String) -> Unit,
     onSelectClick: (DemoVideo) -> Unit,
@@ -4577,6 +4605,7 @@ private fun LinkTubeWatchPage(
     if (showSavePlaylistDialog) {
         SaveToPlaylistDialog(
             title = displayTitle,
+            contentCode = video.contentCode,
             playlists = playlists,
             onDismiss = { showSavePlaylistDialog = false },
             onSave = { selectedIds, newName ->
@@ -5194,11 +5223,13 @@ private fun LinkTubeCreatorEarningsDashboard(
 @Composable
 private fun LinkTubeHistoryScreen(
     items: List<DemoVideo>,
-    availablePlatforms: List<LinkTubePlatform>,
-    onPlatformClick: (LinkTubePlatform) -> Unit,
     onBack: () -> Unit,
     onClearHistory: () -> Unit,
-    onOpenVideo: (DemoVideo) -> Unit
+    onCreatorClick: (String) -> Unit,
+    onOpenVideo: (DemoVideo) -> Unit,
+    onShareVideo: (DemoVideo) -> Unit,
+    onToggleWatchLater: (DemoVideo) -> Unit,
+    savedWatchLaterContentCodes: Set<String>
 ) {
     Column(Modifier.fillMaxSize().background(PageBackground)) {
         Surface(color = LinkTubeAppTheme.surfaceElevated, shadowElevation = 2.dp) {
@@ -5238,12 +5269,47 @@ private fun LinkTubeHistoryScreen(
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
                 items(items, key = { it.contentCode }) { video ->
-                    LinkTubeVideoCard(
-                        video = video,
-                        availablePlatforms = availablePlatforms,
-                        onPlatformClick = onPlatformClick,
-                        onVideoClick = onOpenVideo
-                    )
+                    if (video.isShortForm) {
+                        val short = video.toDemoShort()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ShortsCard(
+                                short = short,
+                                modifier = Modifier.width(132.dp).clickable { onOpenVideo(video) }
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Text("SHORTS · YouTube", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    cleanLinkTubeContentTitle(video.title),
+                                    color = Ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(video.creator, color = Muted, fontSize = 11.sp, maxLines = 1)
+                                LinkTubeAnimatedSelectButton(
+                                    onClick = { onOpenVideo(video) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    } else {
+                        LinkTubeHomeVideoCard(
+                            video = video,
+                            onCreatorClick = onCreatorClick,
+                            onSelectClick = onOpenVideo,
+                            onShareClick = onShareVideo,
+                            onSaveClick = onToggleWatchLater,
+                            savedInWatchLater = video.contentCode in savedWatchLaterContentCodes
+                        )
+                    }
                 }
             }
         }
@@ -5251,14 +5317,17 @@ private fun LinkTubeHistoryScreen(
 }
 
 @Composable
+@Composable
 private fun LinkTubeSearchScreen(
     query: String,
     onQueryChange: (String) -> Unit,
     videos: List<DemoVideo>,
-    availablePlatforms: List<LinkTubePlatform>,
     onBack: () -> Unit,
-    onPlatformClick: (LinkTubePlatform) -> Unit,
-    onVideoClick: (DemoVideo) -> Unit
+    onVideoClick: (DemoVideo) -> Unit,
+    onCreatorClick: (String) -> Unit,
+    onShareVideo: (DemoVideo) -> Unit,
+    onToggleWatchLater: (DemoVideo) -> Unit,
+    savedWatchLaterContentCodes: Set<String>
 ) {
     val normalizedQuery = query.trim()
     val queryTerms = normalizedQuery.split(Regex("\\s+")).filter { it.isNotBlank() }
@@ -5339,18 +5408,54 @@ private fun LinkTubeSearchScreen(
                     }
                 }
                 items(results, key = { it.id }) { video ->
-                    LinkTubeVideoCard(
-                        video = video,
-                        availablePlatforms = availablePlatforms,
-                        onPlatformClick = onPlatformClick,
-                        onVideoClick = onVideoClick
-                    )
+                    if (video.isShortForm) {
+                        val short = video.toDemoShort()
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            ShortsCard(
+                                short = short,
+                                modifier = Modifier.width(132.dp).clickable { onVideoClick(video) }
+                            )
+                            Column(
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Text("SHORTS · YouTube", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    cleanLinkTubeContentTitle(video.title),
+                                    color = Ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(video.creator, color = Muted, fontSize = 11.sp, maxLines = 1)
+                                LinkTubeAnimatedSelectButton(
+                                    onClick = { onVideoClick(video) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
+                            }
+                        }
+                    } else {
+                        LinkTubeHomeVideoCard(
+                            video = video,
+                            onCreatorClick = onCreatorClick,
+                            onSelectClick = onVideoClick,
+                            onShareClick = onShareVideo,
+                            onSaveClick = onToggleWatchLater,
+                            savedInWatchLater = video.contentCode in savedWatchLaterContentCodes
+                        )
+                    }
                 }
             }
         }
     }
 }
 
+@Composable
 @Composable
 private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
     val items = listOf(
@@ -5554,6 +5659,7 @@ private fun ShortsPage(
     playlistShort?.let { short ->
         SaveToPlaylistDialog(
             title = short.title,
+            contentCode = short.contentCode,
             playlists = playlists,
             onDismiss = { playlistShort = null },
             onSave = { ids, newName ->
@@ -5924,11 +6030,12 @@ private fun ShortsGestureOverlay(
 @Composable
 private fun SaveToPlaylistDialog(
     title: String,
+    contentCode: String,
     playlists: List<LinkTubePlaylist>,
     onDismiss: () -> Unit,
     onSave: (List<String>, String) -> Unit
 ) {
-    val selectedIds = remember(title) { mutableStateListOf<String>() }
+    val selectedIds = remember(title, contentCode) { mutableStateListOf<String>() }
     var newPlaylistName by remember(title) { mutableStateOf("") }
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -5944,23 +6051,37 @@ private fun SaveToPlaylistDialog(
                     Text("You don't have a playlist yet. Create one below.", color = Muted, fontSize = 12.sp)
                 } else {
                     playlists.forEach { playlist ->
-                        val checked = playlist.id in selectedIds
+                        val alreadyInPlaylist = playlist.items.any { it.contentCode == contentCode }
+                        val checked = alreadyInPlaylist || playlist.id in selectedIds
                         Row(
-                            modifier = Modifier.fillMaxWidth().clickable {
-                                if (checked) selectedIds.remove(playlist.id) else selectedIds.add(playlist.id)
+                            modifier = Modifier.fillMaxWidth().clickable(enabled = !alreadyInPlaylist) {
+                                if (!alreadyInPlaylist) {
+                                    if (checked) selectedIds.remove(playlist.id) else selectedIds.add(playlist.id)
+                                }
                             }.padding(vertical = 3.dp),
                             verticalAlignment = Alignment.CenterVertically
                         ) {
                             Checkbox(
                                 checked = checked,
+                                enabled = !alreadyInPlaylist,
                                 onCheckedChange = { value ->
-                                    if (value && playlist.id !in selectedIds) selectedIds.add(playlist.id)
-                                    if (!value) selectedIds.remove(playlist.id)
+                                    if (!alreadyInPlaylist) {
+                                        if (value && playlist.id !in selectedIds) selectedIds.add(playlist.id)
+                                        if (!value) selectedIds.remove(playlist.id)
+                                    }
                                 }
                             )
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(playlist.name, color = Ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                                Text(playlist.items.size.toString() + " items", color = Muted, fontSize = 10.sp)
+                                Text(
+                                    if (alreadyInPlaylist) "Already in playlist" else playlist.items.size.toString() + " items",
+                                    color = if (alreadyInPlaylist) Color(0xFF15996A) else Muted,
+                                    fontSize = 10.sp,
+                                    fontWeight = if (alreadyInPlaylist) FontWeight.Bold else FontWeight.Normal
+                                )
+                            }
+                            if (alreadyInPlaylist) {
+                                Icon(Icons.Filled.CheckCircle, contentDescription = "Already in playlist", tint = Color(0xFF15996A), modifier = Modifier.size(18.dp))
                             }
                         }
                     }
@@ -5981,7 +6102,7 @@ private fun SaveToPlaylistDialog(
                 enabled = selectedIds.isNotEmpty() || newPlaylistName.isNotBlank(),
                 colors = ButtonDefaults.buttonColors(containerColor = LinkBlue)
             ) {
-                Text("Save", color = Color.White, fontWeight = FontWeight.Bold)
+                Text("Add to playlist", color = Color.White, fontWeight = FontWeight.Bold)
             }
         },
         dismissButton = {
@@ -6148,6 +6269,108 @@ private fun LinkTubeWatchLaterScreen(
 }
 
 @Composable
+private fun LinkTubePlaylistCoverPreview(
+    playlist: LinkTubePlaylist,
+    videos: List<DemoVideo>,
+    shorts: List<DemoShort>
+) {
+    val coverItems = playlist.items.take(4)
+    Box(
+        modifier = Modifier.size(width = 105.dp, height = 70.dp)
+            .clip(RoundedCornerShape(9.dp))
+            .background(Brush.linearGradient(listOf(LinkBlue, LinkRed)))
+    ) {
+        when {
+            coverItems.isEmpty() -> {
+                Icon(
+                    Icons.Filled.VideoLibrary,
+                    contentDescription = "Empty playlist",
+                    tint = Color.White,
+                    modifier = Modifier.align(Alignment.Center).size(28.dp)
+                )
+            }
+            coverItems.size == 1 -> {
+                LinkTubePlaylistCoverCell(coverItems.first(), videos, shorts, Modifier.fillMaxSize())
+            }
+            else -> {
+                Column(Modifier.fillMaxSize()) {
+                    coverItems.chunked(2).forEach { rowItems ->
+                        Row(Modifier.weight(1f)) {
+                            rowItems.forEach { item ->
+                                LinkTubePlaylistCoverCell(
+                                    item = item,
+                                    videos = videos,
+                                    shorts = shorts,
+                                    modifier = Modifier.weight(1f).fillMaxHeight().padding(1.dp)
+                                )
+                            }
+                            if (rowItems.size == 1) Spacer(Modifier.weight(1f))
+                        }
+                    }
+                }
+            }
+        }
+        Surface(
+            modifier = Modifier.align(Alignment.BottomEnd).padding(4.dp),
+            color = Color.Black.copy(alpha = 0.82f),
+            shape = RoundedCornerShape(5.dp)
+        ) {
+            Row(
+                modifier = Modifier.padding(horizontal = 5.dp, vertical = 3.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Icon(Icons.Filled.VideoLibrary, contentDescription = null, tint = Color.White, modifier = Modifier.size(11.dp))
+                Text(playlist.items.size.toString(), color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+    }
+}
+
+@Composable
+private fun LinkTubePlaylistCoverCell(
+    item: LinkTubeSavedContent,
+    videos: List<DemoVideo>,
+    shorts: List<DemoShort>,
+    modifier: Modifier = Modifier
+) {
+    val video = videos.firstOrNull { it.contentCode == item.contentCode }
+    val short = shorts.firstOrNull { it.contentCode == item.contentCode }
+    val contentUrl = item.contentUrl ?: short?.contentUrl ?: video?.contentUrl
+    val thumbnailUrl = item.thumbnailUrl?.takeIf { it.isNotBlank() }
+        ?: contentUrl?.takeIf { youtubeVideoId(it) != null }?.let { youtubeThumbnailUrl(it) }
+
+    Box(modifier.clip(RoundedCornerShape(3.dp)).background(Color(0xFF172033))) {
+        when {
+            !thumbnailUrl.isNullOrBlank() -> AsyncImage(
+                model = thumbnailUrl,
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            video != null -> Image(
+                painter = painterResource(video.thumbnail),
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            short != null -> Image(
+                painter = painterResource(short.thumbnail),
+                contentDescription = item.title,
+                modifier = Modifier.fillMaxSize(),
+                contentScale = ContentScale.Crop
+            )
+            else -> Icon(
+                Icons.Filled.PlayArrow,
+                contentDescription = item.title,
+                tint = Color.White,
+                modifier = Modifier.align(Alignment.Center).size(22.dp)
+            )
+        }
+    }
+}
+
+@Composable
 private fun LinkTubeCloudPlaylistsScreen(
     playlists: List<LinkTubePlaylist>,
     videos: List<DemoVideo>,
@@ -6226,13 +6449,11 @@ private fun LinkTubeCloudPlaylistsScreen(
                             colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
                         ) {
                             Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier.size(width = 105.dp, height = 70.dp).clip(RoundedCornerShape(9.dp))
-                                        .background(Brush.linearGradient(listOf(LinkBlue, LinkRed))),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(Icons.Filled.VideoLibrary, null, tint = Color.White, modifier = Modifier.size(28.dp))
-                                }
+                                LinkTubePlaylistCoverPreview(
+                                    playlist = playlist,
+                                    videos = videos,
+                                    shorts = shorts
+                                )
                                 Spacer(Modifier.width(11.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(playlist.name, color = Ink, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
