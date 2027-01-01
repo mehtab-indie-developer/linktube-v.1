@@ -407,7 +407,8 @@ internal object LinkTubeProfileStore {
                     likeCount = metric?.likeCount ?: 0L,
                     isLiked = metric?.isLiked ?: false,
                     description = item.stringValue("description"),
-                    creatorId = userId
+                    creatorId = userId,
+                    googleAvatarUrl = publicGoogleAvatarUrl
                 )
             }
 
