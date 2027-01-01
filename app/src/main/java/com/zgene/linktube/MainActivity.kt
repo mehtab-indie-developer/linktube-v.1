@@ -1491,15 +1491,6 @@ private fun LinkTubeRoot() {
                                 playlistQueueIndex = -1
                                 activeTab = watchReturnTab
                             },
-                            onRate = { stars ->
-                                val updatedVideo = watchVideo.copy(
-                                    ratingVotes = watchVideo.ratingVotes.mapIndexed { index, count ->
-                                        if (index == stars - 1) count + 1 else count
-                                    }
-                                )
-                                videoItems = videoItems.map { if (it.id == updatedVideo.id) updatedVideo else it }
-                                selectedWatchVideo = updatedVideo
-                            },
                             onShare = {
                                 val shareIntent = Intent(Intent.ACTION_SEND).apply {
                                     type = "text/plain"
@@ -3756,7 +3747,6 @@ private fun LinkTubeWatchPage(
     otherVideos: List<DemoVideo>,
     availablePlatforms: List<LinkTubePlatform>,
     onBack: () -> Unit,
-    onRate: (Int) -> Unit,
     onShare: () -> Unit,
     onVideoClick: (DemoVideo) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
@@ -3781,11 +3771,13 @@ private fun LinkTubeWatchPage(
     val displayTitle = cleanLinkTubeContentTitle(video.title)
     val displayViews = cleanLinkTubeMetadata(video.views)
     val displayAge = cleanLinkTubeMetadata(video.age)
-    var showRatingDialog by remember(video.id) { mutableStateOf(false) }
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var descriptionExpanded by remember(video.id) { mutableStateOf(false) }
-    var selectedRating by remember(video.id) { mutableStateOf(0) }
+    var isVideoLiked by remember(video.id) { mutableStateOf(false) }
     val watchScrollState = rememberScrollState()
+    val creatorPlatformLinks = video.connectedPlatforms.mapNotNull { name ->
+        availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+    }
 
     LaunchedEffect(video.id) {
         watchScrollState.scrollTo(0)
@@ -3914,32 +3906,22 @@ private fun LinkTubeWatchPage(
                 if (watchMetadata.isNotBlank()) {
                     Text(watchMetadata, color = Muted, fontSize = 11.sp)
                 }
-                if (video.topRating != null) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        RatingStars(rating = video.topRating, fontSize = 13)
-                        Spacer(modifier = Modifier.width(6.dp))
-                        Text("Viewer rating", color = Muted, fontSize = 9.sp)
-                    }
-                }
             }
 
-            // Creator name with all connected-platform logos aligned at the far right.
-            val creatorPlatformLinks = video.connectedPlatforms.mapNotNull { name ->
-                availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
-            }
+            // Compact creator row with a prominent Subscribe control.
             Row(
                 modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated)
-                    .padding(horizontal = 14.dp, vertical = 10.dp),
+                    .padding(horizontal = 14.dp, vertical = 7.dp),
                 verticalAlignment = Alignment.CenterVertically
             ) {
                 Image(
                     painter = painterResource(video.avatar),
                     contentDescription = "${video.creator} avatar",
-                    modifier = Modifier.size(38.dp).clip(CircleShape)
+                    modifier = Modifier.size(36.dp).clip(CircleShape)
                         .border(1.dp, LinkTubeAppTheme.outline, CircleShape),
                     contentScale = ContentScale.Crop
                 )
-                Spacer(modifier = Modifier.width(9.dp))
+                Spacer(modifier = Modifier.width(8.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                     Text(
                         video.creator,
@@ -3950,29 +3932,34 @@ private fun LinkTubeWatchPage(
                         overflow = TextOverflow.Ellipsis
                     )
                     Text("Creator channel", color = Muted, fontSize = 9.sp)
-                    if (showSubscribeButton) {
-                        LinkTubeSubscribePill(
-                            isSubscribed = isSubscribed,
-                            busy = subscriptionBusy,
-                            onClick = onToggleSubscription,
-                            compact = true
-                        )
-                    }
                 }
-                if (creatorPlatformLinks.isNotEmpty()) {
-                    Row(
-                        modifier = Modifier.width(128.dp).horizontalScroll(rememberScrollState()),
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        creatorPlatformLinks.forEach { platform ->
-                            CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
-                        }
+                if (showSubscribeButton) {
+                    Spacer(modifier = Modifier.width(8.dp))
+                    LinkTubeSubscribePill(
+                        isSubscribed = isSubscribed,
+                        busy = subscriptionBusy,
+                        onClick = onToggleSubscription,
+                        compact = false
+                    )
+                }
+            }
+
+            // Every creator-provided channel link is shown as a compact, scrollable icon.
+            if (creatorPlatformLinks.isNotEmpty()) {
+                Row(
+                    modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated)
+                        .padding(horizontal = 14.dp).horizontalScroll(rememberScrollState())
+                        .padding(bottom = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    creatorPlatformLinks.forEach { platform ->
+                        CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
                     }
                 }
             }
 
-            // One compact action row: Rate, Download, Watch Later, Playlist, Share.
+            // Compact engagement row: Like, Download, Watch Later, Playlist, Share.
             Row(
                 modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated)
                     .padding(horizontal = 8.dp, vertical = 8.dp),
@@ -3981,9 +3968,10 @@ private fun LinkTubeWatchPage(
             ) {
                 LinkTubeWatchAction(
                     modifier = Modifier.weight(1f),
-                    icon = Icons.Filled.Star,
-                    label = "Rate",
-                    onClick = { selectedRating = 0; showRatingDialog = true }
+                    icon = Icons.Filled.ThumbUp,
+                    label = if (isVideoLiked) "Liked" else "Like",
+                    selected = isVideoLiked,
+                    onClick = { isVideoLiked = !isVideoLiked }
                 )
                 LinkTubeWatchAction(
                     modifier = Modifier.weight(1f),
@@ -4098,53 +4086,7 @@ private fun LinkTubeWatchPage(
         )
     }
 
-    if (showRatingDialog) {
-        AlertDialog(
-            onDismissRequest = { showRatingDialog = false },
-            containerColor = LinkTubeAppTheme.surface,
-            title = { Text("Rate this video", color = Ink, fontWeight = FontWeight.ExtraBold) },
-            text = {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    Text("How many stars would you give this video?", color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center)
-                    Spacer(modifier = Modifier.height(14.dp))
-                    Row(horizontalArrangement = Arrangement.spacedBy(3.dp), verticalAlignment = Alignment.CenterVertically) {
-                        (1..5).forEach { stars ->
-                            Text(
-                                if (selectedRating >= stars) "★" else "☆",
-                                color = if (selectedRating >= stars) LinkRed else Color(0xFF9AA4B2),
-                                fontSize = 31.sp,
-                                modifier = Modifier.clickable { selectedRating = stars }.padding(2.dp)
-                            )
-                        }
-                    }
-                    Spacer(modifier = Modifier.height(5.dp))
-                    Text(
-                        if (selectedRating == 0) "Select 1 to 5 stars" else "$selectedRating out of 5 selected",
-                        color = if (selectedRating == 0) Muted else LinkBlue,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.Bold
-                    )
-                }
-            },
-            confirmButton = {
-                Button(
-                    onClick = {
-                        if (selectedRating in 1..5) onRate(selectedRating)
-                        showRatingDialog = false
-                    },
-                    enabled = selectedRating in 1..5,
-                    colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
-                ) {
-                    Text("Submit rating", color = Color.White, fontWeight = FontWeight.Bold)
-                }
-            },
-            dismissButton = {
-                TextButton(onClick = { showRatingDialog = false }) {
-                    Text("Cancel", color = LinkBlue)
-                }
-            }
-        )
-    }
+
 }
 
 @Composable
