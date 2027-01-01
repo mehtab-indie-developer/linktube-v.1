@@ -56,10 +56,9 @@ internal object LinkTubeShopCatalogStore {
         if (urls.isEmpty()) return@withContext emptyMap()
 
         val accessToken = client.auth.currentSessionOrNull()?.accessToken
-            ?: error("Sign in to load creator shop products.")
 
         val requestBody = buildJsonObject {
-            put("affiliateUrls", JsonArray(urls.map(::JsonPrimitive)))
+            put("affiliateUrls", JsonArray(urls.map { url -> JsonPrimitive(url) }))
         }
 
         val endpoint = BuildConfig.SUPABASE_URL.trimEnd('/') + "/functions/v1/shop-product-preview"
@@ -70,7 +69,9 @@ internal object LinkTubeShopCatalogStore {
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
-            setRequestProperty("Authorization", "Bearer $accessToken")
+            if (!accessToken.isNullOrBlank()) {
+                setRequestProperty("Authorization", "Bearer $accessToken")
+            }
         }
 
         try {
