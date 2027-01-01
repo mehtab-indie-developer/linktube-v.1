@@ -993,6 +993,19 @@ internal fun LinkTubeCreatorUniverseScreen(
     savedWatchLaterContentCodes: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
+    val canonicalProfileAvatarUrl = profile.avatarUrl
+        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+    val profileVideos = remember(profile.id, canonicalProfileAvatarUrl, publishedVideos) {
+        publishedVideos.map { video ->
+            video.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: video.googleAvatarUrl)
+        }
+    }
+    val profileShorts = remember(profile.id, canonicalProfileAvatarUrl, publishedShorts) {
+        publishedShorts.map { short ->
+            short.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: short.googleAvatarUrl)
+        }
+    }
+    var bannerAssetsReady by remember(profile.id) { mutableStateOf(false) }
     val bannerImportScope = rememberCoroutineScope()
     var bannerImportInProgress by remember(profile.id) { mutableStateOf(false) }
     var bannerImportMessage by remember(profile.id) { mutableStateOf<String?>(null) }
@@ -1016,19 +1029,6 @@ internal fun LinkTubeCreatorUniverseScreen(
             }
         }
     }
-    val canonicalProfileAvatarUrl = profile.avatarUrl
-        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-    val profileVideos = remember(profile.id, canonicalProfileAvatarUrl, publishedVideos) {
-        publishedVideos.map { video ->
-            video.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: video.googleAvatarUrl)
-        }
-    }
-    val profileShorts = remember(profile.id, canonicalProfileAvatarUrl, publishedShorts) {
-        publishedShorts.map { short ->
-            short.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: short.googleAvatarUrl)
-        }
-    }
-    var bannerAssetsReady by remember(profile.id) { mutableStateOf(false) }
     LaunchedEffect(profile.id) {
         bannerAssetsReady = runCatching {
             LinkTubeProfileBannerAssetStore.ensureGenerated(context)
