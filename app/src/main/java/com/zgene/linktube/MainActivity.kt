@@ -138,6 +138,7 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Menu
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.FilterList
 import androidx.compose.material.icons.filled.AccessTime
 import androidx.compose.material.icons.filled.MusicNote
 import androidx.compose.material.icons.filled.SportsEsports
@@ -2331,47 +2332,226 @@ private fun HeaderAction(icon: ImageVector, description: String, onClick: () -> 
 }
 
 @Composable
-private fun LinkTubeCategories(
-    selected: String,
-    onSelect: (String) -> Unit,
-    additionalCategories: List<String>
+private fun LinkTubeHomeTopNavigation(
+    categories: List<String>,
+    selectedCategories: Set<String>,
+    onCategoriesConfirmed: (Set<String>) -> Unit,
+    onShorts: () -> Unit,
+    onMemes: () -> Unit
 ) {
-    val categories = (
-        listOf("All", "Trending", "Platform Tests") +
-            LINKTUBE_VIDEO_CATEGORIES +
-            additionalCategories.map { it.trim() }.filter { it.isNotBlank() }
-        ).distinct()
-    LazyRow(
-        modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surface),
-        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 11.dp),
-        horizontalArrangement = Arrangement.spacedBy(8.dp)
-    ) {
-        items(categories) { category ->
-            val active = selected == category
+    var filterDialogOpen by remember { mutableStateOf(false) }
+    var draftCategories by remember { mutableStateOf(selectedCategories) }
+
+    Surface(color = LinkTubeAppTheme.surface, shadowElevation = 0.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 10.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
+        ) {
+            HomeTopNavigationChip(
+                label = "Videos",
+                selected = true,
+                modifier = Modifier.weight(1f),
+                onClick = { /* Videos is the current Home feed. */ }
+            )
+            HomeTopNavigationChip(
+                label = "Shorts",
+                selected = false,
+                modifier = Modifier.weight(1f),
+                onClick = onShorts
+            )
             Box(
                 modifier = Modifier
+                    .weight(1.25f)
                     .height(36.dp)
                     .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        if (active) Brush.horizontalGradient(listOf(LinkRed, LinkBlue))
-                        else Brush.horizontalGradient(listOf(LinkTubeAppTheme.surfaceMuted, LinkTubeAppTheme.surfaceMuted))
-                    )
-                    .border(
-                        width = 1.dp,
-                        color = if (active) Color.Transparent else LinkTubeAppTheme.outline,
-                        shape = RoundedCornerShape(20.dp)
-                    )
-                    .clickable { onSelect(category) }
-                    .padding(horizontal = 15.dp),
+                    .background(Color(0xFFFFF0F2))
+                    .border(1.dp, Color(0xFFF1C7CD), RoundedCornerShape(20.dp))
+                    .clickable(onClick = onMemes)
+                    .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = category,
-                    color = if (active) Color.White else Ink,
-                    fontWeight = if (active) FontWeight.ExtraBold else FontWeight.Bold,
-                    fontSize = 12.sp
-                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                ) {
+                    Text("😊", fontSize = 14.sp)
+                    Text("Memes", color = Color(0xFFB91F30), fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                }
             }
+            Box(
+                modifier = Modifier
+                    .width(57.dp)
+                    .height(36.dp)
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(LinkTubeAppTheme.surfaceMuted)
+                    .border(1.dp, LinkTubeAppTheme.outline, RoundedCornerShape(18.dp))
+                    .clickable {
+                        draftCategories = selectedCategories
+                        filterDialogOpen = true
+                    },
+                contentAlignment = Alignment.Center
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Icon(
+                        Icons.Filled.FilterList,
+                        contentDescription = "Filter categories",
+                        tint = Ink,
+                        modifier = Modifier.size(15.dp)
+                    )
+                    Text("Filter", color = Ink, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+            }
+        }
+    }
+
+    if (filterDialogOpen) {
+        AlertDialog(
+            onDismissRequest = { filterDialogOpen = false },
+            title = {
+                Text("Choose video categories", color = LinkTubeAppTheme.text, fontWeight = FontWeight.ExtraBold)
+            },
+            text = {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 360.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        "Select one or more categories, then confirm.",
+                        color = LinkTubeAppTheme.mutedText,
+                        fontSize = 12.sp,
+                        modifier = Modifier.padding(bottom = 8.dp)
+                    )
+                    categories.forEach { category ->
+                        val checked = category in draftCategories
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    draftCategories = when (category) {
+                                        "All" -> setOf("All")
+                                        else -> {
+                                            val withoutAll = draftCategories - "All"
+                                            if (category in withoutAll) withoutAll - category else withoutAll + category
+                                        }
+                                    }
+                                }
+                                .padding(horizontal = 4.dp, vertical = 3.dp),
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            Checkbox(
+                                checked = checked,
+                                onCheckedChange = {
+                                    draftCategories = when (category) {
+                                        "All" -> setOf("All")
+                                        else -> {
+                                            val withoutAll = draftCategories - "All"
+                                            if (category in withoutAll) withoutAll - category else withoutAll + category
+                                        }
+                                    }
+                                }
+                            )
+                            Text(
+                                category,
+                                color = LinkTubeAppTheme.text,
+                                fontSize = 14.sp,
+                                fontWeight = if (checked) FontWeight.Bold else FontWeight.Medium
+                            )
+                        }
+                    }
+                }
+            },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        onCategoriesConfirmed(draftCategories)
+                        filterDialogOpen = false
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
+                ) {
+                    Text("Confirm")
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { filterDialogOpen = false }) {
+                    Text("Cancel", color = LinkTubeAppTheme.text)
+                }
+            },
+            containerColor = LinkTubeAppTheme.surfaceElevated
+        )
+    }
+}
+
+@Composable
+private fun HomeTopNavigationChip(
+    label: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = modifier
+            .height(36.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .background(
+                if (selected) Brush.horizontalGradient(listOf(LinkRed, LinkBlue))
+                else Brush.horizontalGradient(listOf(LinkTubeAppTheme.surfaceMuted, LinkTubeAppTheme.surfaceMuted))
+            )
+            .border(
+                width = 1.dp,
+                color = if (selected) Color.Transparent else LinkTubeAppTheme.outline,
+                shape = RoundedCornerShape(20.dp)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) Color.White else LinkTubeAppTheme.text,
+            fontWeight = if (selected) FontWeight.ExtraBold else FontWeight.Bold,
+            fontSize = 12.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun LinkTubeMemesScreen(onUploadMeme: () -> Unit) {
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(PageBackground)
+            .padding(18.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.Center
+    ) {
+        Text("😊", fontSize = 52.sp)
+        Spacer(Modifier.height(12.dp))
+        Text("Memes", color = LinkTubeAppTheme.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
+        Spacer(Modifier.height(8.dp))
+        Text(
+            "A vertical feed for creator-uploaded memes is being added here.",
+            color = LinkTubeAppTheme.mutedText,
+            fontSize = 13.sp,
+            textAlign = TextAlign.Center
+        )
+        Spacer(Modifier.height(18.dp))
+        Button(
+            onClick = onUploadMeme,
+            colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
+        ) {
+            Icon(Icons.Filled.Add, contentDescription = null)
+            Spacer(Modifier.width(6.dp))
+            Text("Upload Meme")
         }
     }
 }
