@@ -219,14 +219,22 @@ internal fun LinkTubeVideoPlayer(
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
     onAspectRatioDetected: (Float) -> Unit = {},
-    onVerticalSwipe: ((Int) -> Unit)? = null
+    onVerticalSwipe: ((Int) -> Unit)? = null,
+    shortsOverlayViewsLabel: String? = null,
+    shortsOverlayLiked: Boolean = false,
+    onShortsOverlayLike: (() -> Unit)? = null,
+    onShortsOverlayShare: (() -> Unit)? = null
 ) {
     LinkTubeEmbeddedWebPlayer(
         url = url,
         modifier = modifier,
         autoPlay = autoPlay,
         onAspectRatioDetected = onAspectRatioDetected,
-        onVerticalSwipe = onVerticalSwipe
+        onVerticalSwipe = onVerticalSwipe,
+        shortsOverlayViewsLabel = shortsOverlayViewsLabel,
+        shortsOverlayLiked = shortsOverlayLiked,
+        onShortsOverlayLike = onShortsOverlayLike,
+        onShortsOverlayShare = onShortsOverlayShare
     )
 }
 
@@ -237,11 +245,17 @@ private fun LinkTubeEmbeddedWebPlayer(
     modifier: Modifier = Modifier,
     autoPlay: Boolean = false,
     onAspectRatioDetected: (Float) -> Unit = {},
-    onVerticalSwipe: ((Int) -> Unit)? = null
+    onVerticalSwipe: ((Int) -> Unit)? = null,
+    shortsOverlayViewsLabel: String? = null,
+    shortsOverlayLiked: Boolean = false,
+    onShortsOverlayLike: (() -> Unit)? = null,
+    onShortsOverlayShare: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
     val latestVerticalSwipeCallback = rememberUpdatedState(onVerticalSwipe)
+    val latestShortsOverlayLike = rememberUpdatedState(onShortsOverlayLike)
+    val latestShortsOverlayShare = rememberUpdatedState(onShortsOverlayShare)
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val target = remember(url, context.packageName, autoPlay) {
@@ -490,18 +504,128 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    // A separate transparent Android view sits above the YouTube WebView.
-    // It consumes every touch so the embedded video never receives taps.
-    val gestureOverlay = remember(webView, decorView, onVerticalSwipe != null) {
+    // A transparent native overlay sits above the Activity-window WebView.
+    // The full-area gesture layer handles swipes; compact action views sit above it
+    // so Like and Share remain visible and clickable on every opened YouTube Short.
+    val gestureOverlay = remember(
+        webView,
+        decorView,
+        onVerticalSwipe != null,
+        shortsOverlayViewsLabel,
+        shortsOverlayLiked,
+        onShortsOverlayLike != null,
+        onShortsOverlayShare != null
+    ) {
         if (onVerticalSwipe == null || decorView == null) {
             null
         } else {
             android.widget.FrameLayout(context).apply {
                 setBackgroundColor(android.graphics.Color.TRANSPARENT)
-                isClickable = true
                 isFocusable = false
-                attachVerticalSwipeNavigation(this) { direction ->
-                    latestVerticalSwipeCallback.value?.invoke(direction)
+                val density = resources.displayMetrics.density
+                fun dp(value: Int): Int = (value * density).toInt()
+
+                val gestureSurface = View(context).apply {
+                    isClickable = true
+                    isFocusable = false
+                    attachVerticalSwipeNavigation(this) { direction ->
+                        latestVerticalSwipeCallback.value?.invoke(direction)
+                    }
+                }
+                addView(
+                    gestureSurface,
+                    android.widget.FrameLayout.LayoutParams(
+                        ViewGroup.LayoutParams.MATCH_PARENT,
+                        ViewGroup.LayoutParams.MATCH_PARENT
+                    )
+                )
+
+                val pillBackground = {
+                    android.graphics.drawable.GradientDrawable().apply {
+                        cornerRadius = dp(9).toFloat()
+                        setColor(android.graphics.Color.argb(190, 0, 0, 0))
+                        setStroke(dp(1).coerceAtLeast(1), android.graphics.Color.argb(55, 255, 255, 255))
+                    }
+                }
+
+                if (!shortsOverlayViewsLabel.isNullOrBlank()) {
+                    val viewsPill = android.widget.TextView(context).apply {
+                        text = "◉  $shortsOverlayViewsLabel"
+                        setTextColor(android.graphics.Color.WHITE)
+                        textSize = 10f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        gravity = android.view.Gravity.CENTER
+                        setPadding(dp(9), dp(7), dp(9), dp(7))
+                        background = pillBackground()
+                    }
+                    addView(
+                        viewsPill,
+                        android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.Gravity.BOTTOM or android.view.Gravity.START
+                        ).apply {
+                            leftMargin = dp(12)
+                            bottomMargin = dp(12)
+                        }
+                    )
+                }
+
+                if (onShortsOverlayLike != null && onShortsOverlayShare != null) {
+                    val actions = android.widget.LinearLayout(context).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
+                        gravity = android.view.Gravity.CENTER_HORIZONTAL
+                    }
+
+                    val likeButton = android.widget.TextView(context).apply {
+                        text = if (shortsOverlayLiked) "👍\nLiked" else "👍\nLike"
+                        setTextColor(android.graphics.Color.WHITE)
+                        textSize = 9f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        gravity = android.view.Gravity.CENTER
+                        maxLines = 2
+                        setPadding(dp(2), dp(6), dp(2), dp(6))
+                        isClickable = true
+                        isFocusable = true
+                        background = pillBackground()
+                        setOnClickListener { latestShortsOverlayLike.value?.invoke() }
+                    }
+                    actions.addView(
+                        likeButton,
+                        android.widget.LinearLayout.LayoutParams(dp(56), dp(48)).apply {
+                            bottomMargin = dp(8)
+                        }
+                    )
+
+                    val shareButton = android.widget.TextView(context).apply {
+                        text = "↗\nShare"
+                        setTextColor(android.graphics.Color.WHITE)
+                        textSize = 9f
+                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                        gravity = android.view.Gravity.CENTER
+                        maxLines = 2
+                        setPadding(dp(2), dp(6), dp(2), dp(6))
+                        isClickable = true
+                        isFocusable = true
+                        background = pillBackground()
+                        setOnClickListener { latestShortsOverlayShare.value?.invoke() }
+                    }
+                    actions.addView(
+                        shareButton,
+                        android.widget.LinearLayout.LayoutParams(dp(56), dp(48))
+                    )
+
+                    addView(
+                        actions,
+                        android.widget.FrameLayout.LayoutParams(
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            ViewGroup.LayoutParams.WRAP_CONTENT,
+                            android.view.Gravity.BOTTOM or android.view.Gravity.END
+                        ).apply {
+                            rightMargin = dp(12)
+                            bottomMargin = dp(12)
+                        }
+                    )
                 }
             }
         }
