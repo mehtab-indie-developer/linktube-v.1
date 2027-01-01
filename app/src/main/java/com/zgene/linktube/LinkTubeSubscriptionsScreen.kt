@@ -52,7 +52,10 @@ internal fun LinkTubeSubscriptionsScreen(
     onBack: () -> Unit,
     onRefresh: () -> Unit,
     onOpenCreator: (String) -> Unit,
-    onOpenVideo: (DemoVideo) -> Unit
+    onOpenVideo: (DemoVideo) -> Unit,
+    onShareVideo: (DemoVideo) -> Unit = {},
+    onToggleWatchLater: (DemoVideo) -> Unit = {},
+    savedWatchLaterContentCodes: Set<String> = emptySet()
 ) {
     val ink = LinkTubeAppTheme.text
     val muted = LinkTubeAppTheme.mutedText
@@ -247,80 +250,42 @@ internal fun LinkTubeSubscriptionsScreen(
                         }
                     } else {
                         items(videos, key = { it.contentCode }) { video ->
-                            Card(
-                                modifier = Modifier.fillMaxWidth().clickable { onOpenVideo(video) },
-                                shape = RoundedCornerShape(15.dp),
-                                colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
-                                border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline),
-                                elevation = CardDefaults.cardElevation(defaultElevation = if (LinkTubeAppTheme.isDark) 0.dp else 2.dp)
-                            ) {
-                                Column(
-                                    modifier = Modifier.fillMaxWidth().padding(9.dp),
-                                    verticalArrangement = Arrangement.spacedBy(7.dp)
+                            if (video.isShortForm) {
+                                val shortPreview = video.toDemoShort()
+                                Row(
+                                    modifier = Modifier.fillMaxWidth(),
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                        Box(
-                                            modifier = Modifier.size(30.dp).clip(CircleShape)
-                                                .background(LinkTubeAppTheme.selectedSurface),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            Text(
-                                                video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
-                                                color = blue,
-                                                fontSize = 14.sp,
-                                                fontWeight = FontWeight.ExtraBold
-                                            )
-                                        }
-                                        Spacer(Modifier.width(8.dp))
-                                        Text(
-                                            video.creator,
-                                            color = ink,
-                                            fontSize = 11.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.weight(1f)
-                                        )
-                                        Text(
-                                            if (video.isShortForm) "SHORT" else "VIDEO",
-                                            color = blue,
-                                            fontSize = 9.sp,
-                                            fontWeight = FontWeight.ExtraBold
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier.fillMaxWidth()
-                                            .aspectRatio(if (video.isShortForm) 16f / 9f else 16f / 9f)
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .background(Color.Black)
+                                    ShortsCard(
+                                        short = shortPreview,
+                                        modifier = Modifier.width(132.dp).clickable { onOpenVideo(video) }
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(7.dp)
                                     ) {
-                                        LinkTubeVideoThumbnail(
-                                            rawUrl = video.contentUrl,
-                                            platformName = video.source,
-                                            contentDescription = "${video.title} thumbnail",
-                                            modifier = Modifier.fillMaxSize()
+                                        Text("SHORTS · YouTube", color = blue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                        Text(
+                                            video.title.trim().ifBlank { "YouTube Short" },
+                                            color = ink,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.Bold,
+                                            maxLines = 3,
+                                            overflow = TextOverflow.Ellipsis
                                         )
-                                        Icon(
-                                            Icons.Filled.PlayArrow,
-                                            contentDescription = "Play",
-                                            tint = Color.White,
-                                            modifier = Modifier.align(Alignment.Center).size(38.dp)
-                                        )
+                                        Text(video.creator, color = muted, fontSize = 11.sp, maxLines = 1)
                                     }
-                                    Text(
-                                        video.title.trim().ifBlank { "YouTube video" },
-                                        color = ink,
-                                        fontSize = 13.sp,
-                                        fontWeight = FontWeight.ExtraBold,
-                                        maxLines = 2,
-                                        overflow = TextOverflow.Ellipsis
-                                    )
-                                    Text(
-                                        listOf(video.source, video.category).filter { it.isNotBlank() }.joinToString(" · "),
-                                        color = muted,
-                                        fontSize = 10.sp
-                                    )
                                 }
+                            } else {
+                                LinkTubeHomeVideoCard(
+                                    video = video,
+                                    onCreatorClick = onOpenCreator,
+                                    onSelectClick = onOpenVideo,
+                                    onShareClick = onShareVideo,
+                                    onSaveClick = onToggleWatchLater,
+                                    savedInWatchLater = video.contentCode in savedWatchLaterContentCodes
+                                )
                             }
                         }
                     }
