@@ -3605,14 +3605,49 @@ private fun LinkTubeHomeVideoCard(
                     shape = RoundedCornerShape(8.dp),
                     color = Color(0xE61A2B48)
                 ) {
-                    Text(
-                        viewsLabel,
-                        color = Color.White,
-                        fontSize = 11.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
-                    )
+                    if (video.contentId != null) {
+                        Row(
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(5.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Visibility,
+                                contentDescription = "Views",
+                                tint = Color.White,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(
+                                formatLinkTubeContentCount(video.viewCount),
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                            Icon(
+                                Icons.Filled.ThumbUp,
+                                contentDescription = "Likes",
+                                tint = Color.White,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(
+                                formatLinkTubeContentCount(video.likeCount),
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold,
+                                maxLines = 1
+                            )
+                        }
+                    } else {
+                        Text(
+                            viewsLabel,
+                            color = Color.White,
+                            fontSize = 11.sp,
+                            fontWeight = FontWeight.SemiBold,
+                            maxLines = 1,
+                            modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                        )
+                    }
                 }
             }
 
@@ -4258,9 +4293,41 @@ private fun LinkTubeWatchPage(
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
-                val watchMetadata = listOfNotNull(displayViews, displayLikes, displayAge).joinToString(" • ")
-                if (watchMetadata.isNotBlank()) {
-                    Text(watchMetadata, color = Muted, fontSize = 11.sp)
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    if (displayViews != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.Visibility,
+                                contentDescription = "Views",
+                                tint = Muted,
+                                modifier = Modifier.size(13.dp)
+                            )
+                            Text(displayViews, color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                    if (displayLikes != null) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp)
+                        ) {
+                            Icon(
+                                Icons.Filled.ThumbUp,
+                                contentDescription = "Likes",
+                                tint = Muted,
+                                modifier = Modifier.size(12.dp)
+                            )
+                            Text(displayLikes, color = Muted, fontSize = 11.sp)
+                        }
+                    }
+                    if (displayAge != null) {
+                        Text(displayAge, color = Muted, fontSize = 11.sp)
+                    }
                 }
             }
 
@@ -5556,7 +5623,12 @@ private fun ShortsViewsOnly(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp)
         ) {
-            Text("◉", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Icon(
+                Icons.Filled.Visibility,
+                contentDescription = "Views",
+                tint = Color.White,
+                modifier = Modifier.size(14.dp)
+            )
             Text(
                 views,
                 color = Color.White,
