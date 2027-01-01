@@ -835,6 +835,11 @@ private fun LinkTubeRoot() {
     var videoSaveLoading by remember { mutableStateOf(false) }
     var videoSaveError by remember { mutableStateOf<String?>(null) }
     var creatorBundle by remember { mutableStateOf(LinkTubeProfileBundle()) }
+    val signedInProfileAvatarUrl = signedInUser
+        ?.metadataString("avatar_url", "picture")
+        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+        ?: creatorBundle.profile?.avatarUrl
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
     var profileDataLoading by remember { mutableStateOf(false) }
     var profileDataError by remember { mutableStateOf<String?>(null) }
     // Keep a profile tap pending while Supabase restores the saved session at startup/resume.
@@ -1274,7 +1279,11 @@ private fun LinkTubeRoot() {
                         profileDataError = null
                         scope.launch {
                             try {
-                                val loaded = LinkTubeProfileStore.load(LinkTubeAuth.client, user.id)
+                                val loaded = LinkTubeProfileStore.load(
+                            LinkTubeAuth.client,
+                            user.id,
+                            user.metadataString("avatar_url", "picture")
+                        )
                                 creatorBundle = loaded
                                 val pendingMode = authPreferences.getString("pending_auth_mode", "") ?: ""
                                 val shouldOpenProfile = profileOpenRequested || pendingMode.isNotBlank()
@@ -1384,10 +1393,20 @@ private fun LinkTubeRoot() {
         }
     }
 
-    LaunchedEffect(online, activeTab, LinkTubeAuth.isConfigured) {
+    LaunchedEffect(
+        online,
+        activeTab,
+        LinkTubeAuth.isConfigured,
+        signedInUser?.id,
+        signedInProfileAvatarUrl
+    ) {
         if (online && LinkTubeAuth.isConfigured && activeTab == "Home") {
             runCatching {
-                publicCreatorFeed = LinkTubeProfileStore.loadPublicContent(LinkTubeAuth.client)
+                publicCreatorFeed = LinkTubeProfileStore.loadPublicContent(
+                    LinkTubeAuth.client,
+                    currentCreatorId = signedInUser?.id,
+                    currentCreatorAvatarUrl = signedInProfileAvatarUrl
+                )
             }
         }
     }
@@ -1397,7 +1416,11 @@ private fun LinkTubeRoot() {
         if (activeTab == "Profile" && userId != null && !profileDataLoading) {
             try {
                 // Refresh engagement counters when the creator returns to their profile.
-                val refreshed = LinkTubeProfileStore.load(LinkTubeAuth.client, userId)
+                val refreshed = LinkTubeProfileStore.load(
+                    LinkTubeAuth.client,
+                    userId,
+                    signedInProfileAvatarUrl
+                )
                 if (refreshed.profile?.id == userId) {
                     creatorBundle = refreshed
                     profileDataError = null
@@ -1609,7 +1632,11 @@ private fun LinkTubeRoot() {
                             onSaved = {
                                 scope.launch {
                                     try {
-                                        creatorBundle = LinkTubeProfileStore.load(LinkTubeAuth.client, user.id)
+                                        creatorBundle = LinkTubeProfileStore.load(
+                                            LinkTubeAuth.client,
+                                            user.id,
+                                            user.metadataString("avatar_url", "picture")
+                                        )
                                         profileDataError = null
                                         activeTab = "Profile"
                                     } catch (error: Exception) {
@@ -1631,7 +1658,11 @@ private fun LinkTubeRoot() {
                             onSaved = {
                                 scope.launch {
                                     try {
-                                        creatorBundle = LinkTubeProfileStore.load(LinkTubeAuth.client, user.id)
+                                        creatorBundle = LinkTubeProfileStore.load(
+                                            LinkTubeAuth.client,
+                                            user.id,
+                                            user.metadataString("avatar_url", "picture")
+                                        )
                                         activeTab = "Profile"
                                     } catch (error: Exception) {
                                         profileDataError = error.message?.take(260) ?: "Product saved, but could not reload your shop."
@@ -1802,7 +1833,7 @@ private fun LinkTubeRoot() {
                     LinkTubeSearchScreen(
                         query = searchQuery,
                         onQueryChange = { searchQuery = it },
-                        videos = videoItems,
+                        videos = homeVideoItems,
                         availablePlatforms = availablePlatforms,
                         onBack = { activeTab = "Home" },
                         onPlatformClick = openPlatform,
@@ -1924,13 +1955,17 @@ private fun LinkTubeRoot() {
                     } else {
                         LinkTubeCreatorUniverseScreen(
                             profile = profile.copy(
-                                avatarUrl = profile.avatarUrl
+                                avatarUrl = signedInProfileAvatarUrl ?: profile.avatarUrl
                             ),
                             links = creatorBundle.links,
                             modules = creatorBundle.modules,
                             products = creatorBundle.products,
-                            publishedVideos = creatorBundle.publishedVideos,
-                            publishedShorts = creatorBundle.publishedShorts,
+                            publishedVideos = creatorBundle.publishedVideos.map { video ->
+                                video.copy(googleAvatarUrl = signedInProfileAvatarUrl ?: video.googleAvatarUrl)
+                            },
+                            publishedShorts = creatorBundle.publishedShorts.map { short ->
+                                short.copy(googleAvatarUrl = signedInProfileAvatarUrl ?: short.googleAvatarUrl)
+                            },
                             publishedMemes = creatorBundle.publishedMemes,
                             availablePlatforms = availablePlatforms,
                             onPlatformClick = openPlatform,
@@ -1983,8 +2018,7 @@ private fun LinkTubeRoot() {
                         creatorId = signedInUser?.id,
                         creatorChannelName = creatorBundle.profile?.channelName
                             ?: signedInUser?.metadataString("full_name", "name").orEmpty(),
-                        creatorAvatarUrl = creatorBundle.profile?.avatarUrl
-                            ?: signedInUser?.metadataString("avatar_url", "picture").orEmpty(),
+                        creatorAvatarUrl = signedInProfileAvatarUrl.orEmpty(),
                         onBack = { activeTab = "Home" },
                         onPublished = {
                             val publishedByUserId = signedInUser?.id
@@ -1996,7 +2030,8 @@ private fun LinkTubeRoot() {
                                     try {
                                         creatorBundle = LinkTubeProfileStore.load(
                                             LinkTubeAuth.client,
-                                            publishedByUserId
+                                            publishedByUserId,
+                                            signedInProfileAvatarUrl
                                         )
                                         profileDataError = null
                                     } catch (error: Exception) {
@@ -2024,8 +2059,7 @@ private fun LinkTubeRoot() {
                                 onSearch = { activeTab = "Search";  },
                                 onNotifications = { activeTab = "Notifications" },
                                 onProfile = openProfile,
-                                profileAvatarUrl = creatorBundle.profile?.avatarUrl
-                                    ?: signedInUser?.metadataString("avatar_url", "picture"),
+                                profileAvatarUrl = signedInProfileAvatarUrl,
                                 onMenu = {
                                     if (activeTab == "Shorts" || activeTab == "Memes") {
                                         activeTab = "Home"
@@ -2042,7 +2076,10 @@ private fun LinkTubeRoot() {
                         }
 
                         when (activeTab) {
-                            "Memes" -> LinkTubeMemesScreen(viewerId = signedInUser?.id)
+                            "Memes" -> LinkTubeMemesScreen(
+                            viewerId = signedInUser?.id,
+                            viewerAvatarUrl = signedInProfileAvatarUrl
+                        )
                             "LinkTube Games" -> LinkTubeGamesScreen(
                                 onBackToHome = { activeTab = "Home" },
                                 onOpenPass = { activeTab = "LinkTube Pass" }
@@ -2812,7 +2849,7 @@ private fun HomeTopNavigationChip(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinkTubeMemesScreen(viewerId: String?) {
+private fun LinkTubeMemesScreen(viewerId: String?, viewerAvatarUrl: String?) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var memes by remember { mutableStateOf<List<LinkTubeMemeFeedItem>>(emptyList()) }
@@ -2831,11 +2868,15 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
         pageCount = { memes.size }
     )
 
-    LaunchedEffect(viewerId) {
+    LaunchedEffect(viewerId, viewerAvatarUrl) {
         memesLoading = true
         memesError = null
         try {
-            val loaded = LinkTubeMemeEngagementStore.loadPublicFeed(LinkTubeAuth.client)
+            val loaded = LinkTubeMemeEngagementStore.loadPublicFeed(
+                LinkTubeAuth.client,
+                currentCreatorId = viewerId,
+                currentCreatorAvatarUrl = viewerAvatarUrl
+            )
             memes = loaded
             likedMemes.clear()
             likeCounts.clear()
