@@ -331,7 +331,7 @@ private fun OverviewPage(data: MonetizationData, adSummary: JsonObject?) {
     ) {
         Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
             Text(
-                if (data.eligibility == "eligible") "ESTIMATED CREATOR EARNINGS · LIFETIME" else "CREATOR EARNINGS",
+                if (data.eligibility == "eligible") "ESTIMATED CREATOR EARNINGS · LAST 7 DAYS" else "CREATOR EARNINGS",
                 color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp
             )
             val formatRows = adSummary?.array("estimated_formats")?.mapNotNull { it as? JsonObject }.orEmpty()
