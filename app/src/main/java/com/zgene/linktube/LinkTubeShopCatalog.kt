@@ -1,7 +1,5 @@
 package com.zgene.linktube
 
-import io.github.jan.supabase.SupabaseClient
-import io.github.jan.supabase.auth.auth
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.serialization.json.Json
@@ -37,10 +35,9 @@ internal data class LinkTubeShopProductPreview(
 
 internal object LinkTubeShopCatalogStore {
     suspend fun preview(
-        client: SupabaseClient,
         affiliateUrl: String
     ): LinkTubeShopProductPreview {
-        val result = fetchPreviews(client, listOf(affiliateUrl))[affiliateUrl]
+        val result = fetchPreviews(listOf(affiliateUrl))[affiliateUrl]
             ?: error("The marketplace API did not return a product preview.")
         if (result.title.isNullOrBlank()) {
             error(result.error ?: "The marketplace API did not return a product title.")
@@ -49,13 +46,10 @@ internal object LinkTubeShopCatalogStore {
     }
 
     suspend fun fetchPreviews(
-        client: SupabaseClient,
         affiliateUrls: List<String>
     ): Map<String, LinkTubeShopProductPreview> = withContext(Dispatchers.IO) {
         val urls = affiliateUrls.map(String::trim).filter(String::isNotBlank).distinct().take(10)
         if (urls.isEmpty()) return@withContext emptyMap()
-
-        val accessToken = client.auth.currentSessionOrNull()?.accessToken
 
         val requestBody = buildJsonObject {
             put("affiliateUrls", JsonArray(urls.map { url -> JsonPrimitive(url) }))
@@ -69,9 +63,6 @@ internal object LinkTubeShopCatalogStore {
             doOutput = true
             setRequestProperty("Content-Type", "application/json")
             setRequestProperty("apikey", BuildConfig.SUPABASE_PUBLISHABLE_KEY)
-            if (!accessToken.isNullOrBlank()) {
-                setRequestProperty("Authorization", "Bearer $accessToken")
-            }
         }
 
         try {
