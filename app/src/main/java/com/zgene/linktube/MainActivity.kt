@@ -371,7 +371,7 @@ private data class DemoShort(
 
 private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
     contentCode = contentCode,
-    contentType = "video",
+    contentType = if (isShortForm) "shot" else "video",
     title = title,
     creatorName = creator,
     sourcePlatform = source,

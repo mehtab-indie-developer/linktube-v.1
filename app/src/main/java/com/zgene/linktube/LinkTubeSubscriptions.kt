@@ -113,7 +113,7 @@ internal object LinkTubeSubscriptionStore {
                     id = Int.MIN_VALUE + (contentCode.hashCode() and 0x3fffffff),
                     creator = creatorName,
                     title = row.subscriptionString("title").ifBlank { "YouTube video" },
-                    views = metric?.viewCount?.toString().orEmpty(),
+                    views = (metric?.viewCount ?: 0L).toString(),
                     age = "",
                     category = row.subscriptionString("category").ifBlank { "Other" },
                     source = platform,

@@ -132,7 +132,7 @@ $function$;
 revoke all on function public.get_creator_content_metrics(uuid[]) from public, anon, authenticated;
 revoke all on function public.set_creator_content_like(uuid, boolean) from public, anon, authenticated;
 revoke all on function public.record_creator_content_view(uuid, integer) from public, anon, authenticated;
-grant execute on function public.get_creator_content_metrics(uuid[]) to authenticated;
+grant execute on function public.get_creator_content_metrics(uuid[]) to anon, authenticated;
 grant execute on function public.set_creator_content_like(uuid, boolean) to authenticated;
 grant execute on function public.record_creator_content_view(uuid, integer) to authenticated;
 
