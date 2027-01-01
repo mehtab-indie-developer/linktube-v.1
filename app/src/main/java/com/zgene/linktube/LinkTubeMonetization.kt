@@ -428,8 +428,8 @@ private fun EarningsPage(data: MonetizationData) {
         EmptyCard("No paid ad events recorded", "This section is populated from AdMob paid-event values, not calculated from video views.")
     } else data.actual.forEach {
         SimpleRow("Gross ad value · ${it.currency}", "${it.paidEvents} SDK paid events", monetizationMoney(it.gross, it.currency))
-        SimpleRow("Your 71% creator share", "Based on the share snapshotted when each paid event was recorded", monetizationMoney(it.creatorShare, it.currency))
-        SimpleRow("LinkTube 29% share", "Platform portion of those paid events", monetizationMoney(it.platformShare, it.currency))
+        SimpleRow("Creator share", "Based on the split snapshotted when each paid event was recorded", monetizationMoney(it.creatorShare, it.currency))
+        SimpleRow("LinkTube share", "Platform portion of those paid events", monetizationMoney(it.platformShare, it.currency))
     }
     Text("Estimated shared advertising", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     if (data.eligibility != "eligible" || data.estimateMin == null || data.estimateMax == null || data.rate == null) {
