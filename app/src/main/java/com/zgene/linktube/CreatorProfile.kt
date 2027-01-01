@@ -1089,6 +1089,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                     Text("5 free static banners · 45 animated Pro banners", color = UniverseMuted, fontSize = 11.sp)
+                    (0 until 50).toList().chunked(5).forEach { bannerRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             bannerRow.forEach { bannerIndex ->
                                 val locked = bannerIndex >= 5
@@ -1113,6 +1114,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                                 }
                             }
                         }
+                    }
                     }
                 }
             }
