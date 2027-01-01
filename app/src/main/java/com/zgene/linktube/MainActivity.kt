@@ -3105,7 +3105,7 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
             Box(
                 modifier = Modifier.fillMaxSize().background(
                     Brush.verticalGradient(
-                        listOf(Color.Black.copy(alpha = 0.04f), Color.Transparent, Color.Black.copy(alpha = 0.60f))
+                        listOf(Color.Black.copy(alpha = 0.04f), Color.Transparent, Color.Black.copy(alpha = 0.68f))
                     )
                 )
             )
@@ -3115,18 +3115,64 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                 tint = Color.White,
                 modifier = Modifier.align(Alignment.Center).size(31.dp)
             )
-            Surface(
-                modifier = Modifier.align(Alignment.BottomStart).padding(7.dp),
-                shape = RoundedCornerShape(5.dp),
-                color = Color.Black.copy(alpha = 0.72f)
+
+            // Creator avatar stays on top of the thumbnail.
+            Image(
+                painter = painterResource(short.avatar),
+                contentDescription = "${short.creator} avatar",
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .padding(7.dp)
+                    .size(25.dp)
+                    .clip(CircleShape)
+                    .border(1.5.dp, Color.White, CircleShape),
+                contentScale = ContentScale.Crop
+            )
+
+            // Views and Likes both overlay the thumbnail; there is no extra rating row.
+            Row(
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .padding(horizontal = 7.dp, vertical = 7.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Text(
-                    shortsViewsLabel(short.views),
-                    color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.Bold,
-                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
-                )
+                Surface(
+                    shape = RoundedCornerShape(5.dp),
+                    color = Color.Black.copy(alpha = 0.76f)
+                ) {
+                    Text(
+                        shortsViewsLabel(short.views),
+                        color = Color.White,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp)
+                    )
+                }
+                Surface(
+                    shape = RoundedCornerShape(5.dp),
+                    color = Color.Black.copy(alpha = 0.76f)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(3.dp)
+                    ) {
+                        Icon(
+                            Icons.Filled.ThumbUp,
+                            contentDescription = "Likes",
+                            tint = Color.White,
+                            modifier = Modifier.size(11.dp)
+                        )
+                        Text(
+                            "Likes",
+                            color = Color.White,
+                            fontSize = 9.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
             }
         }
         Text(
@@ -3144,7 +3190,6 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
             maxLines = 1,
             overflow = TextOverflow.Ellipsis
         )
-        RatingStars(rating = short.topRating, fontSize = 13)
     }
 }
 
