@@ -1369,7 +1369,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Memes" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games") {
                     LinkTubeNavigation(
                         selected = if (activeTab == "Creator Profile") publicCreatorReturnTab else activeTab,
                         onSelected = {
