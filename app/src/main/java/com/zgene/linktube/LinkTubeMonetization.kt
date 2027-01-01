@@ -343,7 +343,7 @@ private fun OverviewPage(data: MonetizationData) {
         }
     }
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        MetricCard(Modifier.weight(1f), "Eligible content views", monetizationCount(data.views), Icons.Filled.ShowChart)
+        MetricCard(Modifier.weight(1f), "Tracked video views", monetizationCount(data.views), Icons.Filled.ShowChart)
         MetricCard(Modifier.weight(1f), "Likes", monetizationCount(data.likes), Icons.Filled.CheckCircle)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
@@ -478,7 +478,7 @@ private fun RatesPage(data: MonetizationData) {
     }
     Notice(
         "How estimates are calculated",
-        "Eligible views are grouped by content topic. Market settings can define topic-specific rate overrides and a like-engagement threshold. Ad impression counts are used internally and are not shown here.",
+        "The current schedule uses the global market range for all topics. Topic-specific rates and like-engagement bonuses activate only when their thresholds are configured in an active rate version. Ad impression counts are used internally and are not shown here.",
         Tone.Info
     )
 }
