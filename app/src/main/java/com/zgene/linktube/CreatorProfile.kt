@@ -972,7 +972,7 @@ internal fun LinkTubeCreatorUniverseScreen(
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
     products: List<LinkTubeShopProduct>, publishedVideos: List<DemoVideo>,
     publishedShorts: List<DemoVideo>, publishedMemes: List<LinkTubeMeme> = emptyList(),
-    availablePlatforms: List<LinkTubePlatform>, shopClient: SupabaseClient,
+    availablePlatforms: List<LinkTubePlatform>,
     onPlatformClick: (LinkTubePlatform) -> Unit, onOpenVideo: (DemoVideo) -> Unit,
     onBack: () -> Unit, onEditProfile: () -> Unit,
     onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit,
