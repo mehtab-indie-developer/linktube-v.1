@@ -935,7 +935,8 @@ private fun createLinkTubeVideoTarget(
                           }
                         }, 1000);
                         if (${if (autoPlay) "true" else "false"}) {
-                          event.target.mute();
+                          event.target.setVolume(100);
+                          event.target.unMute();
                           event.target.playVideo();
                         }
                       },
