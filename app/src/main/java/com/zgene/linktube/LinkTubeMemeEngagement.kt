@@ -86,7 +86,11 @@ internal object LinkTubeMemeEngagementStore {
         }
     }
 
-    suspend fun loadPublicFeed(client: SupabaseClient): List<LinkTubeMemeFeedItem> {
+    suspend fun loadPublicFeed(
+        client: SupabaseClient,
+        currentCreatorId: String? = null,
+        currentCreatorAvatarUrl: String? = null
+    ): List<LinkTubeMemeFeedItem> {
         val memeRows = client.from("creator_memes")
             .select { filter { eq("visibility", "public") } }
             .decodeList<JsonObject>()
@@ -136,7 +140,12 @@ internal object LinkTubeMemeEngagementStore {
                 id = memeId,
                 creatorId = creatorId,
                 creatorName = creatorNames[creatorId] ?: "LinkTube Creator",
-                creatorAvatarUrl = creatorAvatars[creatorId]?.takeIf { it.startsWith("https://") },
+                creatorAvatarUrl = if (creatorId == currentCreatorId) {
+                    currentCreatorAvatarUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                        ?: creatorAvatars[creatorId]?.takeIf { it.startsWith("https://") }
+                } else {
+                    creatorAvatars[creatorId]?.takeIf { it.startsWith("https://") }
+                },
                 title = row.memeString("title"),
                 tags = (row["tags"] as? JsonArray)
                     ?.mapNotNull { it.jsonPrimitive.contentOrNull }
