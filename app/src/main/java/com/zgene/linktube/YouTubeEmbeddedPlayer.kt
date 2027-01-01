@@ -554,7 +554,7 @@ private fun LinkTubeEmbeddedWebPlayer(
 
                 if (!shortsOverlayViewsLabel.isNullOrBlank()) {
                     val viewsPill = android.widget.TextView(context).apply {
-                        text = "◉  $shortsOverlayViewsLabel"
+                        text = "👁  $shortsOverlayViewsLabel"
                         setTextColor(android.graphics.Color.WHITE)
                         textSize = 10f
                         typeface = android.graphics.Typeface.DEFAULT_BOLD
