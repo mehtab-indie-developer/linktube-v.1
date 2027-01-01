@@ -1854,15 +1854,7 @@ private fun LinkTubeRoot() {
                         }
 
                         when (activeTab) {
-                            "Memes" -> LinkTubeMemesScreen(
-                                onUploadMeme = {
-                                    Toast.makeText(
-                                        context,
-                                        "Meme upload form will be connected with the creator upload service.",
-                                        Toast.LENGTH_LONG
-                                    ).show()
-                                }
-                            )
+                            "Memes" -> LinkTubeMemesScreen()
                             "LinkTube Games" -> LinkTubeGamesScreen(
                                 onBackToHome = { activeTab = "Home" },
                                 onOpenPass = { activeTab = "LinkTube Pass" }
@@ -2528,7 +2520,7 @@ private fun HomeTopNavigationChip(
 }
 
 @Composable
-private fun LinkTubeMemesScreen(onUploadMeme: () -> Unit) {
+private fun LinkTubeMemesScreen() {
     Column(
         modifier = Modifier
             .fillMaxSize()
@@ -2536,35 +2528,18 @@ private fun LinkTubeMemesScreen(onUploadMeme: () -> Unit) {
             .padding(horizontal = 18.dp, vertical = 14.dp),
         verticalArrangement = Arrangement.Top
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(12.dp)
-        ) {
-            Column(modifier = Modifier.weight(1f)) {
-                Text(
-                    "Memes",
-                    color = LinkTubeAppTheme.text,
-                    fontSize = 24.sp,
-                    fontWeight = FontWeight.ExtraBold
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    "Swipe through creator memes",
-                    color = LinkTubeAppTheme.mutedText,
-                    fontSize = 12.sp
-                )
-            }
-            Button(
-                onClick = onUploadMeme,
-                colors = ButtonDefaults.buttonColors(containerColor = LinkRed),
-                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
-            ) {
-                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
-                Spacer(Modifier.width(5.dp))
-                Text("Upload Meme", maxLines = 1, fontSize = 13.sp)
-            }
-        }
+        Text(
+            "Memes",
+            color = LinkTubeAppTheme.text,
+            fontSize = 24.sp,
+            fontWeight = FontWeight.ExtraBold
+        )
+        Spacer(Modifier.height(3.dp))
+        Text(
+            "Swipe through creator memes",
+            color = LinkTubeAppTheme.mutedText,
+            fontSize = 12.sp
+        )
 
         Spacer(Modifier.height(28.dp))
         Column(
