@@ -22,6 +22,7 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -254,6 +255,15 @@ internal fun LinkTubeSettingsScreen(
         }
 
         if (selectedSection == null) {
+            OutlinedTextField(
+                value = searchText,
+                onValueChange = { searchText = it },
+                modifier = Modifier.fillMaxWidth(),
+                singleLine = true,
+                shape = RoundedCornerShape(12.dp),
+                placeholder = { Text("Search settings", color = muted, fontSize = 12.sp) }
+            )
+
             Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(19.dp)) {
                 Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
                     Text("Appearance", color = ink, fontSize = 15.sp, fontWeight = FontWeight.Bold)
