@@ -1828,7 +1828,6 @@ private fun LinkTubeRoot() {
                             publishedShorts = publicCreatorBundle.publishedShorts,
                             publishedMemes = publicCreatorBundle.publishedMemes,
                             availablePlatforms = availablePlatforms,
-                            shopClient = LinkTubeAuth.client,
                             onPlatformClick = openPlatform,
                             onOpenVideo = { video ->
                                 playlistQueueIds = emptyList()
@@ -1910,7 +1909,6 @@ private fun LinkTubeRoot() {
                             },
                             publishedMemes = creatorBundle.publishedMemes,
                             availablePlatforms = availablePlatforms,
-                            shopClient = LinkTubeAuth.client,
                             onPlatformClick = openPlatform,
                             onOpenVideo = { video ->
                                 playlistQueueIds = emptyList()
