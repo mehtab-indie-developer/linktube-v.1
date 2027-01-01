@@ -20,6 +20,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -1277,13 +1278,22 @@ internal fun LinkTubeCreatorUniverseScreen(
                     if (publishedShorts.isEmpty()) {
                         ProfileLightEmptyCard("Your YouTube Shorts will appear here.")
                     } else {
-                        publishedShorts.forEach { video ->
-                            LinkTubeVideoCard(
-                                video = video,
-                                availablePlatforms = availablePlatforms,
-                                onPlatformClick = onPlatformClick,
-                                onVideoClick = onOpenVideo
-                            )
+                        publishedShorts.chunked(3).forEach { shortRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp)
+                            ) {
+                                shortRow.forEach { video ->
+                                    ProfileShortGridCard(
+                                        video = video,
+                                        modifier = Modifier.weight(1f),
+                                        onClick = onOpenVideo
+                                    )
+                                }
+                                repeat(3 - shortRow.size) {
+                                    Spacer(Modifier.weight(1f))
+                                }
+                            }
                         }
                     }
                 }
@@ -1482,6 +1492,67 @@ internal fun LinkTubeCreatorUniverseScreen(
             }
             Spacer(Modifier.height(10.dp))
         }
+    }
+}
+
+@Composable
+private fun ProfileShortGridCard(
+    video: DemoVideo,
+    modifier: Modifier = Modifier,
+    onClick: (DemoVideo) -> Unit
+) {
+    Column(
+        modifier = modifier.fillMaxWidth().clickable { onClick(video) },
+        verticalArrangement = Arrangement.spacedBy(5.dp)
+    ) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .aspectRatio(9f / 16f)
+                .clip(RoundedCornerShape(10.dp))
+                .background(Color.Black)
+        ) {
+            LinkTubeVideoThumbnail(
+                rawUrl = video.contentUrl,
+                platformName = "YouTube",
+                contentDescription = video.title,
+                modifier = Modifier.fillMaxSize()
+            )
+            Row(
+                modifier = Modifier.align(Alignment.BottomStart)
+                    .fillMaxWidth()
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.Transparent, Color.Black.copy(alpha = 0.78f))
+                        )
+                    )
+                    .padding(horizontal = 6.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    Icons.Filled.PlayCircle,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp)
+                )
+                Text(
+                    video.views.takeIf { it.isNotBlank() } ?: "Short",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+        }
+        Text(
+            video.title,
+            color = UniverseInk,
+            fontSize = 10.sp,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis
+        )
     }
 }
 
