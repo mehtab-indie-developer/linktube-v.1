@@ -611,26 +611,23 @@ private fun LinkTubeRoot() {
             when (transitionKind) {
                 "REWARDED" -> {
                     if (activity != null && LinkTubeAds.isRewardedAdReady) {
-                        var showCallFinished = false
-                        val adStarted = LinkTubeAds.showRewarded(
+                        val adStarted = LinkTubeAds.showRewardedAndWaitForDismissal(
                             activity = activity,
-                            onRewardEarned = { _, _ -> continueOnce() },
+                            onCompleted = continueOnce,
                             onDismissedWithoutReward = {
-                                if (showCallFinished) {
-                                    Toast.makeText(
-                                        context,
-                                        "Complete the rewarded ad to unlock this video.",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
-                                    activeTab = pendingVideoTransitionReturnTab
-                                    pendingVideoTransitionAction = null
-                                    pendingVideoTransitionTab = null
-                                    pendingVideoTransitionKind = "INTERSTITIAL"
-                                }
+                                Toast.makeText(context, "Complete the rewarded ad to unlock this video.", Toast.LENGTH_SHORT).show()
+                                activeTab = pendingVideoTransitionReturnTab
+                                pendingVideoTransitionAction = null
+                                pendingVideoTransitionTab = null
+                                pendingVideoTransitionKind = "INTERSTITIAL"
                             }
                         )
-                        showCallFinished = true
-                        if (!adStarted) continueOnce()
+                        if (!adStarted && activeTab == "Ad Transition") {
+                            activeTab = pendingVideoTransitionReturnTab
+                            pendingVideoTransitionAction = null
+                            pendingVideoTransitionTab = null
+                            pendingVideoTransitionKind = "INTERSTITIAL"
+                        }
                     } else {
                         // No rewarded ad became available during the five-second window.
                         continueOnce()
@@ -887,17 +884,16 @@ private fun LinkTubeRoot() {
         }
     }
 
-    val recordQualifiedContentView: (String?) -> Unit = { contentId ->
+    // One view per signed-in player/content pair; repeat selections are idempotent.
+    val recordContentViewOnce: (String?) -> Unit = { contentId ->
         if (!contentId.isNullOrBlank() && signedInUser != null) {
             scope.launch {
                 runCatching {
-                    LinkTubeContentEngagementStore.recordQualifiedView(
-                        LinkTubeAuth.client,
-                        contentId,
-                        playedSeconds = 10
-                    )
+                    LinkTubeContentEngagementStore.recordViewOnce(LinkTubeAuth.client, contentId)
                 }.onSuccess { metric ->
                     updateContentEngagement(contentId, metric)
+                }.onFailure { error ->
+                    android.util.Log.e("LinkTubeEngagement", "Could not record selected content view.", error)
                 }
             }
         }
@@ -1213,6 +1209,7 @@ private fun LinkTubeRoot() {
                 autoPlaySelectedWatchVideo = false
                 watchReturnTab = "Home"
                 selectedWatchVideo = video
+                recordContentViewOnce(video.contentId)
             }
         }
     }
@@ -1626,6 +1623,7 @@ private fun LinkTubeRoot() {
                                                 playlistQueueIndex = -1
                                                 autoPlaySelectedWatchVideo = true
                                                 selectedWatchVideo = nextVideo
+                                                recordContentViewOnce(nextVideo.contentId)
                                             },
                                             onDismissedWithoutReward = {
                                                 videoSelectionAdActive = false
@@ -1657,7 +1655,6 @@ private fun LinkTubeRoot() {
                                 }
                             },
                             onToggleLike = { toggleContentLike(watchVideo) },
-                            onQualifiedView = { recordQualifiedContentView(watchVideo.contentId) },
                             watchLaterSaved = savedWatchLater.any { it.contentCode == watchVideo.contentCode },
                             playlists = cloudPlaylists,
                             onToggleWatchLater = { toggleWatchLater(watchVideo.toSavedContent()) },
@@ -2091,15 +2088,21 @@ private fun LinkTubeRoot() {
                                 initialPage = selectedShortIndex,
                                 availablePlatforms = availablePlatforms,
                                 onPageChanged = { page ->
+                                    val nextShort = shortFeedItems.getOrNull(page)
                                     if (page != selectedShortIndex) {
                                         val previousShort = shortFeedItems.getOrNull(selectedShortIndex)
-                                        val nextShort = shortFeedItems.getOrNull(page)
-                                        val continueToNextShort = { selectedShortIndex = page }
+                                        val continueToNextShort = {
+                                            selectedShortIndex = page
+                                            recordContentViewOnce(nextShort?.contentId)
+                                        }
                                         if (previousShort?.contentUrl.isNullOrBlank() && nextShort?.contentUrl.isNullOrBlank()) {
                                             runVideoTransition("Shorts", continueToNextShort)
                                         } else {
                                             continueToNextShort()
                                         }
+                                    } else {
+                                        // Initial settled page is counted once Shorts is active.
+                                        recordContentViewOnce(nextShort?.contentId)
                                     }
                                 },
                                 onPlatformClick = openPlatform,
@@ -2127,9 +2130,6 @@ private fun LinkTubeRoot() {
                                 likedContentCodes = likedShortContentCodes.toSet(),
                                 onToggleLike = { short ->
                                     toggleContentLike(short.toDemoVideo())
-                                },
-                                onQualifiedView = { short ->
-                                    recordQualifiedContentView(short.contentId)
                                 },
                                 onShare = { short ->
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -3368,9 +3368,11 @@ private fun LinkTubeHomeVideoCard(
         label = "home-select-button-shine-position"
     )
 
-    val viewsLabel = cleanLinkTubeMetadata(video.views)
-        ?.let { "$it  •  Likes" }
-        ?: "Views  •  Likes"
+    val viewsLabel = if (video.contentId != null) {
+        "${formatLinkTubeContentCount(video.viewCount)} views  •  ${formatLinkTubeContentCount(video.likeCount)} likes"
+    } else {
+        cleanLinkTubeMetadata(video.views)?.let { "$it  •  Likes" } ?: "Views  •  Likes"
+    }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -4028,7 +4030,6 @@ private fun LinkTubeWatchPage(
                     modifier = fittedPlayerModifier,
                     autoPlay = autoPlaySelectedVideo,
                     onAspectRatioDetected = onAspectRatioDetected,
-                    onQualifiedView = onQualifiedView
                 )
             } else {
                 Box(modifier = fittedPlayerModifier.background(Color.Black)) {
@@ -4232,6 +4233,7 @@ private fun LinkTubeWatchPage(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Filled.ThumbUp,
                     label = if (video.isLiked) "Liked" else "Like",
+                    countLabel = formatLinkTubeContentCount(video.likeCount),
                     selected = video.isLiked,
                     onClick = onToggleLike
                 )
@@ -4358,6 +4360,7 @@ private fun LinkTubeWatchAction(
     label: String,
     enabled: Boolean = true,
     selected: Boolean = false,
+    countLabel: String? = null,
     onClick: () -> Unit
 ) {
     Column(
@@ -4386,6 +4389,9 @@ private fun LinkTubeWatchAction(
             maxLines = 1,
             softWrap = false
         )
+        if (!countLabel.isNullOrBlank()) {
+            Text(countLabel, color = Muted, fontSize = 7.sp, fontWeight = FontWeight.SemiBold, maxLines = 1, softWrap = false)
+        }
     }
 }
 
@@ -5129,7 +5135,6 @@ private fun ShortsPage(
     onPageChanged: (Int) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onAspectRatioDetected: (DemoShort, Float) -> Unit = { _, _ -> },
-    onQualifiedView: (DemoShort) -> Unit = {},
     savedContentCodes: Set<String> = emptySet(),
     likedContentCodes: Set<String> = emptySet(),
     onToggleLike: (DemoShort) -> Unit = {},
@@ -5226,6 +5231,7 @@ private fun ShortsPage(
                     ShortsEngagementActions(
                         modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp),
                         liked = short.contentCode in likedContentCodes,
+                        likeCount = short.likeCount,
                         onLike = { onToggleLike(short) },
                         onShare = { onShare(short) }
                     )
@@ -5243,7 +5249,6 @@ private fun ShortsPage(
                     onSaveToPlaylist = { playlistShort = short },
                     onDownload = { onDownload(short) },
                     onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) },
-                    onQualifiedView = { onQualifiedView(short) }
                 )
             }
         }
@@ -5368,6 +5373,7 @@ private fun ShortsViewsOnly(
 private fun ShortsEngagementActions(
     modifier: Modifier = Modifier,
     liked: Boolean,
+    likeCount: Long,
     onLike: () -> Unit,
     onShare: () -> Unit
 ) {
@@ -5394,9 +5400,16 @@ private fun ShortsEngagementActions(
                     modifier = Modifier.size(18.dp)
                 )
                 Text(
-                    if (liked) "Liked" else "Like",
+                    formatLinkTubeContentCount(likeCount),
                     color = Color.White,
                     fontSize = 9.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 1
+                )
+                Text(
+                    if (liked) "Liked" else "Like",
+                    color = Color.White,
+                    fontSize = 8.sp,
                     fontWeight = FontWeight.SemiBold
                 )
             }
@@ -5469,9 +5482,9 @@ private fun YouTubeShortFeedPage(
                         onVerticalSwipe = onVerticalSwipe,
                         shortsOverlayViewsLabel = shortsViewsLabel(short.views),
                         shortsOverlayLiked = liked,
+                        shortsOverlayLikeCount = formatLinkTubeContentCount(short.likeCount),
                         onShortsOverlayLike = onToggleLike,
                         onShortsOverlayShare = onShare,
-                        onQualifiedView = onQualifiedView
                     )
                 } else {
                     LinkTubeVideoThumbnail(
