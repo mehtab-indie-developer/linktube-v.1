@@ -341,7 +341,7 @@ private fun creatorVideosFor(video: DemoVideo, allVideos: List<DemoVideo>): List
             !it.contentUrl.isNullOrBlank()
     }
 
-private data class DemoShort(
+internal data class DemoShort(
     val id: Int,
     val creator: String,
     val title: String,
@@ -395,7 +395,7 @@ private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
     contentId = contentId
 )
 
-private fun DemoVideo.toDemoShort() = DemoShort(
+internal fun DemoVideo.toDemoShort() = DemoShort(
     id = 300_000 + id,
     creator = creator,
     title = title,
@@ -3485,7 +3485,7 @@ private fun ShortsStrip(shorts: List<DemoShort>, onSeeAll: () -> Unit, onShortCl
 }
 
 @Composable
-private fun ShortsCard(
+internal fun ShortsCard(
     short: DemoShort,
     modifier: Modifier = Modifier,
     onRemoveClick: (() -> Unit)? = null,
