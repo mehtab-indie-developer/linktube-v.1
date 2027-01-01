@@ -3397,7 +3397,9 @@ private fun ShortsStrip(shorts: List<DemoShort>, onSeeAll: () -> Unit, onShortCl
 internal fun ShortsCard(
     short: DemoShort,
     modifier: Modifier = Modifier,
-    onRemoveClick: (() -> Unit)? = null
+    onRemoveClick: (() -> Unit)? = null,
+    removeIcon: ImageVector = Icons.Filled.Delete,
+    removeContentDescription: String = "Remove from playlist"
 ) {
     val displayTitle = cleanLinkTubeContentTitle(short.title)
     val displayAge = cleanLinkTubeMetadata(short.age)
@@ -3458,8 +3460,8 @@ internal fun ShortsCard(
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
-                        Icons.Filled.Delete,
-                        contentDescription = "Remove from playlist",
+                        removeIcon,
+                        contentDescription = removeContentDescription,
                         tint = Color.White,
                         modifier = Modifier.size(16.dp)
                     )
@@ -6213,65 +6215,40 @@ private fun LinkTubeWatchLaterScreen(
                             savedInWatchLater = true
                         )
                     } else {
-                        // Keep Shorts visually distinct, but remove the old whole-card/direct URL
-                        // click. The animated Select action routes through LinkTube's own player.
-                        val shortPreview = shorts.firstOrNull { it.contentCode == item.contentCode }?.toDemoVideo()
-                            ?: if (resolvedVideo.isShortForm) resolvedVideo
-                            else resolvedVideo.copy(aspectRatio = 9f / 16f)
-                        Card(
+                        // Same Home Shorts tile and metadata. The tile itself is not clickable here;
+                        // only the explicit Select action opens the in-app Shorts player.
+                        val shortPreview = shorts.firstOrNull { it.contentCode == item.contentCode }
+                            ?: resolvedVideo.toDemoShort()
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
-                            shape = RoundedCornerShape(13.dp),
-                            colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
-                            elevation = CardDefaults.cardElevation(defaultElevation = if (LinkTubeAppTheme.isDark) 0.dp else 2.dp),
-                            border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
+                            ShortsCard(
+                                short = shortPreview,
+                                modifier = Modifier.width(132.dp),
+                                onRemoveClick = { onRemove(item.contentCode) },
+                                removeIcon = Icons.Filled.Bookmark,
+                                removeContentDescription = "Remove from Watch Later"
+                            )
                             Column(
-                                modifier = Modifier.fillMaxWidth().padding(9.dp),
-                                verticalArrangement = Arrangement.spacedBy(9.dp)
+                                modifier = Modifier.weight(1f),
+                                verticalArrangement = Arrangement.spacedBy(7.dp)
                             ) {
-                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                    Box(
-                                        modifier = Modifier.size(width = 112.dp, height = 72.dp)
-                                            .clip(RoundedCornerShape(9.dp))
-                                            .background(Color.Black),
-                                        contentAlignment = Alignment.Center
-                                    ) {
-                                        LinkTubeVideoThumbnail(
-                                            rawUrl = shortPreview.contentUrl,
-                                            platformName = "YouTube",
-                                            contentDescription = "${shortPreview.title} thumbnail",
-                                            modifier = Modifier.fillMaxSize()
-                                        )
-                                    }
-                                    Spacer(Modifier.width(10.dp))
-                                    Column(
-                                        modifier = Modifier.weight(1f),
-                                        verticalArrangement = Arrangement.spacedBy(3.dp)
-                                    ) {
-                                        Text(
-                                            cleanLinkTubeContentTitle(shortPreview.title),
-                                            color = Ink,
-                                            fontSize = 12.sp,
-                                            fontWeight = FontWeight.Bold,
-                                            maxLines = 2,
-                                            overflow = TextOverflow.Ellipsis
-                                        )
-                                        Text(shortPreview.creator, color = Muted, fontSize = 10.sp, maxLines = 1)
-                                        Text("SHORT · YouTube", color = LinkBlue, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                    }
-                                    IconButton(onClick = { onRemove(item.contentCode) }) {
-                                        Icon(Icons.Filled.Bookmark, contentDescription = "Remove from Watch Later", tint = LinkBlue)
-                                    }
-                                }
-                                Row(
-                                    modifier = Modifier.fillMaxWidth(),
-                                    horizontalArrangement = Arrangement.End
-                                ) {
-                                    LinkTubeAnimatedSelectButton(
-                                        onClick = { onSelectVideo(shortPreview) },
-                                        modifier = Modifier.width(128.dp)
-                                    )
-                                }
+                                Text("SHORTS · YouTube", color = LinkBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                                Text(
+                                    cleanLinkTubeContentTitle(shortPreview.title),
+                                    color = Ink,
+                                    fontSize = 13.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    maxLines = 3,
+                                    overflow = TextOverflow.Ellipsis
+                                )
+                                Text(shortPreview.creator, color = Muted, fontSize = 11.sp, maxLines = 1)
+                                LinkTubeAnimatedSelectButton(
+                                    onClick = { onSelectVideo(shortPreview.toDemoVideo()) },
+                                    modifier = Modifier.fillMaxWidth()
+                                )
                             }
                         }
                     }
