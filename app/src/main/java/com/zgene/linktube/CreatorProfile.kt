@@ -196,7 +196,11 @@ private fun JsonObject.intValue(key: String): Int =
     this[key]?.jsonPrimitive?.intOrNull ?: 0
 
 internal object LinkTubeProfileStore {
-    suspend fun loadPublicContent(client: SupabaseClient): List<DemoVideo> {
+    suspend fun loadPublicContent(
+        client: SupabaseClient,
+        currentCreatorId: String? = null,
+        currentCreatorAvatarUrl: String? = null
+    ): List<DemoVideo> {
         // Completed creator profiles are public; map their display names to published posts.
         val creatorNames = client.from("profiles")
             .select { filter { eq("profile_complete", true) } }
@@ -278,12 +282,21 @@ internal object LinkTubeProfileStore {
                     // The content row's creator_id is authoritative even if the
                     // channel profile is incomplete; subscriptions reference auth.users.
                     creatorId = creatorId.takeIf { it.isNotBlank() },
-                    googleAvatarUrl = creatorAvatars[creatorId]
+                    googleAvatarUrl = if (creatorId == currentCreatorId) {
+                        currentCreatorAvatarUrl?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+                            ?: creatorAvatars[creatorId]
+                    } else {
+                        creatorAvatars[creatorId]
+                    }
                 )
             }
     }
 
-    suspend fun load(client: SupabaseClient, userId: String): LinkTubeProfileBundle {
+    suspend fun load(
+        client: SupabaseClient,
+        userId: String,
+        preferredAvatarUrl: String? = null
+    ): LinkTubeProfileBundle {
         val profileJson = client.from("profiles")
             .select { filter { eq("id", userId) } }
             .decodeList<JsonObject>()
@@ -291,7 +304,9 @@ internal object LinkTubeProfileStore {
 
         // Resolve the public creator's Google avatar using the same protected RPC
         // used by Home feed cards. Avatar lookup failure must never block a profile.
-        val publicGoogleAvatarUrl = runCatching {
+        val publicGoogleAvatarUrl = preferredAvatarUrl
+            ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+            ?: runCatching {
             client.postgrest.rpc(
                 function = "get_public_creator_google_avatars",
                 parameters = buildJsonObject {
@@ -951,6 +966,18 @@ internal fun LinkTubeCreatorUniverseScreen(
     onToggleSubscription: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val canonicalProfileAvatarUrl = profile.avatarUrl
+        ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
+    val profileVideos = remember(profile.id, canonicalProfileAvatarUrl, profileVideos) {
+        profileVideos.map { video ->
+            video.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: video.googleAvatarUrl)
+        }
+    }
+    val profileShorts = remember(profile.id, canonicalProfileAvatarUrl, profileShorts) {
+        profileShorts.map { short ->
+            short.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: short.googleAvatarUrl)
+        }
+    }
     var bannerAssetsReady by remember(profile.id) { mutableStateOf(false) }
     LaunchedEffect(profile.id) {
         bannerAssetsReady = runCatching {
@@ -1198,7 +1225,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                     border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(publishedVideos.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(profileVideos.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Videos", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -1209,7 +1236,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                     border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                 ) {
                     Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(publishedShorts.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+                        Text(profileShorts.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
                         Text("Shorts", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
                     }
                 }
@@ -1287,10 +1314,10 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 "Videos" -> {
                     ProfileLightSectionHeading("Videos")
-                    if (publishedVideos.isEmpty()) {
+                    if (profileVideos.isEmpty()) {
                         ProfileLightEmptyCard("Your YouTube videos will appear here.")
                     } else {
-                        publishedVideos.forEach { video ->
+                        profileVideos.forEach { video ->
                             LinkTubeVideoCard(
                                 video = video,
                                 availablePlatforms = availablePlatforms,
@@ -1302,10 +1329,10 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 "Shorts" -> {
                     ProfileLightSectionHeading("Shorts")
-                    if (publishedShorts.isEmpty()) {
+                    if (profileShorts.isEmpty()) {
                         ProfileLightEmptyCard("Your YouTube Shorts will appear here.")
                     } else {
-                        publishedShorts.chunked(3).forEach { shortRow ->
+                        profileShorts.chunked(3).forEach { shortRow ->
                             Row(
                                 modifier = Modifier.fillMaxWidth(),
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
@@ -1461,10 +1488,10 @@ internal fun LinkTubeCreatorUniverseScreen(
                             Text("View all", color = UniverseBlue, fontSize = 11.sp)
                         }
                     }
-                    if (publishedVideos.isEmpty()) {
+                    if (profileVideos.isEmpty()) {
                         ProfileLightEmptyCard("Your published videos will appear here.")
                     } else {
-                        publishedVideos.take(2).forEach { video ->
+                        profileVideos.take(2).forEach { video ->
                             LinkTubeVideoCard(
                                 video = video,
                                 availablePlatforms = availablePlatforms,
