@@ -968,13 +968,13 @@ internal fun LinkTubeCreatorUniverseScreen(
     val context = LocalContext.current
     val canonicalProfileAvatarUrl = profile.avatarUrl
         ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
-    val profileVideos = remember(profile.id, canonicalProfileAvatarUrl, profileVideos) {
-        profileVideos.map { video ->
+    val profileVideos = remember(profile.id, canonicalProfileAvatarUrl, publishedVideos) {
+        publishedVideos.map { video ->
             video.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: video.googleAvatarUrl)
         }
     }
-    val profileShorts = remember(profile.id, canonicalProfileAvatarUrl, profileShorts) {
-        profileShorts.map { short ->
+    val profileShorts = remember(profile.id, canonicalProfileAvatarUrl, publishedShorts) {
+        publishedShorts.map { short ->
             short.copy(googleAvatarUrl = canonicalProfileAvatarUrl ?: short.googleAvatarUrl)
         }
     }
