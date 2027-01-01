@@ -68,7 +68,10 @@ private data class MonetizationActual(
 )
 private data class MonetizationLedger(
     val id: String, val type: String, val amount: Double, val currency: String,
-    val status: String, val description: String, val date: String
+    val status: String, val description: String, val date: String,
+    val sourceCurrency: String?, val payoutCurrency: String?, val fxRate: Double?,
+    val conversionFeeAmount: Double?, val conversionFeeCurrency: String?,
+    val conversionFeeBps: Int?, val convertedNetAmount: Double?, val conversionProvider: String?
 )
 private data class MonetizationData(
     val eligibility: String, val reason: String?, val rate: MonetizationRate?,
@@ -115,7 +118,15 @@ private fun JsonObject.toActual() = MonetizationActual(
 private fun JsonObject.toLedger() = MonetizationLedger(
     id = str("id"), type = str("event_type"), amount = decimal("amount") ?: 0.0,
     currency = str("currency_code").ifBlank { "INR" }, status = str("status"),
-    description = str("description"), date = str("occurred_at")
+    description = str("description"), date = str("occurred_at"),
+    sourceCurrency = str("source_currency_code").takeIf { it.isNotBlank() },
+    payoutCurrency = str("payout_currency_code").takeIf { it.isNotBlank() },
+    fxRate = decimal("fx_rate"),
+    conversionFeeAmount = decimal("conversion_fee_amount"),
+    conversionFeeCurrency = str("conversion_fee_currency").takeIf { it.isNotBlank() },
+    conversionFeeBps = if (this["conversion_fee_bps"] != null) long("conversion_fee_bps").toInt() else null,
+    convertedNetAmount = decimal("converted_net_amount"),
+    conversionProvider = str("conversion_provider").takeIf { it.isNotBlank() }
 )
 private fun JsonObject.toDashboard(): MonetizationData {
     val totals = obj("totals") ?: JsonObject(emptyMap())
@@ -507,7 +518,54 @@ private fun PayoutsPage(data: MonetizationData) {
     val paid = data.ledger.filter { it.type == "payout" && it.status == "paid" }
     if (paid.isNotEmpty()) {
         Text("Recorded payouts", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        paid.forEach { SimpleRow(it.description.ifBlank { "Creator payout" }, it.status, monetizationMoney(it.amount, it.currency)) }
+        paid.forEach {
+            SimpleRow(it.description.ifBlank { "Creator payout" }, it.status, monetizationMoney(it.amount, it.currency))
+            PayoutConversionDetails(it)
+        }
+    }
+}
+
+@Composable
+private fun PayoutConversionDetails(entry: MonetizationLedger) {
+    val hasDetails = entry.sourceCurrency != null || entry.payoutCurrency != null ||
+        entry.fxRate != null || entry.conversionFeeAmount != null ||
+        entry.conversionFeeBps != null || entry.convertedNetAmount != null ||
+        entry.conversionProvider != null
+    if (!hasDetails) return
+
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color(0xFFF6F8FC)),
+        border = BorderStroke(1.dp, MonetizationLine)
+    ) {
+        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text("ACTUAL PAYOUT CONVERSION", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            if (entry.sourceCurrency != null || entry.payoutCurrency != null) {
+                SimpleRow(
+                    "Currency route",
+                    (entry.sourceCurrency ?: entry.currency) + " → " + (entry.payoutCurrency ?: entry.currency),
+                    entry.conversionProvider ?: "Recorded payout"
+                )
+            }
+            if (entry.fxRate != null && entry.sourceCurrency != null && entry.payoutCurrency != null) {
+                SimpleRow(
+                    "Applied exchange rate",
+                    "1 " + entry.sourceCurrency + " = " + String.format(Locale.US, "%.6f", entry.fxRate) + " " + entry.payoutCurrency,
+                    "Actual transaction rate"
+                )
+            }
+            if (entry.conversionFeeAmount != null) {
+                val feeCurrency = entry.conversionFeeCurrency ?: entry.payoutCurrency ?: entry.currency
+                SimpleRow("Conversion fee", "Provider-reported charge", monetizationMoney(entry.conversionFeeAmount, feeCurrency) + " " + feeCurrency)
+            } else if (entry.conversionFeeBps != null) {
+                SimpleRow("Conversion fee", "Recorded percentage", String.format(Locale.US, "%.2f%%", entry.conversionFeeBps / 100.0))
+            }
+            if (entry.convertedNetAmount != null) {
+                val netCurrency = entry.payoutCurrency ?: entry.currency
+                SimpleRow("Net after conversion", "After recorded conversion charges", monetizationMoney(entry.convertedNetAmount, netCurrency) + " " + netCurrency)
+            }
+        }
     }
 }
 
@@ -523,6 +581,7 @@ private fun HistoryPage(data: MonetizationData) {
             "${it.status.replace('_', ' ')} · ${it.date.take(10)}",
             monetizationMoney(it.amount, it.currency)
         )
+        PayoutConversionDetails(it)
     }
     if (data.actual.isNotEmpty()) {
         Text("SDK-reported ad value", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
@@ -552,19 +611,53 @@ private fun adFormatStyle(format: String): AdFormatStyle = when (format.lowercas
 @Composable
 private fun AdFormatIcon(format: String, size: Int = 48) {
     val style = adFormatStyle(format)
+    val shape = RoundedCornerShape(16.dp)
     Surface(
         modifier = Modifier.size(size.dp),
-        shape = RoundedCornerShape(16.dp),
-        color = Color.Transparent,
-        shadowElevation = 9.dp
+        shape = shape,
+        color = style.colors.last(),
+        shadowElevation = 13.dp,
+        border = BorderStroke(
+            1.dp,
+            Brush.linearGradient(
+                listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.22f))
+            )
+        )
     ) {
         Box(
             modifier = Modifier.fillMaxSize().background(
-                Brush.linearGradient(style.colors),
-                RoundedCornerShape(16.dp)
+                Brush.linearGradient(
+                    listOf(
+                        style.colors.first().copy(alpha = 0.98f),
+                        style.colors.first(),
+                        style.colors.last(),
+                        style.colors.last().copy(alpha = 0.98f)
+                    )
+                ),
+                shape
             ),
             contentAlignment = Alignment.Center
         ) {
+            Box(
+                Modifier.fillMaxWidth(0.78f).height((size * 0.18f).dp)
+                    .align(Alignment.TopCenter)
+                    .background(
+                        Brush.verticalGradient(
+                            listOf(Color.White.copy(alpha = 0.66f), Color.White.copy(alpha = 0.16f), Color.Transparent)
+                        ),
+                        RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
+                    )
+            )
+            Box(
+                Modifier.fillMaxSize().background(
+                    Brush.radialGradient(
+                        listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
+                        center = androidx.compose.ui.geometry.Offset(size * 0.25f, size * 0.12f),
+                        radius = size * 1.15f
+                    ),
+                    shape
+                )
+            )
             Icon(
                 style.icon,
                 contentDescription = style.title,
@@ -647,10 +740,6 @@ private fun AdFormatEarningsPage(summary: JsonObject?) {
                                 estimate.decimal("network_ecpm_7d")?.let { monetizationMoney(it, currency) } ?: "No report",
                                 color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold
                             )
-                        }
-                        Column(Modifier.weight(1f)) {
-                            Text("ATTRIBUTED AD IMPRESSIONS", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                            Text(monetizationCount(estimate.long("attributed_impressions_7d")), color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                     Text("AdMob currency: " + monetizationCurrencyLabel(currency) + " · Report through " + estimate.str("latest_report_date").ifBlank { "not available" },
