@@ -2519,48 +2519,552 @@ private fun HomeTopNavigationChip(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun LinkTubeMemesScreen() {
+    val context = LocalContext.current
+    val memeSamples = remember {
+        listOf(
+            listOf("creator_one", "2 min ago", "JUST ONE", "MORE SCROLL", "AND SUDDENLY...", "2:59 AM", "24.8K", "1.2K"),
+            listOf("daily_mood", "5 min ago", "ONE EPISODE", "BECOMES FIVE", "THE NEXT THING...", "3:17 AM", "18.4K", "986"),
+            listOf("pixel_laughs", "12 min ago", "I'LL SLEEP", "AFTER THIS", "SOMEHOW IT'S...", "SUNRISE", "31.6K", "2.4K")
+        )
+    }
+    val pagerState = rememberPagerState(
+        initialPage = Int.MAX_VALUE / 2,
+        pageCount = { Int.MAX_VALUE }
+    )
+    val likedMemes = remember { mutableStateMapOf<Int, Boolean>() }
+    var autoNext by remember { mutableStateOf(true) }
+    var secondsRemaining by remember { mutableIntStateOf(10) }
+
+    LaunchedEffect(autoNext, pagerState.settledPage) {
+        if (!autoNext) {
+            secondsRemaining = 0
+            return@LaunchedEffect
+        }
+        for (remaining in 10 downTo 1) {
+            secondsRemaining = remaining
+            delay(1000)
+        }
+        secondsRemaining = 0
+        pagerState.animateScrollToPage(pagerState.settledPage + 1)
+    }
+
+    val progress = if (autoNext) {
+        ((10 - secondsRemaining).coerceIn(0, 10)) / 10f
+    } else {
+        0f
+    }
+
     Column(
         modifier = Modifier
             .fillMaxSize()
             .background(PageBackground)
-            .padding(horizontal = 18.dp, vertical = 14.dp),
-        verticalArrangement = Arrangement.Top
+            .padding(horizontal = 12.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(7.dp)
     ) {
-        Text(
-            "Memes",
-            color = LinkTubeAppTheme.text,
-            fontSize = 24.sp,
-            fontWeight = FontWeight.ExtraBold
-        )
-        Spacer(Modifier.height(3.dp))
-        Text(
-            "Swipe through creator memes",
-            color = LinkTubeAppTheme.mutedText,
-            fontSize = 12.sp
-        )
-
-        Spacer(Modifier.height(28.dp))
-        Column(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(8.dp)
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp),
+            verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("😊", fontSize = 48.sp)
+            Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(
+                    "Memes",
+                    color = LinkTubeAppTheme.text,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    "Swipe up or down to explore",
+                    color = LinkTubeAppTheme.mutedText,
+                    fontSize = 11.sp
+                )
+                Text(
+                    if (autoNext) "AUTO ON · 10 SEC" else "AUTO OFF · MANUAL SWIPE",
+                    color = if (autoNext) Color(0xFF11865A) else LinkTubeAppTheme.mutedText,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.35.sp
+                )
+            }
+
+            Surface(
+                modifier = Modifier
+                    .clip(RoundedCornerShape(15.dp))
+                    .clickable { autoNext = !autoNext }
+                    .padding(start = 10.dp, end = 10.dp, top = 8.dp, bottom = 8.dp),
+                color = LinkTubeAppTheme.surfaceElevated,
+                shape = RoundedCornerShape(15.dp),
+                border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(horizontal = 3.dp, vertical = 2.dp)
+                ) {
+                    Text(
+                        "AUTO NEXT",
+                        color = LinkTubeAppTheme.text,
+                        fontSize = 10.sp,
+                        fontWeight = FontWeight.ExtraBold
+                    )
+                    Box(
+                        modifier = Modifier
+                            .width(40.dp)
+                            .height(23.dp)
+                            .clip(CircleShape)
+                            .background(if (autoNext) Color(0xFF15996A) else Color(0xFF98A3B2)),
+                        contentAlignment = if (autoNext) Alignment.CenterEnd else Alignment.CenterStart
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .padding(3.dp)
+                                .size(17.dp)
+                                .background(Color.White, CircleShape)
+                        )
+                    }
+                }
+            }
+        }
+
+        VerticalPager(
+            state = pagerState,
+            modifier = Modifier.weight(1f),
+            beyondViewportPageCount = 1,
+            userScrollEnabled = true,
+            pageSpacing = 8.dp
+        ) { page ->
+            val sampleIndex = page % memeSamples.size
+            val meme = memeSamples[sampleIndex]
+            val liked = likedMemes[sampleIndex] == true
+            val baseLikes = meme[7].replace(",", "").toIntOrNull() ?: 1200
+            val likesCount = baseLikes + if (liked) 1 else 0
+            val likesLabel = if (likesCount >= 1000) {
+                "${likesCount / 1000}.${(likesCount % 1000) / 100}K"
+            } else {
+                likesCount.toString()
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .padding(bottom = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(49.dp),
+                    color = LinkTubeAppTheme.surfaceElevated,
+                    shape = RoundedCornerShape(14.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(horizontal = 11.dp, vertical = 5.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Surface(
+                            modifier = Modifier.size(36.dp),
+                            shape = CircleShape,
+                            color = LinkTubeAppTheme.selectedSurface
+                        ) {
+                            Box(contentAlignment = Alignment.Center) {
+                                Text(
+                                    meme[0].firstOrNull()?.uppercaseChar()?.toString() ?: "M",
+                                    color = LinkBlue,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.ExtraBold
+                                )
+                            }
+                        }
+                        Spacer(Modifier.width(9.dp))
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(1.dp)
+                        ) {
+                            Text(
+                                meme[0],
+                                color = LinkTubeAppTheme.text,
+                                fontSize = 12.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                            Text(
+                                "Original meme · ${meme[1]}",
+                                color = LinkTubeAppTheme.mutedText,
+                                fontSize = 9.sp
+                            )
+                        }
+                        Icon(
+                            Icons.Filled.MoreVert,
+                            contentDescription = "Meme options",
+                            tint = LinkTubeAppTheme.mutedText,
+                            modifier = Modifier.size(20.dp)
+                        )
+                    }
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .weight(1f),
+                    color = Color(0xFF14243A),
+                    shape = RoundedCornerShape(22.dp)
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp)
+                            .clip(RoundedCornerShape(16.dp))
+                            .background(Color(0xFFFBF4E8))
+                            .padding(13.dp)
+                    ) {
+                        Column(
+                            modifier = Modifier.fillMaxSize(),
+                            verticalArrangement = Arrangement.SpaceBetween
+                        ) {
+                            Surface(
+                                color = Color(0xFFE9EEF7),
+                                shape = RoundedCornerShape(8.dp)
+                            ) {
+                                Text(
+                                    "RELATABLE",
+                                    modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
+                                    color = Color(0xFF52647E),
+                                    fontSize = 8.sp,
+                                    fontWeight = FontWeight.ExtraBold,
+                                    letterSpacing = 0.45.sp
+                                )
+                            }
+
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .weight(1f),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(7.dp)
+                            ) {
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(5.dp)
+                                ) {
+                                    Text(
+                                        "POV: ME AT NIGHT",
+                                        color = Color(0xFF667891),
+                                        fontSize = 10.sp,
+                                        fontWeight = FontWeight.ExtraBold
+                                    )
+                                    Text(
+                                        meme[2],
+                                        color = Color(0xFF172C48),
+                                        fontSize = 22.sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        meme[3],
+                                        color = Color(0xFFE34442),
+                                        fontSize = 21.sp,
+                                        fontWeight = FontWeight.Black,
+                                        maxLines = 1
+                                    )
+                                    Text(
+                                        meme[4],
+                                        color = Color(0xFF617087),
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                    Text(
+                                        meme[5],
+                                        color = Color(0xFF172C48),
+                                        fontSize = 17.sp,
+                                        fontWeight = FontWeight.Black
+                                    )
+                                }
+
+                                Column(
+                                    modifier = Modifier.width(91.dp),
+                                    horizontalAlignment = Alignment.CenterHorizontally,
+                                    verticalArrangement = Arrangement.spacedBy(8.dp)
+                                ) {
+                                    Canvas(modifier = Modifier.size(69.dp)) {
+                                        val cx = size.width / 2f
+                                        val cy = size.height / 2f
+                                        drawCircle(Color(0xFFF7C65D))
+                                        drawCircle(Color(0xFFFFF7E8), radius = size.minDimension * 0.34f)
+                                        drawLine(
+                                            color = Color(0xFF344A66),
+                                            start = Offset(cx, cy),
+                                            end = Offset(cx, cy - size.height * 0.23f),
+                                            strokeWidth = 4.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                        drawLine(
+                                            color = Color(0xFF344A66),
+                                            start = Offset(cx, cy),
+                                            end = Offset(cx + size.width * 0.20f, cy + size.height * 0.12f),
+                                            strokeWidth = 4.dp.toPx(),
+                                            cap = StrokeCap.Round
+                                        )
+                                        drawCircle(Color(0xFF344A66), radius = 3.dp.toPx())
+                                    }
+
+                                    Surface(
+                                        modifier = Modifier
+                                            .width(79.dp)
+                                            .height(92.dp),
+                                        color = Color(0xFF233C5B),
+                                        shape = RoundedCornerShape(13.dp)
+                                    ) {
+                                        Column(
+                                            modifier = Modifier
+                                                .fillMaxSize()
+                                                .padding(6.dp)
+                                                .clip(RoundedCornerShape(9.dp))
+                                                .background(Color(0xFFDCE7F1))
+                                                .padding(6.dp),
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                                        ) {
+                                            Box(
+                                                modifier = Modifier
+                                                    .width(28.dp)
+                                                    .height(4.dp)
+                                                    .clip(CircleShape)
+                                                    .background(Color(0xFF233C5B))
+                                            )
+                                            repeat(2) { index ->
+                                                Surface(
+                                                    modifier = Modifier
+                                                        .fillMaxWidth()
+                                                        .height(21.dp),
+                                                    color = Color.White,
+                                                    shape = RoundedCornerShape(5.dp)
+                                                ) {
+                                                    Row(
+                                                        modifier = Modifier.padding(horizontal = 5.dp),
+                                                        verticalAlignment = Alignment.CenterVertically
+                                                    ) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .size(7.dp)
+                                                                .clip(CircleShape)
+                                                                .background(if (index == 0) LinkRed else Color(0xFFE6B34A))
+                                                        )
+                                                        Spacer(Modifier.width(5.dp))
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxWidth()
+                                                                .height(5.dp)
+                                                                .clip(CircleShape)
+                                                                .background(Color(0xFFAAB9CB))
+                                                        )
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            Text(
+                                "THE FEED NEVER SLEEPS.",
+                                modifier = Modifier.fillMaxWidth(),
+                                color = Color(0xFF738198),
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                textAlign = TextAlign.Center,
+                                letterSpacing = 0.35.sp
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(25.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(LinkTubeAppTheme.surfaceElevated)
+                        .border(1.dp, LinkTubeAppTheme.outline, RoundedCornerShape(10.dp))
+                        .padding(horizontal = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text("↑ Swipe up", color = LinkTubeAppTheme.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                    Spacer(Modifier.weight(1f))
+                    Text("Swipe down ↓", color = LinkTubeAppTheme.text, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                }
+
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(62.dp),
+                    color = LinkTubeAppTheme.surfaceElevated,
+                    shape = RoundedCornerShape(16.dp),
+                    border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                ) {
+                    Row(
+                        modifier = Modifier.fillMaxSize().padding(horizontal = 7.dp, vertical = 7.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable { likedMemes[sampleIndex] = !liked },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(31.dp),
+                                color = if (liked) Color(0xFFFFEEF0) else LinkTubeAppTheme.selectedSurface,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text(
+                                        if (liked) "♥" else "♡",
+                                        color = if (liked) LinkRed else LinkTubeAppTheme.mutedText,
+                                        fontSize = 20.sp,
+                                        fontWeight = FontWeight.Bold
+                                    )
+                                }
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(likesLabel, color = LinkTubeAppTheme.text, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Likes", color = LinkTubeAppTheme.mutedText, fontSize = 9.sp)
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(34.dp)
+                                .background(LinkTubeAppTheme.outline)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(31.dp),
+                                color = LinkTubeAppTheme.selectedSurface,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("◉", color = LinkBlue, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text(meme[6], color = LinkTubeAppTheme.text, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Views", color = LinkTubeAppTheme.mutedText, fontSize = 9.sp)
+                            }
+                        }
+
+                        Box(
+                            modifier = Modifier
+                                .width(1.dp)
+                                .height(34.dp)
+                                .background(LinkTubeAppTheme.outline)
+                        )
+
+                        Row(
+                            modifier = Modifier
+                                .weight(1f)
+                                .fillMaxHeight()
+                                .clip(RoundedCornerShape(10.dp))
+                                .clickable {
+                                    val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "Check out this meme on LinkTube: ${meme[2]} ${meme[3]}"
+                                        )
+                                    }
+                                    runCatching {
+                                        context.startActivity(Intent.createChooser(sendIntent, "Share meme"))
+                                    }.onFailure {
+                                        Toast.makeText(context, "Unable to open sharing options.", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.Center
+                        ) {
+                            Surface(
+                                modifier = Modifier.size(31.dp),
+                                color = LinkTubeAppTheme.selectedSurface,
+                                shape = RoundedCornerShape(10.dp)
+                            ) {
+                                Box(contentAlignment = Alignment.Center) {
+                                    Text("↗", color = LinkBlue, fontSize = 19.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
+                            Spacer(Modifier.width(6.dp))
+                            Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                Text("Share", color = LinkTubeAppTheme.text, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("Send meme", color = LinkTubeAppTheme.mutedText, fontSize = 8.sp)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 3.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(
+                    "NEXT MEME",
+                    color = LinkTubeAppTheme.mutedText,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.5.sp
+                )
+                Spacer(Modifier.weight(1f))
+                Text(
+                    if (autoNext) "00:${secondsRemaining.toString().padStart(2, '0')}" else "PAUSED",
+                    color = LinkRed,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .clip(CircleShape)
+                    .background(LinkTubeAppTheme.outline)
+            ) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(progress)
+                        .fillMaxHeight()
+                        .clip(CircleShape)
+                        .background(LinkRed)
+                )
+            }
             Text(
-                "Meme feed",
-                color = LinkTubeAppTheme.text,
-                fontSize = 18.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            Text(
-                "Creator-uploaded memes will appear here.",
+                if (autoNext) "Auto advances every 10 seconds · Manual swipe always works"
+                else "Auto Next is paused · Swipe manually to change memes",
                 color = LinkTubeAppTheme.mutedText,
-                fontSize = 13.sp,
-                textAlign = TextAlign.Center
+                fontSize = 8.sp,
+                maxLines = 1
             )
         }
+
+        LinkTubeBannerAd(modifier = Modifier.fillMaxWidth())
     }
 }
 
