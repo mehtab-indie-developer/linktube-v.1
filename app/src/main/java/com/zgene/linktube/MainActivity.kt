@@ -288,7 +288,9 @@ internal data class DemoVideo(
     val contentCodeOverride: String? = null,
     val description: String = "",
     val creatorId: String? = null,
-    val googleAvatarUrl: String? = null
+    val googleAvatarUrl: String? = null,
+    // Set from the creator's active Pro Creator Pass entitlement when available.
+    val hasProCreatorPass: Boolean = false
 ) {
     val contentCode: String get() = contentCodeOverride ?: ("LT-VID-" + id.toString().padStart(8, '0'))
     val isShortForm: Boolean get() = isNonLandscapeAspectRatio(aspectRatio)
@@ -1899,10 +1901,21 @@ private fun LinkTubeRoot() {
                                         item {
                                             LinkTubeHomeVideoCard(
                                                 video = visible.first(),
-                                                availablePlatforms = availablePlatforms,
-                                                onPlatformClick = openPlatform,
                                                 onCreatorClick = openPublicCreatorProfile,
-                                                onSelectClick = selectHomeVideo
+                                                onSelectClick = selectHomeVideo,
+                                                onShareClick = { sharedVideo ->
+                                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                        type = "text/plain"
+                                                        putExtra(
+                                                            Intent.EXTRA_TEXT,
+                                                            "${cleanLinkTubeContentTitle(sharedVideo.title)} — ${sharedVideo.contentUrl ?: "LinkTube"}"
+                                                        )
+                                                    }
+                                                    context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                                },
+                                                onSaveClick = { savedVideo ->
+                                                    toggleWatchLater(savedVideo.toSavedContent())
+                                                }
                                             )
                                         }
                                     }
@@ -1922,10 +1935,21 @@ private fun LinkTubeRoot() {
                                     itemsIndexed(visible.drop(1), key = { _, video -> video.id }) { index, video ->
                                         LinkTubeHomeVideoCard(
                                             video = video,
-                                            availablePlatforms = availablePlatforms,
-                                            onPlatformClick = openPlatform,
                                             onCreatorClick = openPublicCreatorProfile,
-                                            onSelectClick = selectHomeVideo
+                                            onSelectClick = selectHomeVideo,
+                                            onShareClick = { sharedVideo ->
+                                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                    type = "text/plain"
+                                                    putExtra(
+                                                        Intent.EXTRA_TEXT,
+                                                        "${cleanLinkTubeContentTitle(sharedVideo.title)} — ${sharedVideo.contentUrl ?: "LinkTube"}"
+                                                    )
+                                                }
+                                                context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                            },
+                                            onSaveClick = { savedVideo ->
+                                                toggleWatchLater(savedVideo.toSavedContent())
+                                            }
                                         )
                                         if ((index + 1) % 3 == 0) {
                                             LinkTubeNativeAdCard()
@@ -3211,130 +3235,57 @@ private fun RatingStars(rating: Int?, fontSize: Int = 13) {
 @Composable
 private fun LinkTubeHomeVideoCard(
     video: DemoVideo,
-    availablePlatforms: List<LinkTubePlatform>,
-    onPlatformClick: (LinkTubePlatform) -> Unit,
     onCreatorClick: (String) -> Unit,
-    onSelectClick: (DemoVideo) -> Unit
+    onSelectClick: (DemoVideo) -> Unit,
+    onShareClick: (DemoVideo) -> Unit,
+    onSaveClick: (DemoVideo) -> Unit
 ) {
     val displayTitle = cleanLinkTubeContentTitle(video.title)
-    val verified = video.creator.equals("Blender", true) ||
-        video.creator.equals("LinkTube Creators", true)
-    val shine = rememberInfiniteTransition()
+    var menuExpanded by remember(video.id) { mutableStateOf(false) }
+
+    val proRingMotion = rememberInfiniteTransition(label = "home-pro-avatar-ring")
+    val proRingRotation by proRingMotion.animateFloat(
+        initialValue = 0f,
+        targetValue = if (video.hasProCreatorPass) 360f else 0f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(2600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "home-pro-avatar-rotation"
+    )
+
+    val shine = rememberInfiniteTransition(label = "home-select-button-shine")
     val shineX by shine.animateFloat(
         initialValue = -0.3f,
         targetValue = 1.3f,
         animationSpec = infiniteRepeatable(
             animation = tween(1900, easing = LinearEasing),
             repeatMode = RepeatMode.Restart
-        )
+        ),
+        label = "home-select-button-shine-position"
     )
+
+    val viewsLabel = cleanLinkTubeMetadata(video.views)
+        ?.let { "$it  •  Likes" }
+        ?: "Views  •  Likes"
+
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
-        elevation = CardDefaults.cardElevation(defaultElevation = if (LinkTubeAppTheme.isDark) 0.dp else 3.dp),
+        elevation = CardDefaults.cardElevation(
+            defaultElevation = if (LinkTubeAppTheme.isDark) 0.dp else 3.dp
+        ),
         border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
-        Column(
-            modifier = Modifier.fillMaxWidth().padding(9.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 3.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                Box(
-                    modifier = Modifier.size(40.dp)
-                        .clip(CircleShape)
-                        .background(LinkTubeAppTheme.selectedSurface)
-                        .border(1.dp, LinkTubeAppTheme.outline, CircleShape)
-                        .clickable(enabled = !video.creatorId.isNullOrBlank()) {
-                            video.creatorId?.let(onCreatorClick)
-                        },
-                    contentAlignment = Alignment.Center
-                ) {
-                    if (!video.googleAvatarUrl.isNullOrBlank()) {
-                        AsyncImage(
-                            model = video.googleAvatarUrl,
-                            contentDescription = "${video.creator} Google profile photo",
-                            modifier = Modifier.fillMaxSize().clip(CircleShape),
-                            contentScale = ContentScale.Crop
-                        )
-                    } else {
-                        Text(
-                            video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
-                            color = LinkBlue,
-                            fontSize = 23.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                }
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            video.creator,
-                            color = LinkTubeAppTheme.text,
-                            fontSize = 11.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        if (verified) {
-                            Spacer(Modifier.width(4.dp))
-                            Icon(
-                                Icons.Filled.Verified,
-                                contentDescription = "Verified creator",
-                                tint = Color(0xFF1688F8),
-                                modifier = Modifier.size(21.dp)
-                            )
-                        }
-                    }
-                    Text(
-                        displayTitle,
-                        color = LinkTubeAppTheme.mutedText,
-                        fontSize = 13.sp,
-                        fontWeight = FontWeight.SemiBold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis
-                    )
-                }
-                Spacer(Modifier.width(5.dp))
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier.clickable {
-                        availablePlatforms.firstOrNull { it.name.equals("YouTube", true) }
-                            ?.let(onPlatformClick)
-                    }
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Box(
-                            Modifier.size(width = 29.dp, height = 21.dp)
-                                .clip(RoundedCornerShape(7.dp))
-                                .background(Color(0xFFFF101B)),
-                            contentAlignment = Alignment.Center
-                        ) {
-                            Icon(Icons.Filled.PlayArrow, null, tint = Color.White, modifier = Modifier.size(19.dp))
-                        }
-                        Spacer(Modifier.width(4.dp))
-                        Text("YouTube", color = LinkTubeAppTheme.text, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold)
-                    }
-                    Text("★★★★★", color = Color(0xFFFFA800), fontSize = 15.sp, lineHeight = 16.sp)
-                }
-            }
-            Text(
-                displayTitle,
-                color = LinkTubeAppTheme.text,
-                fontSize = 18.sp,
-                lineHeight = 22.sp,
-                fontWeight = FontWeight.ExtraBold,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 4.dp)
-            )
+        Column(modifier = Modifier.fillMaxWidth()) {
+            // The thumbnail occupies the complete upper section of the card.
             Box(
-                modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f)
-                    .clip(RoundedCornerShape(14.dp)).background(Color.Black)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(16f / 9f)
+                    .clip(RoundedCornerShape(topStart = 20.dp, topEnd = 20.dp))
+                    .background(Color.Black)
             ) {
                 if (video.contentUrl.isNullOrBlank()) {
                     Image(
@@ -3351,16 +3302,47 @@ private fun LinkTubeHomeVideoCard(
                         modifier = Modifier.fillMaxSize()
                     )
                 }
+
                 Box(
-                    Modifier.fillMaxSize().background(
-                        Brush.verticalGradient(
-                            listOf(Color.Black.copy(alpha = 0.04f), Color.Transparent, Color.Black.copy(alpha = 0.18f))
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(76.dp)
+                        .align(Alignment.TopStart)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Black.copy(alpha = 0.68f), Color.Transparent)
+                            )
                         )
-                    )
                 )
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(70.dp)
+                        .align(Alignment.BottomStart)
+                        .background(
+                            Brush.verticalGradient(
+                                listOf(Color.Transparent, Color.Black.copy(alpha = 0.48f))
+                            )
+                        )
+                )
+
+                Text(
+                    text = displayTitle,
+                    color = Color.White,
+                    fontSize = 14.sp,
+                    lineHeight = 18.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .align(Alignment.TopStart)
+                        .fillMaxWidth(0.78f)
+                        .padding(start = 12.dp, top = 11.dp, end = 4.dp)
+                )
+
                 Surface(
-                    Modifier.align(Alignment.TopEnd).padding(6.dp),
-                    shape = RoundedCornerShape(20.dp),
+                    modifier = Modifier.align(Alignment.TopEnd).padding(9.dp),
+                    shape = RoundedCornerShape(7.dp),
                     color = Color(0xD91A2B48)
                 ) {
                     Text(
@@ -3368,60 +3350,202 @@ private fun LinkTubeHomeVideoCard(
                         color = Color.White,
                         fontSize = 11.sp,
                         fontWeight = FontWeight.Bold,
-                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
                     )
                 }
-            }
-            Box(
-                modifier = Modifier.fillMaxWidth().height(44.dp)
-                    .clip(RoundedCornerShape(14.dp))
-                    .background(Brush.linearGradient(listOf(Color(0xFF0879F9), Color(0xFF0755D7), Color(0xFF0648B9))))
-                    .border(1.5.dp, Color(0xFF36C8FF), RoundedCornerShape(14.dp))
-                    .clickable { onSelectClick(video) },
-                contentAlignment = Alignment.Center
-            ) {
-                Canvas(Modifier.fillMaxSize()) {
-                    val w = size.width * 0.25f
-                    val x = (size.width + w) * shineX - w
-                    drawRect(
-                        Brush.linearGradient(
-                            listOf(Color.Transparent, LinkRed.copy(alpha = 0.58f), Color.Transparent),
-                            start = Offset(x, 0f),
-                            end = Offset(x + w, size.height)
-                        ),
-                        size = size
-                    )
-                    drawLine(Color(0xFF59E4FF), Offset(size.width * 0.17f, size.height), Offset(size.width * 0.30f, 0f), 2.dp.toPx())
-                    drawLine(Color(0xFF59E4FF), Offset(size.width * 0.83f, size.height), Offset(size.width * 0.96f, 0f), 2.dp.toPx())
-                }
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 14.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.Center
+
+                Surface(
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(9.dp),
+                    shape = RoundedCornerShape(8.dp),
+                    color = Color(0xE61A2B48)
                 ) {
-                    Box(Modifier.size(31.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) {
-                        Icon(Icons.Filled.PlayArrow, null, tint = Color(0xFF0755D7), modifier = Modifier.size(23.dp))
-                    }
-                    Spacer(Modifier.width(8.dp))
-                    Text("SELECT VIDEO", color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.width(12.dp))
-                    Text("→", color = Color.White, fontSize = 24.sp, fontWeight = FontWeight.Medium)
+                    Text(
+                        viewsLabel,
+                        color = Color.White,
+                        fontSize = 11.sp,
+                        fontWeight = FontWeight.SemiBold,
+                        maxLines = 1,
+                        modifier = Modifier.padding(horizontal = 10.dp, vertical = 6.dp)
+                    )
                 }
             }
+
+            // Avatar, Select Video action and the Share / Save overflow menu.
             Row(
-                modifier = Modifier.fillMaxWidth().padding(horizontal = 5.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(9.dp)
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 9.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Box(Modifier.weight(1f).height(1.dp).background(LinkTubeAppTheme.outline))
-                Text(
-                    "High Quality • YouTube Video",
-                    color = LinkTubeAppTheme.mutedText,
-                    fontSize = 10.sp,
-                    fontWeight = FontWeight.Medium,
-                    maxLines = 1
-                )
-                Box(Modifier.weight(1f).height(1.dp).background(LinkTubeAppTheme.outline))
+                Box(
+                    modifier = Modifier.size(46.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    if (video.hasProCreatorPass) {
+                        Canvas(Modifier.fillMaxSize()) {
+                            val strokeWidth = 2.6.dp.toPx()
+                            val inset = strokeWidth / 2f
+                            val ringSize = androidx.compose.ui.geometry.Size(
+                                size.width - strokeWidth,
+                                size.height - strokeWidth
+                            )
+                            drawArc(
+                                color = Color(0xFFFFC857),
+                                startAngle = proRingRotation,
+                                sweepAngle = 238f,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = ringSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                            drawArc(
+                                color = Color(0xFFAB78FF),
+                                startAngle = proRingRotation + 250f,
+                                sweepAngle = 72f,
+                                useCenter = false,
+                                topLeft = Offset(inset, inset),
+                                size = ringSize,
+                                style = Stroke(width = strokeWidth, cap = StrokeCap.Round)
+                            )
+                        }
+                    }
+
+                    Box(
+                        modifier = Modifier
+                            .size(38.dp)
+                            .clip(CircleShape)
+                            .background(LinkTubeAppTheme.selectedSurface)
+                            .border(1.dp, LinkTubeAppTheme.outline, CircleShape)
+                            .clickable(enabled = !video.creatorId.isNullOrBlank()) {
+                                video.creatorId?.let(onCreatorClick)
+                            },
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (!video.googleAvatarUrl.isNullOrBlank()) {
+                            AsyncImage(
+                                model = video.googleAvatarUrl,
+                                contentDescription = "${video.creator} profile photo",
+                                modifier = Modifier.fillMaxSize().clip(CircleShape),
+                                contentScale = ContentScale.Crop
+                            )
+                        } else {
+                            Text(
+                                video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
+                                color = LinkBlue,
+                                fontSize = 21.sp,
+                                fontWeight = FontWeight.ExtraBold
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.width(8.dp))
+
+                Box(
+                    modifier = Modifier
+                        .weight(1f)
+                        .height(44.dp)
+                        .clip(RoundedCornerShape(12.dp))
+                        .background(
+                            Brush.linearGradient(
+                                listOf(Color(0xFF0879F9), Color(0xFF0755D7), Color(0xFF0648B9))
+                            )
+                        )
+                        .border(1.5.dp, Color(0xFF36C8FF), RoundedCornerShape(12.dp))
+                        .clickable { onSelectClick(video) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Canvas(Modifier.fillMaxSize()) {
+                        val shineWidth = size.width * 0.25f
+                        val x = (size.width + shineWidth) * shineX - shineWidth
+                        drawRect(
+                            Brush.linearGradient(
+                                listOf(
+                                    Color.Transparent,
+                                    LinkRed.copy(alpha = 0.48f),
+                                    Color.Transparent
+                                ),
+                                start = Offset(x, 0f),
+                                end = Offset(x + shineWidth, size.height)
+                            ),
+                            size = size
+                        )
+                    }
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.Center
+                    ) {
+                        Box(
+                            Modifier.size(27.dp).background(Color.White, CircleShape),
+                            contentAlignment = Alignment.Center
+                        ) {
+                            Icon(
+                                Icons.Filled.PlayArrow,
+                                contentDescription = null,
+                                tint = Color(0xFF0755D7),
+                                modifier = Modifier.size(20.dp)
+                            )
+                        }
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            "SELECT VIDEO",
+                            color = Color.White,
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Bold
+                        )
+                    }
+                }
+
+                Spacer(Modifier.width(7.dp))
+
+                Box {
+                    Surface(
+                        modifier = Modifier.size(44.dp).clickable { menuExpanded = true },
+                        shape = RoundedCornerShape(12.dp),
+                        color = LinkTubeAppTheme.selectedSurface,
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                    ) {
+                        Box(contentAlignment = Alignment.Center) {
+                            Icon(
+                                Icons.Filled.MoreVert,
+                                contentDescription = "Video options",
+                                tint = LinkTubeAppTheme.text,
+                                modifier = Modifier.size(23.dp)
+                            )
+                        }
+                    }
+
+                    DropdownMenu(
+                        expanded = menuExpanded,
+                        onDismissRequest = { menuExpanded = false },
+                        modifier = Modifier.background(LinkTubeAppTheme.surfaceElevated)
+                    ) {
+                        DropdownMenuItem(
+                            text = {
+                                Text("Share", color = LinkTubeAppTheme.text, fontSize = 14.sp)
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Filled.Share, contentDescription = null, tint = LinkTubeAppTheme.text)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onShareClick(video)
+                            }
+                        )
+                        DropdownMenuItem(
+                            text = {
+                                Text("Save", color = LinkTubeAppTheme.text, fontSize = 14.sp)
+                            },
+                            leadingIcon = {
+                                Icon(Icons.Filled.BookmarkBorder, contentDescription = null, tint = LinkTubeAppTheme.text)
+                            },
+                            onClick = {
+                                menuExpanded = false
+                                onSaveClick(video)
+                            }
+                        )
+                    }
+                }
             }
         }
     }
