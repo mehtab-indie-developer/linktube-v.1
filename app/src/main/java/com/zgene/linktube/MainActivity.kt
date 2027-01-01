@@ -2390,7 +2390,21 @@ private fun LinkTubeRoot() {
                                                 selectedWatchVideo = video
                                                 activeTab = "Watch"
                                             }
-                                        }
+                                        },
+                                        onShareVideo = { subscriptionVideo ->
+                                            val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                                type = "text/plain"
+                                                putExtra(
+                                                    Intent.EXTRA_TEXT,
+                                                    "${cleanLinkTubeContentTitle(subscriptionVideo.title)} — ${subscriptionVideo.contentUrl ?: "LinkTube"}"
+                                                )
+                                            }
+                                            context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                                        },
+                                        onToggleWatchLater = { subscriptionVideo ->
+                                            toggleWatchLater(subscriptionVideo.toSavedContent())
+                                        },
+                                        savedWatchLaterContentCodes = savedWatchLater.map { it.contentCode }.toSet()
                                     )
                                 }
                             }
