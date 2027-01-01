@@ -1041,21 +1041,3 @@ private fun SimpleRow(title: String, subtitle: String, value: String) {
 private fun EmptyCard(title: String, message: String) {
     StudioEmptyState(title, message)
 }
-@Composable
-private fun EmptyCard(title: String, message: String) {
-    Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(13.dp),
-        colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-        border = BorderStroke(1.dp, MonetizationLine)
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(16.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            Icon(Icons.Filled.Shield, null, tint = MonetizationBlue, modifier = Modifier.size(25.dp))
-            Text(title, color = MonetizationInk, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-            Text(message, color = MonetizationMuted, fontSize = 10.sp, lineHeight = 15.sp)
-        }
-    }
-}
