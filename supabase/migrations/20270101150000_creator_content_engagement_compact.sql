@@ -14,13 +14,12 @@ comment on table public.creator_content_engagement is
 
 alter table public.creator_content_engagement enable row level security;
 revoke all on table public.creator_content_engagement from public, anon, authenticated;
-grant select on table public.creator_content_engagement to authenticated;
-
+-- The client reads only the RPC's aggregate result, never individual engagement rows.
+revoke select on table public.creator_content_engagement from authenticated;
 drop policy if exists "Users can read own creator content engagement"
     on public.creator_content_engagement;
-create policy "Users can read own creator content engagement"
-    on public.creator_content_engagement for select to authenticated
-    using (user_id = (select auth.uid()));
+create index if not exists creator_content_engagement_user_id_idx
+    on public.creator_content_engagement (user_id);
 
 create or replace function public.get_creator_content_metrics(p_content_ids uuid[])
 returns table(content_id uuid, view_count bigint, like_count bigint, is_liked boolean)
