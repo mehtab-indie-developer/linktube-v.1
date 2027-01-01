@@ -230,6 +230,132 @@ import org.json.JSONObject
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Language
 
+@Composable
+private fun LinkTubePassNavigationItem(selected: Boolean, onClick: () -> Unit) {
+    val transition = rememberInfiniteTransition(label = "linktubePassSheen")
+    val shinePosition by transition.animateFloat(
+        initialValue = -0.42f,
+        targetValue = 1.42f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 2800, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "linktubePassShinePosition"
+    )
+    val shape = RoundedCornerShape(15.dp)
+    val borderBrush = Brush.linearGradient(
+        listOf(Color(0xFFE5C47D), Color(0xFF9D8BEA), Color(0xFFD5A95D))
+    )
+    val backgroundBrush = Brush.linearGradient(
+        if (selected) {
+            listOf(Color(0xFF28243A), Color(0xFF473B52), Color(0xFF342B42))
+        } else {
+            listOf(Color(0xFF171C2A), Color(0xFF30283E), Color(0xFF292638))
+        }
+    )
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 4.dp)
+            .clip(shape)
+            .background(backgroundBrush)
+            .border(1.dp, borderBrush, shape)
+            .clickable(onClick = onClick)
+    ) {
+        Canvas(Modifier.fillMaxSize()) {
+            val bandWidth = size.width * 0.30f
+            val centerX = size.width * shinePosition
+            val reflection = Path().apply {
+                moveTo(centerX - bandWidth, 0f)
+                lineTo(centerX, 0f)
+                lineTo(centerX + bandWidth * 0.42f, size.height)
+                lineTo(centerX - bandWidth * 0.58f, size.height)
+                close()
+            }
+            drawPath(
+                path = reflection,
+                brush = Brush.linearGradient(
+                    colors = listOf(
+                        Color.Transparent,
+                        Color.White.copy(alpha = if (selected) 0.28f else 0.22f),
+                        Color(0xFFFFE7B0).copy(alpha = 0.16f),
+                        Color.Transparent
+                    ),
+                    start = Offset(centerX - bandWidth, 0f),
+                    end = Offset(centerX + bandWidth, size.height)
+                )
+            )
+            drawLine(
+                color = Color.White.copy(alpha = 0.10f),
+                start = Offset(16.dp.toPx(), 1.dp.toPx()),
+                end = Offset(size.width - 16.dp.toPx(), 1.dp.toPx()),
+                strokeWidth = 1.dp.toPx()
+            )
+        }
+
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(min = 60.dp)
+                .padding(horizontal = 13.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(11.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .size(36.dp)
+                    .clip(CircleShape)
+                    .background(Color.White.copy(alpha = 0.12f))
+                    .border(1.dp, Color(0xFFFFD98A).copy(alpha = 0.55f), CircleShape),
+                contentAlignment = Alignment.Center
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Star,
+                    contentDescription = "LinkTube Pass",
+                    tint = Color(0xFFFFD98A),
+                    modifier = Modifier.size(20.dp)
+                )
+            }
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    "LinkTube Pass",
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Text(
+                    "BLACK  ·  GOLDEN  ·  PURPLE",
+                    color = Color(0xFFE4D3AE),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.Bold,
+                    letterSpacing = 0.35.sp
+                )
+            }
+            Surface(
+                color = Color(0xFFFFD98A).copy(alpha = 0.15f),
+                shape = RoundedCornerShape(7.dp),
+                border = androidx.compose.foundation.BorderStroke(
+                    1.dp,
+                    Color(0xFFFFD98A).copy(alpha = 0.38f)
+                )
+            ) {
+                Text(
+                    "EXPLORE",
+                    color = Color(0xFFFFE6B4),
+                    fontSize = 8.sp,
+                    fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.45.sp,
+                    modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
+                )
+            }
+        }
+    }
+}
+
 private val LinkRed = Color(0xFFED102B)
 private val LinkBlue = Color(0xFF075CE5)
 private val PageBackground get() = LinkTubeAppTheme.background
@@ -1522,37 +1648,47 @@ private fun LinkTubeRoot() {
                                 else -> Icons.Filled.Settings
                             }
                             val libraryIsActive = destination == "Library" && activeTab in libraryDestinations
-                            NavigationDrawerItem(
-                                label = {
-                                    if (destination == "Library") {
-                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                                            Text(destination, fontWeight = if (libraryIsActive) FontWeight.Bold else FontWeight.Medium)
-                                            Spacer(Modifier.weight(1f))
-                                            Text(if (libraryExpanded) "⌃" else "⌄", color = Muted, fontSize = 17.sp)
-                                        }
-                                    } else {
-                                        Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium)
-                                    }
-                                },
-                                selected = activeTab == destination || libraryIsActive,
-                                onClick = {
-                                    if (destination == "Library") {
-                                        libraryExpanded = !libraryExpanded
-                                    } else {
-                                        if (destination == "Profile") openProfile() else activeTab = destination
+                            if (destination == "LinkTube Pass") {
+                                LinkTubePassNavigationItem(
+                                    selected = activeTab == destination,
+                                    onClick = {
+                                        activeTab = destination
                                         scope.launch { drawerState.close() }
                                     }
-                                },
-                                modifier = Modifier.padding(vertical = 2.dp),
-                                icon = {
-                                    Icon(
-                                        imageVector = destinationIcon,
-                                        contentDescription = destination,
-                                        tint = if (activeTab == destination || libraryIsActive) LinkRed else LinkBlue,
-                                        modifier = Modifier.size(21.dp)
-                                    )
-                                }
-                            )
+                                )
+                            } else {
+                                NavigationDrawerItem(
+                                    label = {
+                                        if (destination == "Library") {
+                                            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                                Text(destination, fontWeight = if (libraryIsActive) FontWeight.Bold else FontWeight.Medium)
+                                                Spacer(Modifier.weight(1f))
+                                                Text(if (libraryExpanded) "⌃" else "⌄", color = Muted, fontSize = 17.sp)
+                                            }
+                                        } else {
+                                            Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium)
+                                        }
+                                    },
+                                    selected = activeTab == destination || libraryIsActive,
+                                    onClick = {
+                                        if (destination == "Library") {
+                                            libraryExpanded = !libraryExpanded
+                                        } else {
+                                            if (destination == "Profile") openProfile() else activeTab = destination
+                                            scope.launch { drawerState.close() }
+                                        }
+                                    },
+                                    modifier = Modifier.padding(vertical = 2.dp),
+                                    icon = {
+                                        Icon(
+                                            imageVector = destinationIcon,
+                                            contentDescription = destination,
+                                            tint = if (activeTab == destination || libraryIsActive) LinkRed else LinkBlue,
+                                            modifier = Modifier.size(21.dp)
+                                        )
+                                    }
+                                )
+                            }
                             if (destination == "Library" && libraryExpanded) {
                                 libraryDestinations.forEach { libraryDestination ->
                                     val libraryIcon = when (libraryDestination) {
