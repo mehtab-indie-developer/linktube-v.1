@@ -1832,8 +1832,7 @@ private fun LinkTubeRoot() {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
                     } else {
                         LinkTubeCreatorEarningsDashboard(
-                            videos = videoItems.filterNot { it.isShortForm },
-                            shorts = shortFeedItems,
+                            client = LinkTubeAuth.client,
                             onBack = { activeTab = "Home" }
                         )
                     }
