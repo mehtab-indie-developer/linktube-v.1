@@ -357,7 +357,8 @@ private data class DemoShort(
     val contentId: String? = null,
     val viewCount: Long = 0L,
     val likeCount: Long = 0L,
-    val isLiked: Boolean = false
+    val isLiked: Boolean = false,
+    val googleAvatarUrl: String? = null
 ) {
     val contentCode: String get() = contentCodeOverride ?: ("LT-SHT-" + id.toString().padStart(8, '0'))
     val isShortForm: Boolean get() = isNonLandscapeAspectRatio(aspectRatio)
@@ -410,7 +411,8 @@ private fun DemoVideo.toDemoShort() = DemoShort(
     contentId = contentId,
     viewCount = viewCount,
     likeCount = likeCount,
-    isLiked = isLiked
+    isLiked = isLiked,
+    googleAvatarUrl = googleAvatarUrl
 )
 
 private fun DemoShort.toDemoVideo() = DemoVideo(
@@ -436,7 +438,8 @@ private fun DemoShort.toDemoVideo() = DemoVideo(
     contentId = contentId,
     viewCount = viewCount,
     likeCount = likeCount,
-    isLiked = isLiked
+    isLiked = isLiked,
+    googleAvatarUrl = googleAvatarUrl
 )
 
 class MainActivity : ComponentActivity() {
@@ -1852,7 +1855,7 @@ private fun LinkTubeRoot() {
                     } else {
                         LinkTubeCreatorUniverseScreen(
                             profile = profile.copy(
-                                avatarUrl = accountUser?.metadataString("avatar_url", "picture")
+                                avatarUrl = profile.avatarUrl
                             ),
                             links = creatorBundle.links,
                             modules = creatorBundle.modules,
@@ -3240,18 +3243,16 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                 modifier = Modifier.align(Alignment.Center).size(31.dp)
             )
 
-            // Creator avatar stays on top of the thumbnail.
-            Image(
-                painter = painterResource(short.avatar),
-                contentDescription = "${short.creator} avatar",
-                modifier = Modifier
-                    .align(Alignment.TopStart)
-                    .padding(7.dp)
-                    .size(25.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, Color.White, CircleShape),
-                contentScale = ContentScale.Crop
-            )
+            // Always use the creator's saved profile photo; never show a bundled sample avatar.
+            if (!short.googleAvatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = short.googleAvatarUrl,
+                    contentDescription = "${short.creator} avatar",
+                    modifier = Modifier.align(Alignment.TopStart).padding(7.dp).size(25.dp)
+                        .clip(CircleShape).border(1.5.dp, Color.White, CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            }
 
             // Views and Likes both overlay the thumbnail; there is no extra rating row.
             Row(
@@ -3754,15 +3755,21 @@ internal fun LinkTubeVideoCard(
                 modifier = Modifier.fillMaxWidth().padding(start = 12.dp, end = 12.dp, top = 11.dp, bottom = 7.dp),
                 verticalAlignment = Alignment.Top
             ) {
-                Image(
-                    painter = painterResource(video.avatar),
-                    contentDescription = "${video.creator} avatar",
-                    modifier = Modifier
-                        .size(43.dp)
-                        .clip(CircleShape)
-                        .border(1.dp, Color(0xFFE6EAF1), CircleShape),
-                    contentScale = ContentScale.Crop
-                )
+                if (!video.googleAvatarUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = video.googleAvatarUrl,
+                        contentDescription = "${video.creator} avatar",
+                        modifier = Modifier.size(43.dp).clip(CircleShape)
+                            .border(1.dp, Color(0xFFE6EAF1), CircleShape),
+                        contentScale = ContentScale.Crop
+                    )
+                } else {
+                    Box(Modifier.size(43.dp).clip(CircleShape).background(LinkTubeAppTheme.surfaceMuted),
+                        contentAlignment = Alignment.Center) {
+                        Text(video.creator.trim().firstOrNull()?.uppercaseChar()?.toString() ?: "L",
+                            color = LinkBlue, fontWeight = FontWeight.Bold)
+                    }
+                }
                 Spacer(modifier = Modifier.width(10.dp))
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                     Text(
@@ -4430,12 +4437,14 @@ private fun LinkTubeWatchSelectCard(
             modifier = Modifier.fillMaxWidth(),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Image(
-                painter = painterResource(video.avatar),
-                contentDescription = "${video.creator} avatar",
-                modifier = Modifier.size(30.dp).clip(CircleShape),
-                contentScale = ContentScale.Crop
-            )
+            if (!video.googleAvatarUrl.isNullOrBlank()) {
+                AsyncImage(
+                    model = video.googleAvatarUrl,
+                    contentDescription = "${video.creator} avatar",
+                    modifier = Modifier.size(30.dp).clip(CircleShape),
+                    contentScale = ContentScale.Crop
+                )
+            }
             Spacer(modifier = Modifier.width(8.dp))
             Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
                 Text(
