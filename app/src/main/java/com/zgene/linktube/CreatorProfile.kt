@@ -1281,29 +1281,93 @@ internal fun LinkTubeCreatorUniverseScreen(
 
             when (selectedSection) {
                 "Shop" -> {
-                    ProfileLightSectionHeading("Shop")
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Text("CREATOR STOREFRONT", color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                            Text("Shop recommendations", color = UniverseInk, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                        }
+                        Surface(color = LinkTubeAppTheme.surfaceMuted, shape = CircleShape) {
+                            Text(
+                                "\${visibleProducts.size}/10",
+                                modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
+                                color = UniverseMuted,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        }
+                    }
+                    Text(
+                        "Products selected by \${profile.channelName}",
+                        color = UniverseMuted,
+                        fontSize = 11.sp
+                    )
+                    if (shopPreviewLoading) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth().padding(vertical = 16.dp),
+                            horizontalArrangement = Arrangement.Center,
+                            verticalAlignment = Alignment.CenterVertically
+                        ) {
+                            CircularProgressIndicator(Modifier.size(18.dp), color = UniverseBlue, strokeWidth = 2.dp)
+                            Spacer(Modifier.width(9.dp))
+                            Text("Loading marketplace products…", color = UniverseMuted, fontSize = 11.sp)
+                        }
+                    }
+                    if (!shopPreviewError.isNullOrBlank()) {
+                        Surface(
+                            color = LinkTubeAppTheme.surfaceMuted,
+                            shape = RoundedCornerShape(10.dp),
+                            border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                        ) {
+                            Text(
+                                shopPreviewError.orEmpty(),
+                                modifier = Modifier.padding(11.dp),
+                                color = UniverseMuted,
+                                fontSize = 10.sp
+                            )
+                        }
+                    }
                     if (visibleProducts.isEmpty()) {
-                        ProfileLightEmptyCard("No products yet")
+                        ProfileLightEmptyCard("This creator has not added any shop products yet.")
                         if (isOwnProfile) {
                             Button(
-                                onClick = onAddProduct, modifier = Modifier.fillMaxWidth().height(46.dp),
-                                shape = RoundedCornerShape(11.dp),
+                                onClick = onAddProduct,
+                                modifier = Modifier.fillMaxWidth().height(48.dp),
+                                shape = RoundedCornerShape(12.dp),
                                 colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)
                             ) {
                                 Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(17.dp))
                                 Spacer(Modifier.width(7.dp))
-                                Text("Add Product", fontWeight = FontWeight.Bold)
+                                Text("Add first product", fontWeight = FontWeight.Bold)
                             }
                         }
                     } else {
-                        visibleProducts.forEach { product ->
-                            ProfileLightProductCard(product) { onOpenProduct(product.affiliateUrl) }
+                        visibleProducts.chunked(2).forEach { productRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                productRow.forEach { product ->
+                                    ProfileShopProductCard(
+                                        product = product,
+                                        preview = shopProductPreviews[product.affiliateUrl],
+                                        modifier = Modifier.weight(1f)
+                                    ) { onOpenProduct(product.affiliateUrl) }
+                                }
+                                if (productRow.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
-                        if (isOwnProfile) {
-                            OutlinedButton(onClick = onAddProduct, modifier = Modifier.fillMaxWidth(), shape = RoundedCornerShape(11.dp)) {
+                        if (isOwnProfile && visibleProducts.size < 10) {
+                            OutlinedButton(
+                                onClick = onAddProduct,
+                                modifier = Modifier.fillMaxWidth(),
+                                shape = RoundedCornerShape(12.dp)
+                            ) {
                                 Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
-                                Spacer(Modifier.width(6.dp))
-                                Text("Add Product")
+                                Spacer(Modifier.width(7.dp))
+                                Text("Add product (\${10 - visibleProducts.size} left)")
                             }
                         }
                     }
@@ -1563,8 +1627,20 @@ internal fun LinkTubeCreatorUniverseScreen(
                             }
                         }
                     } else {
-                        visibleProducts.take(2).forEach { product ->
-                            ProfileLightProductCard(product) { onOpenProduct(product.affiliateUrl) }
+                        visibleProducts.take(2).chunked(2).forEach { productRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                productRow.forEach { product ->
+                                    ProfileShopProductCard(
+                                        product = product,
+                                        preview = shopProductPreviews[product.affiliateUrl],
+                                        modifier = Modifier.weight(1f)
+                                    ) { onOpenProduct(product.affiliateUrl) }
+                                }
+                                if (productRow.size == 1) Spacer(Modifier.weight(1f))
+                            }
                         }
                     }
 
