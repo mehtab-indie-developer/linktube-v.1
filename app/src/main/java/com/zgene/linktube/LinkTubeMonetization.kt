@@ -2,6 +2,7 @@ package com.zgene.linktube
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -196,52 +197,77 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
 
     LaunchedEffect(client) { load() }
     val pages = listOf(
-        "overview" to "Overview", "content" to "Content", "ads" to "Ad formats",
-        "earnings" to "Earnings", "rates" to "Rate details", "payouts" to "Payouts",
+        "overview" to "Overview",
+        "content" to "Content",
+        "ads" to "Ad formats",
+        "earnings" to "Earnings",
+        "rates" to "Rates",
+        "payouts" to "Payouts",
         "history" to "History"
     ) + if (adminMarket != null) listOf("market" to "Ad Market") else emptyList()
 
     Column(Modifier.fillMaxSize().background(MonetizationCanvas)) {
-        Surface(color = MonetizationSurface, shadowElevation = 2.dp) {
-            Row(
-                Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 8.dp),
-                verticalAlignment = Alignment.CenterVertically
-            ) {
-                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
-                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = MonetizationInk)
+        Surface(color = Color.White) {
+            Column {
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 11.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    IconButton(onClick = onBack, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = MonetizationInk)
+                    }
+                    Spacer(Modifier.width(5.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                        Text("LinkTube Studio", color = MonetizationInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        Text("Monetization", color = MonetizationMuted, fontSize = 10.sp)
+                    }
+                    IconButton(onClick = { scope.launch { load() } }, modifier = Modifier.size(38.dp)) {
+                        Icon(Icons.Filled.Refresh, contentDescription = "Refresh data", tint = MonetizationInk)
+                    }
                 }
-                Column(Modifier.weight(1f)) {
-                    Text("Creator Monetization", color = MonetizationInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    Text("Earnings and performance centre", color = MonetizationMuted, fontSize = 10.sp)
+                HorizontalDivider(color = MonetizationLine)
+                Row(
+                    Modifier.fillMaxWidth().horizontalScroll(rememberScrollState())
+                        .padding(start = 10.dp, end = 10.dp, top = 2.dp),
+                    horizontalArrangement = Arrangement.spacedBy(5.dp)
+                ) {
+                    pages.forEach { (key, label) ->
+                        val selected = page == key
+                        Column(
+                            Modifier.clickable { page = key }
+                                .padding(horizontal = 10.dp, vertical = 9.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            Text(
+                                label,
+                                color = if (selected) MonetizationInk else MonetizationMuted,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 1
+                            )
+                            Box(
+                                Modifier.width(if (selected) 28.dp else 12.dp)
+                                    .height(2.dp)
+                                    .background(
+                                        if (selected) MonetizationBlue else Color.Transparent,
+                                        RoundedCornerShape(2.dp)
+                                    )
+                            )
+                        }
+                    }
                 }
-                IconButton(onClick = { scope.launch { load() } }) {
-                    Icon(Icons.Filled.Refresh, contentDescription = "Refresh data", tint = MonetizationBlue)
-                }
-            }
-        }
-        Row(
-            Modifier.fillMaxWidth().background(MonetizationSurface)
-                .horizontalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 7.dp),
-            horizontalArrangement = Arrangement.spacedBy(6.dp)
-        ) {
-            pages.forEach { (key, label) ->
-                FilterChip(
-                    selected = page == key,
-                    onClick = { page = key },
-                    label = { Text(label, fontSize = 11.sp) },
-                    colors = FilterChipDefaults.filterChipColors(
-                        selectedContainerColor = MonetizationBlue,
-                        selectedLabelColor = Color.White
-                    )
-                )
             }
         }
 
         if (loading && data == null) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    CircularProgressIndicator(color = MonetizationBlue)
-                    Text("Loading your earnings data", color = MonetizationMuted, fontSize = 12.sp)
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    CircularProgressIndicator(color = MonetizationBlue, strokeWidth = 2.dp)
+                    Text("Loading monetization", color = MonetizationMuted, fontSize = 12.sp)
                 }
             }
         } else if (data == null) {
@@ -250,18 +276,18 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
                 horizontalAlignment = Alignment.CenterHorizontally,
                 verticalArrangement = Arrangement.Center
             ) {
-                Icon(Icons.Filled.Info, contentDescription = null, tint = MonetizationBlue, modifier = Modifier.size(38.dp))
-                Text("Monetization data unavailable", color = MonetizationInk, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                Icon(Icons.Filled.Info, contentDescription = null, tint = MonetizationMuted, modifier = Modifier.size(30.dp))
+                Spacer(Modifier.height(10.dp))
+                Text("Monetization unavailable", color = MonetizationInk, fontSize = 16.sp, fontWeight = FontWeight.Bold)
                 Text(loadError.orEmpty(), color = MonetizationMuted, fontSize = 11.sp)
-                Button(onClick = { scope.launch { load() } }, colors = ButtonDefaults.buttonColors(containerColor = MonetizationBlue)) {
-                    Text("Retry")
-                }
+                TextButton(onClick = { scope.launch { load() } }) { Text("Try again", color = MonetizationBlue) }
             }
         } else {
             val loaded = data!!
             Column(
-                Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp)
+                Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+                    .padding(horizontal = 16.dp, vertical = 17.dp),
+                verticalArrangement = Arrangement.spacedBy(17.dp)
             ) {
                 if (loadError != null) Notice("Refresh incomplete", loadError.orEmpty(), Tone.Warning)
                 when (page) {
@@ -275,8 +301,8 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
                     "history" -> HistoryPage(loaded)
                 }
                 Text(
-                    if (loading) "Refreshing account data…" else "Synced from LinkTube monetization records",
-                    modifier = Modifier.fillMaxWidth().padding(vertical = 6.dp),
+                    if (loading) "Updating…" else "Data from LinkTube monetization records",
+                    modifier = Modifier.fillMaxWidth().padding(top = 2.dp, bottom = 7.dp),
                     color = MonetizationMuted,
                     fontSize = 9.sp
                 )
@@ -332,114 +358,118 @@ private fun EligibilityNotice(data: MonetizationData) {
 
 @Composable
 private fun OverviewPage(data: MonetizationData, adSummary: JsonObject?) {
-    Text("Overview", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Your creator performance and earnings at a glance.", color = MonetizationMuted, fontSize = 11.sp)
+    StudioPageHeading("Overview", "Your monetization performance and revenue.")
     EligibilityNotice(data)
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF122B4D))
-    ) {
-        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+
+    val formatRows = adSummary?.array("estimated_formats")?.mapNotNull { it as? JsonObject }.orEmpty()
+    val pricedRows = formatRows.filter { it.decimal("estimated_creator_share_7d") != null }
+    val estimateCurrency = pricedRows.firstOrNull()?.str("currency_code")?.ifBlank { "USD" } ?: "USD"
+    val creatorEstimate = pricedRows.sumOf { it.decimal("estimated_creator_share_7d") ?: 0.0 }
+
+    StudioSurfaceCard {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("ESTIMATED CREATOR REVENUE", color = MonetizationMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.45.sp)
+            val headline = when {
+                data.eligibility != "eligible" -> "Not active yet"
+                pricedRows.isNotEmpty() -> monetizationMoney(creatorEstimate, estimateCurrency)
+                else -> "Waiting for AdMob"
+            }
+            Text(headline, color = MonetizationInk, fontSize = 27.sp, fontWeight = FontWeight.Bold)
             Text(
-                if (data.eligibility == "eligible") "ESTIMATED CREATOR EARNINGS · LAST 7 DAYS" else "CREATOR EARNINGS",
-                color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 0.7.sp
+                when {
+                    data.eligibility != "eligible" -> "Estimates activate after your account is approved."
+                    pricedRows.isNotEmpty() -> "Estimated creator share · Last 7 days · " + estimateCurrency
+                    else -> "Daily format estimates appear after the AdMob reporting feed is configured."
+                },
+                color = MonetizationMuted, fontSize = 10.sp
             )
-            val formatRows = adSummary?.array("estimated_formats")?.mapNotNull { it as? JsonObject }.orEmpty()
-            val pricedRows = formatRows.filter { it.decimal("estimated_creator_share_7d") != null }
-            val estimateCurrency = pricedRows.firstOrNull()?.str("currency_code")?.ifBlank { "USD" } ?: "USD"
-            val creatorEstimate = pricedRows.sumOf { it.decimal("estimated_creator_share_7d") ?: 0.0 }
-            if (data.eligibility == "eligible" && pricedRows.isNotEmpty()) {
-                Text(
-                    monetizationMoney(creatorEstimate, estimateCurrency),
-                    color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold
-                )
-                Text("Estimated creator share · Last 7 days · " + estimateCurrency, color = Color(0xFFC6D8F2), fontSize = 10.sp)
-            } else if (data.eligibility == "eligible") {
-                Text("Waiting for AdMob data", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Format-level estimates appear after the daily network report is connected.", color = Color(0xFFC6D8F2), fontSize = 10.sp)
-            } else {
-                Text("Not active yet", color = Color.White, fontSize = 23.sp, fontWeight = FontWeight.ExtraBold)
-                Text("Estimated earnings appear after eligibility approval.", color = Color(0xFFC6D8F2), fontSize = 10.sp)
-            }
-            HorizontalDivider(color = Color.White.copy(alpha = 0.15f))
-            Row(horizontalArrangement = Arrangement.spacedBy(22.dp)) {
-                Column {
-                    Text("CREATOR SHARE", color = Color(0xFFC6D8F2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text("${data.rate?.creatorShare ?: 71}%", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            HorizontalDivider(color = MonetizationLine, modifier = Modifier.padding(vertical = 5.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(18.dp)) {
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("YOUR SHARE", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text((data.rate?.creatorShare ?: 71).toString() + "%", color = MonetizationInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
-                Column {
-                    Text("LINKTUBE SHARE", color = Color(0xFFC6D8F2), fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                    Text("${data.rate?.platformShare ?: 29}%", color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("LINKTUBE SHARE", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text((data.rate?.platformShare ?: 29).toString() + "%", color = MonetizationInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                }
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("RATE VERSION", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(data.rate?.version?.toString() ?: "—", color = MonetizationInk, fontSize = 18.sp, fontWeight = FontWeight.Bold)
                 }
             }
+            StudioRevenueSplitBar(data.rate?.creatorShare ?: 71, data.rate?.platformShare ?: 29)
         }
     }
+
+    StudioSectionHeading("Channel performance", "Lifetime activity on your public content")
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        MetricCard(Modifier.weight(1f), "Tracked video views", monetizationCount(data.views), Icons.Filled.ShowChart)
+        MetricCard(Modifier.weight(1f), "Tracked views", monetizationCount(data.views), Icons.Filled.ShowChart)
         MetricCard(Modifier.weight(1f), "Likes", monetizationCount(data.likes), Icons.Filled.CheckCircle)
     }
     Row(horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-        MetricCard(Modifier.weight(1f), "Published videos", data.videos.toString(), Icons.Filled.Slideshow)
-        MetricCard(Modifier.weight(1f), "Published Shorts", data.shorts.toString(), Icons.Filled.BarChart)
+        MetricCard(Modifier.weight(1f), "Videos", data.videos.toString(), Icons.Filled.Slideshow)
+        MetricCard(Modifier.weight(1f), "Shorts", data.shorts.toString(), Icons.Filled.BarChart)
     }
-    Text("Reported advertising value", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+    StudioSectionHeading("Reported advertising value", "Paid-event values are separate from estimates.")
     if (data.actual.isEmpty()) {
-        EmptyCard("No SDK-reported ad value yet", "AdMob paid-event values attributed to your public content will appear here.")
+        StudioEmptyState("No paid ad value recorded", "AdMob paid-event values attributed to your public content will appear here.")
     } else data.actual.forEach {
-        SimpleRow("Your reported ad share · ${it.currency}", "${it.paidEvents} SDK paid events · Last 30 days ${monetizationMoney(it.last30DaysCreatorShare, it.currency)}", monetizationMoney(it.creatorShare, it.currency))
+        SimpleRow(
+            "Creator share · " + it.currency,
+            "Last 30 days " + monetizationMoney(it.last30DaysCreatorShare, it.currency),
+            monetizationMoney(it.creatorShare, it.currency)
+        )
     }
+    StudioSectionHeading("Estimated revenue by format", "Based on the latest available network report.")
     AdFormatSummarySection(adSummary)
 }
 
 @Composable
 private fun ContentPage(data: MonetizationData) {
-    Text("Content earnings", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Performance and estimated creator share for each public video and Short.", color = MonetizationMuted, fontSize = 11.sp)
+    StudioPageHeading("Content", "Performance and estimated creator share for each published video and Short.")
     EligibilityNotice(data)
     if (data.content.isEmpty()) {
-        EmptyCard("No published content found", "Your public LinkTube videos and Shorts will appear here after publishing.")
-    } else data.content.forEach { item ->
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(14.dp),
-            colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-            border = BorderStroke(1.dp, MonetizationLine)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Surface(
-                        color = if (item.type == "shot") Color(0xFFFFF0F0) else Color(0xFFEAF1FF),
-                        shape = RoundedCornerShape(7.dp)
-                    ) {
+        StudioEmptyState("No published content yet", "Your public videos and Shorts will appear here after publishing.")
+        return
+    }
+
+    StudioSurfaceCard {
+        Column(Modifier.fillMaxWidth()) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text("CONTENT", Modifier.weight(1.45f), color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text("VIEWS", Modifier.weight(0.62f), color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                Text("LIKES", Modifier.weight(0.55f), color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+            }
+            HorizontalDivider(color = MonetizationLine)
+            data.content.forEachIndexed { index, item ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 12.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1.45f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(item.title.ifBlank { "Untitled content" }, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold, maxLines = 2, overflow = TextOverflow.Ellipsis)
                         Text(
-                            if (item.type == "shot") "SHORT" else "VIDEO",
-                            color = if (item.type == "shot") Color(0xFFB72C43) else MonetizationBlue,
-                            fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 5.dp)
+                            (if (item.type == "shot" || item.type == "short") "Short" else "Video") + " · " + item.category,
+                            color = MonetizationMuted, fontSize = 8.sp, maxLines = 1
                         )
+                        if (item.creatorMin != null && item.creatorMax != null) {
+                            Text(
+                                monetizationMoney(item.creatorMin, item.currency) + " – " + monetizationMoney(item.creatorMax, item.currency),
+                                color = MonetizationGreen, fontSize = 9.sp, fontWeight = FontWeight.SemiBold
+                            )
+                        } else {
+                            Text("Estimate after approval", color = MonetizationMuted, fontSize = 8.sp)
+                        }
                     }
-                    Spacer(Modifier.width(8.dp))
-                    Text(item.category, color = MonetizationMuted, fontSize = 9.sp)
-                    Spacer(Modifier.weight(1f))
-                    Text("Public", color = MonetizationGreen, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    Text(monetizationCount(item.views), Modifier.weight(0.62f), color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.Medium)
+                    Text(monetizationCount(item.likes), Modifier.weight(0.55f), color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                 }
-                Text(item.title, color = MonetizationInk, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-                    Text("${monetizationCount(item.views)} views", color = MonetizationMuted, fontSize = 10.sp)
-                    Text("${monetizationCount(item.likes)} likes", color = MonetizationMuted, fontSize = 10.sp)
-                }
-                HorizontalDivider(color = MonetizationLine)
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Column(Modifier.weight(1f)) {
-                        Text("ESTIMATED CREATOR SHARE", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        val amount = if (item.creatorMin != null && item.creatorMax != null) {
-                            "${monetizationMoney(item.creatorMin, item.currency)} – ${monetizationMoney(item.creatorMax, item.currency)}"
-                        } else "Available after approval"
-                        Text(amount, color = if (item.creatorMin != null) MonetizationGreen else MonetizationMuted, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Icon(Icons.Filled.ChevronRight, null, tint = MonetizationMuted)
-                }
+                if (index < data.content.lastIndex) HorizontalDivider(color = MonetizationLine)
             }
         }
     }
@@ -447,18 +477,30 @@ private fun ContentPage(data: MonetizationData) {
 
 @Composable
 private fun EarningsPage(data: MonetizationData, adSummary: JsonObject?) {
-    Text("Earnings details", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Actual SDK-reported ad value and estimated shared advertising are kept separate.", color = MonetizationMuted, fontSize = 11.sp)
+    StudioPageHeading("Earnings", "Actual reported revenue and estimated revenue are shown separately.")
     EligibilityNotice(data)
-    Text("Actual reported ad value", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+    StudioSectionHeading("Actual AdMob paid events", "Provisional SDK values until they are reconciled with Google.")
     if (data.actual.isEmpty()) {
-        EmptyCard("No paid ad events recorded", "This section is populated from AdMob paid-event values, not calculated from video views.")
+        StudioEmptyState("No paid events recorded", "Actual values appear when AdMob paid-event callbacks are attributed to your published content.")
     } else data.actual.forEach {
-        SimpleRow("Gross ad value · ${it.currency}", "${it.paidEvents} SDK paid events", monetizationMoney(it.gross, it.currency))
-        SimpleRow("Creator share", "Based on the split snapshotted when each paid event was recorded", monetizationMoney(it.creatorShare, it.currency))
-        SimpleRow("LinkTube share", "Platform portion of those paid events", monetizationMoney(it.platformShare, it.currency))
+        StudioSurfaceCard {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("GROSS REPORTED VALUE", Modifier.weight(1f), color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(monetizationCurrencyLabel(it.currency), color = MonetizationMuted, fontSize = 9.sp)
+                }
+                Text(monetizationMoney(it.gross, it.currency), color = MonetizationInk, fontSize = 23.sp, fontWeight = FontWeight.Bold)
+                HorizontalDivider(color = MonetizationLine)
+                SimpleRow("Creator share", "71% share snapshotted at event time", monetizationMoney(it.creatorShare, it.currency))
+                SimpleRow("LinkTube share", "29% platform share", monetizationMoney(it.platformShare, it.currency))
+                Text(it.paidEvents.toString() + " paid callbacks · Last 30 days creator share " + monetizationMoney(it.last30DaysCreatorShare, it.currency),
+                    color = MonetizationMuted, fontSize = 9.sp)
+            }
+        }
     }
-    Text("Estimated shared advertising by ad format", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+
+    StudioSectionHeading("Estimated shared advertising", "Network-based estimates are not payable balances.")
     AdFormatSummarySection(adSummary)
     Notice(
         "Estimates are not payable balances",
@@ -469,58 +511,51 @@ private fun EarningsPage(data: MonetizationData, adSummary: JsonObject?) {
 
 @Composable
 private fun RatesPage(adSummary: JsonObject?) {
-    Text("Rate details", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Daily AdMob reporting · separate rates by advertising format and country.", color = MonetizationMuted, fontSize = 11.sp)
+    StudioPageHeading("Rate details", "Daily AdMob network reporting, separated by format and country.")
     DynamicAdRateInfo(adSummary)
 }
+
 @Composable
 private fun PayoutsPage(data: MonetizationData) {
-    Text("Payouts", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Withdrawable funds are separate from estimated and reported ad values.", color = MonetizationMuted, fontSize = 11.sp)
-    Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF122B4D))
-    ) {
-        Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
-            Text("AVAILABLE TO WITHDRAW", color = Color.White.copy(alpha = 0.72f), fontSize = 9.sp, fontWeight = FontWeight.Bold)
-            Text("Not available yet", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.ExtraBold)
-            Text("Verified payout balance will appear after LinkTube's financial review and payout integration are active.", color = Color(0xFFC6D8F2), fontSize = 10.sp, lineHeight = 15.sp)
-        }
-    }
-    Notice(
-        "Payout setup is not open yet",
-        "No bank, wallet or tax details are collected here. Payment setup and withdrawals will be enabled after the secure provider and creator verification flow are connected.",
-        Tone.Info
-    )
-    Notice(
-        "Source currency, conversion and fees",
-        "AdMob earnings and the creator's 71% share are first recorded in the currency reported for LinkTube's AdMob publisher account. If a later creator payout uses another currency, the bank or payout provider may apply its actual exchange rate, currency-conversion fee, transfer fee or intermediary-bank charge. These costs are shown separately from the 71/29 revenue split using the actual payout confirmation. No exchange rate or fee is assumed in advance.",
-        Tone.Info
-    )
-    Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp),
-        colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-        border = BorderStroke(1.dp, MonetizationLine)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.CreditCard, null, tint = MonetizationBlue)
-                Spacer(Modifier.width(8.dp))
-                Text("Payment method", color = MonetizationInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-            }
-            Text("No payment method connected", color = MonetizationMuted, fontSize = 11.sp)
-            OutlinedButton(onClick = {}, enabled = false, modifier = Modifier.fillMaxWidth()) {
-                Text("Payment setup unavailable")
+    StudioPageHeading("Payouts", "Track completed payments and how currency conversion is applied.")
+    StudioSurfaceCard {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("PAYOUT STATUS", color = MonetizationMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+            Text("Payouts are not open yet", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+            Text("Withdrawable balance and payment setup will appear after LinkTube's payout provider, financial review and creator verification are active.",
+                color = MonetizationMuted, fontSize = 10.sp, lineHeight = 15.sp)
+            Surface(color = Color(0xFFF1F4F8), shape = RoundedCornerShape(6.dp)) {
+                Text("SETUP NOT AVAILABLE", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                    modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
             }
         }
     }
 
+    StudioSectionHeading("Currency and conversion", "The AdMob account currency is the original revenue currency.")
+    StudioSurfaceCard {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            SimpleRow("Revenue source", "AdMob network reporting currency", "Original")
+            SimpleRow("Creator revenue", "71% of eligible shared revenue", "71%")
+            SimpleRow("Conversion rate", "Actual rate from payout confirmation", "Not assumed")
+            SimpleRow("Additional fees", "Provider, transfer or intermediary bank fees", "Recorded")
+            HorizontalDivider(color = MonetizationLine)
+            Text(
+                "Any payout to a different currency can involve an exchange-rate spread, conversion fee, transfer charge or intermediary-bank fee. These costs are separate from LinkTube's 71/29 revenue split and are displayed only when actual payout data is recorded.",
+                color = MonetizationMuted, fontSize = 9.sp, lineHeight = 14.sp
+            )
+        }
+    }
+
     val paid = data.ledger.filter { it.type == "payout" && it.status == "paid" }
-    if (paid.isNotEmpty()) {
-        Text("Recorded payouts", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-        paid.forEach {
-            SimpleRow(it.description.ifBlank { "Creator payout" }, it.status, monetizationMoney(it.amount, it.currency))
-            PayoutConversionDetails(it)
+    StudioSectionHeading("Completed payouts", "Confirmed payment records only.")
+    if (paid.isEmpty()) {
+        StudioEmptyState("No completed payouts", "Completed payouts and actual conversion charges will appear here when payment processing is enabled.")
+    } else paid.forEach {
+        StudioSurfaceCard {
+            Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+                SimpleRow(it.description.ifBlank { "Creator payout" }, it.date.take(10) + " · " + it.status, monetizationMoney(it.amount, it.currency))
+                PayoutConversionDetails(it)
+            }
         }
     }
 }
@@ -533,60 +568,78 @@ private fun PayoutConversionDetails(entry: MonetizationLedger) {
         entry.conversionProvider != null
     if (!hasDetails) return
 
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFFF6F8FC)),
-        border = BorderStroke(1.dp, MonetizationLine)
-    ) {
-        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-            Text("ACTUAL PAYOUT CONVERSION", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-            if (entry.sourceCurrency != null || entry.payoutCurrency != null) {
-                SimpleRow(
-                    "Currency route",
-                    (entry.sourceCurrency ?: entry.currency) + " → " + (entry.payoutCurrency ?: entry.currency),
-                    entry.conversionProvider ?: "Recorded payout"
-                )
-            }
-            if (entry.fxRate != null && entry.sourceCurrency != null && entry.payoutCurrency != null) {
-                SimpleRow(
-                    "Applied exchange rate",
-                    "1 " + entry.sourceCurrency + " = " + String.format(Locale.US, "%.6f", entry.fxRate) + " " + entry.payoutCurrency,
-                    "Actual transaction rate"
-                )
-            }
-            if (entry.conversionFeeAmount != null) {
-                val feeCurrency = entry.conversionFeeCurrency ?: entry.payoutCurrency ?: entry.currency
-                SimpleRow("Conversion fee", "Provider-reported charge", monetizationMoney(entry.conversionFeeAmount, feeCurrency) + " " + feeCurrency)
-            } else if (entry.conversionFeeBps != null) {
-                SimpleRow("Conversion fee", "Recorded percentage", String.format(Locale.US, "%.2f%%", entry.conversionFeeBps / 100.0))
-            }
-            if (entry.convertedNetAmount != null) {
-                val netCurrency = entry.payoutCurrency ?: entry.currency
-                SimpleRow("Net after conversion", "After recorded conversion charges", monetizationMoney(entry.convertedNetAmount, netCurrency) + " " + netCurrency)
-            }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        HorizontalDivider(color = MonetizationLine)
+        Text("ACTUAL CONVERSION DETAILS", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+        if (entry.sourceCurrency != null || entry.payoutCurrency != null) {
+            SimpleRow(
+                "Currency route",
+                (entry.sourceCurrency ?: entry.currency) + " → " + (entry.payoutCurrency ?: entry.currency),
+                entry.conversionProvider ?: "Recorded payout"
+            )
+        }
+        if (entry.fxRate != null && entry.sourceCurrency != null && entry.payoutCurrency != null) {
+            SimpleRow(
+                "Applied exchange rate",
+                "1 " + entry.sourceCurrency + " = " + String.format(Locale.US, "%.6f", entry.fxRate) + " " + entry.payoutCurrency,
+                "Actual rate"
+            )
+        }
+        if (entry.conversionFeeAmount != null) {
+            val feeCurrency = entry.conversionFeeCurrency ?: entry.payoutCurrency ?: entry.currency
+            SimpleRow("Conversion fee", "Provider-reported charge", monetizationMoney(entry.conversionFeeAmount, feeCurrency))
+        } else if (entry.conversionFeeBps != null) {
+            SimpleRow("Conversion fee", "Recorded percentage", String.format(Locale.US, "%.2f%%", entry.conversionFeeBps / 100.0))
+        }
+        if (entry.convertedNetAmount != null) {
+            val netCurrency = entry.payoutCurrency ?: entry.currency
+            SimpleRow("Net after conversion", "After recorded conversion charges", monetizationMoney(entry.convertedNetAmount, netCurrency))
         }
     }
 }
 
 @Composable
 private fun HistoryPage(data: MonetizationData) {
-    Text("Earnings history", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Financial ledger entries and completed payout records.", color = MonetizationMuted, fontSize = 11.sp)
+    StudioPageHeading("History", "Your monetization ledger and completed payout records.")
     if (data.ledger.isEmpty()) {
-        EmptyCard("No ledger entries yet", "Verified revenue postings, approved adjustments and completed payouts will appear here when recorded.")
-    } else data.ledger.forEach {
-        SimpleRow(
-            it.description.ifBlank { it.type.replace('_', ' ').replaceFirstChar { ch -> ch.uppercase() } },
-            "${it.status.replace('_', ' ')} · ${it.date.take(10)}",
-            monetizationMoney(it.amount, it.currency)
-        )
-        PayoutConversionDetails(it)
+        StudioEmptyState("No earnings history yet", "Verified revenue postings, approved adjustments and completed payouts will appear here when recorded.")
+    } else {
+        StudioSurfaceCard {
+            Column(Modifier.fillMaxWidth()) {
+                data.ledger.forEachIndexed { index, entry ->
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 13.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                Text(
+                                    entry.description.ifBlank { entry.type.replace('_', ' ').replaceFirstChar { ch -> ch.uppercase() } },
+                                    color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
+                                )
+                                Text(
+                                    entry.status.replace('_', ' ') + " · " + entry.date.take(10) + " · " + entry.currency,
+                                    color = MonetizationMuted, fontSize = 8.sp
+                                )
+                            }
+                            Text(
+                                monetizationMoney(entry.amount, entry.currency),
+                                color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                            )
+                        }
+                        PayoutConversionDetails(entry)
+                    }
+                    if (index < data.ledger.lastIndex) HorizontalDivider(color = MonetizationLine)
+                }
+            }
+        }
     }
+
     if (data.actual.isNotEmpty()) {
-        Text("SDK-reported ad value", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+        StudioSectionHeading("Reported AdMob values", "SDK paid-event reports grouped by currency.")
         data.actual.forEach {
-            SimpleRow("Your reported ad share · ${it.currency}", "Last 30 days ${monetizationMoney(it.last30DaysCreatorShare, it.currency)}", monetizationMoney(it.creatorShare, it.currency))
+            SimpleRow(
+                "Creator share · " + it.currency,
+                "Last 30 days " + monetizationMoney(it.last30DaysCreatorShare, it.currency),
+                monetizationMoney(it.creatorShare, it.currency)
+            )
         }
     }
 }
@@ -609,59 +662,18 @@ private fun adFormatStyle(format: String): AdFormatStyle = when (format.lowercas
 }
 
 @Composable
-private fun AdFormatIcon(format: String, size: Int = 48) {
+private fun AdFormatIcon(format: String, size: Int = 38) {
     val style = adFormatStyle(format)
-    val shape = RoundedCornerShape(16.dp)
     Surface(
         modifier = Modifier.size(size.dp),
-        shape = shape,
-        color = style.colors.last(),
-        shadowElevation = 13.dp,
-        border = BorderStroke(
-            1.dp,
-            Brush.linearGradient(
-                listOf(Color.White.copy(alpha = 0.72f), Color.White.copy(alpha = 0.14f), Color.Black.copy(alpha = 0.22f))
-            )
-        )
+        shape = RoundedCornerShape(9.dp),
+        color = style.colors.first().copy(alpha = 0.16f)
     ) {
-        Box(
-            modifier = Modifier.fillMaxSize().background(
-                Brush.linearGradient(
-                    listOf(
-                        style.colors.first().copy(alpha = 0.98f),
-                        style.colors.first(),
-                        style.colors.last(),
-                        style.colors.last().copy(alpha = 0.98f)
-                    )
-                ),
-                shape
-            ),
-            contentAlignment = Alignment.Center
-        ) {
-            Box(
-                Modifier.fillMaxWidth(0.78f).height((size * 0.18f).dp)
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            listOf(Color.White.copy(alpha = 0.66f), Color.White.copy(alpha = 0.16f), Color.Transparent)
-                        ),
-                        RoundedCornerShape(bottomStart = 18.dp, bottomEnd = 18.dp)
-                    )
-            )
-            Box(
-                Modifier.fillMaxSize().background(
-                    Brush.radialGradient(
-                        listOf(Color.White.copy(alpha = 0.26f), Color.Transparent),
-                        center = androidx.compose.ui.geometry.Offset(size * 0.25f, size * 0.12f),
-                        radius = size * 1.15f
-                    ),
-                    shape
-                )
-            )
+        Box(contentAlignment = Alignment.Center) {
             Icon(
                 style.icon,
                 contentDescription = style.title,
-                tint = Color.White,
+                tint = style.colors.last(),
                 modifier = Modifier.size((size * 0.48f).dp)
             )
         }
@@ -675,8 +687,7 @@ private fun monetizationCurrencyLabel(code: String): String {
 
 @Composable
 private fun AdFormatEarningsPage(summary: JsonObject?) {
-    Text("Ad format earnings", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Each advertising format has its own network rate and calculation.", color = MonetizationMuted, fontSize = 11.sp)
+    StudioPageHeading("Ad formats", "Separate performance and revenue estimates for each advertising format.")
     val eligibility = summary?.str("eligibility_status") ?: "not_reviewed"
     val estimated = summary?.array("estimated_formats")?.mapNotNull { it as? JsonObject }.orEmpty()
     val reported = summary?.array("reported_paid_formats")?.mapNotNull { it as? JsonObject }.orEmpty()
@@ -684,7 +695,7 @@ private fun AdFormatEarningsPage(summary: JsonObject?) {
     if (eligibility != "eligible") {
         Notice(
             "Eligibility review required",
-            "Your ad-format performance can be tracked, but estimated creator earnings activate only after LinkTube approves your account.",
+            "Your ad-format reporting can be tracked. Estimated creator earnings activate only after LinkTube approves your account.",
             Tone.Info
         )
     }
@@ -694,35 +705,23 @@ private fun AdFormatEarningsPage(summary: JsonObject?) {
         val estimate = estimated.firstOrNull { it.str("ad_format") == format }
         val actuals = reported.filter { it.str("ad_format") == format }
         val style = adFormatStyle(format)
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(17.dp),
-            colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-            border = BorderStroke(1.dp, MonetizationLine)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        StudioSurfaceCard {
+            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
-                    AdFormatIcon(format, 46)
-                    Spacer(Modifier.width(11.dp))
+                    AdFormatIcon(format, 36)
+                    Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                        Text(style.title, color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                        Text(style.title, color = MonetizationInk, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
                         Text(
-                            if (style.activeInCurrentApp) "Integrated in current app build" else "Not confirmed as active in current app build",
-                            color = MonetizationMuted,
-                            fontSize = 9.sp
+                            if (style.activeInCurrentApp) "Integrated in current app" else "Not active in current app build",
+                            color = MonetizationMuted, fontSize = 8.sp
                         )
                     }
-                    if (style.activeInCurrentApp) {
-                        Surface(color = Color(0xFFE8F7F0), shape = RoundedCornerShape(20.dp)) {
-                            Text("In app", color = MonetizationGreen, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
-                        }
-                    } else {
-                        Surface(color = Color(0xFFF0F3F7), shape = RoundedCornerShape(20.dp)) {
-                            Text("Pending", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold,
-                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp))
-                        }
-                    }
+                    Text(
+                        if (style.activeInCurrentApp) "ACTIVE" else "PENDING",
+                        color = if (style.activeInCurrentApp) MonetizationGreen else MonetizationMuted,
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold
+                    )
                 }
                 HorizontalDivider(color = MonetizationLine)
                 if (estimate != null) {
@@ -731,26 +730,32 @@ private fun AdFormatEarningsPage(summary: JsonObject?) {
                     Text("ESTIMATED CREATOR SHARE · 7 DAYS", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                     Text(
                         creatorEstimate?.let { monetizationMoney(it, currency) } ?: "Waiting for eligibility",
-                        color = MonetizationGreen, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold
+                        color = MonetizationInk, fontSize = 21.sp, fontWeight = FontWeight.Bold
                     )
-                    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                        Column(Modifier.weight(1f)) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                             Text("NETWORK eCPM", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
                             Text(
                                 estimate.decimal("network_ecpm_7d")?.let { monetizationMoney(it, currency) } ?: "No report",
-                                color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                                color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold
                             )
                         }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("REPORT CURRENCY", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                            Text(monetizationCurrencyLabel(currency), color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        }
                     }
-                    Text("AdMob currency: " + monetizationCurrencyLabel(currency) + " · Report through " + estimate.str("latest_report_date").ifBlank { "not available" },
+                    Text("Report through " + estimate.str("latest_report_date").ifBlank { "not available" },
                         color = MonetizationMuted, fontSize = 8.sp)
                 } else {
-                    EmptyCard("Daily rate not available yet", "The format will appear here when AdMob supplies report data and LinkTube has attributed ad impressions.")
+                    Text("No network report available", color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                    Text("This format appears when AdMob supplies report data and LinkTube can attribute impressions to eligible content.",
+                        color = MonetizationMuted, fontSize = 9.sp, lineHeight = 14.sp)
                 }
                 actuals.forEach { actual ->
                     val currency = actual.str("currency_code").ifBlank { "USD" }
                     SimpleRow(
-                        "SDK-reported creator share · " + currency,
+                        "Reported creator share",
                         actual.long("paid_event_count_30d").toString() + " paid callbacks · last 30 days",
                         monetizationMoney(actual.decimal("creator_reported_30d") ?: 0.0, currency)
                     )
@@ -759,8 +764,8 @@ private fun AdFormatEarningsPage(summary: JsonObject?) {
         }
     }
     Notice(
-        "How the calculation works",
-        "For each format, LinkTube uses the seven-day weighted AdMob impression RPM (eCPM) multiplied by LinkTube-attributed ad impressions, then applies the 71/29 split. These figures are estimates until reconciled with AdMob's finalized reports.",
+        "How estimates are calculated",
+        "For each format, LinkTube uses the seven-day weighted AdMob impression RPM (eCPM) multiplied by LinkTube-attributed ad impressions, then applies the 71/29 split. Estimates are not payment balances and remain subject to AdMob reconciliation.",
         Tone.Info
     )
 }
@@ -769,41 +774,52 @@ private fun AdFormatEarningsPage(summary: JsonObject?) {
 private fun AdFormatSummarySection(summary: JsonObject?) {
     val rows = summary?.array("estimated_formats")?.mapNotNull { it as? JsonObject }.orEmpty()
     if (rows.isEmpty()) {
-        EmptyCard("Ad-format market data pending", "Daily AdMob reports and LinkTube-attributed ad impressions will populate format-by-format estimates here.")
+        StudioEmptyState("Ad-format data pending", "Daily AdMob reports and LinkTube-attributed ad impressions will populate the format estimates.")
         return
     }
-    Text("Estimated earnings by ad format", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-    rows.forEach { row ->
-        val format = row.str("ad_format")
-        val currency = row.str("currency_code").ifBlank { "USD" }
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            AdFormatIcon(format, 36)
-            Spacer(Modifier.width(9.dp))
-            Column(Modifier.weight(1f)) {
-                Text(adFormatStyle(format).title, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(monetizationCurrencyLabel(currency) + " · 7-day estimate", color = MonetizationMuted, fontSize = 8.sp)
+    StudioSurfaceCard {
+        Column(Modifier.fillMaxWidth()) {
+            rows.forEachIndexed { index, row ->
+                val format = row.str("ad_format")
+                val currency = row.str("currency_code").ifBlank { "USD" }
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    AdFormatIcon(format, 32)
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text(adFormatStyle(format).title, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                        Text(monetizationCurrencyLabel(currency) + " · 7-day estimate", color = MonetizationMuted, fontSize = 8.sp)
+                    }
+                    Text(
+                        row.decimal("estimated_creator_share_7d")?.let { monetizationMoney(it, currency) } ?: "—",
+                        color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+                if (index < rows.lastIndex) HorizontalDivider(color = MonetizationLine)
             }
-            Text(
-                row.decimal("estimated_creator_share_7d")?.let { monetizationMoney(it, currency) } ?: "—",
-                color = MonetizationGreen, fontSize = 11.sp, fontWeight = FontWeight.Bold
-            )
         }
     }
 }
 
 @Composable
 private fun DynamicAdRateInfo(summary: JsonObject?) {
-    Text("Daily network-driven rates", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     Text(
-        "The old fixed ₹10–₹50 per-view range has been retired. LinkTube now reads AdMob's report currency and calculates a separate weighted eCPM for every ad format and country.",
+        "LinkTube no longer uses the fixed ₹10–₹50 estimate. Daily AdMob reports calculate a separate weighted eCPM for each format and country.",
         color = MonetizationMuted, fontSize = 10.sp, lineHeight = 15.sp
     )
+    StudioSectionHeading("Current format estimates", "Weighted eCPM is shown in the AdMob reporting currency.")
     AdFormatSummarySection(summary)
-    Notice(
-        "Currency and conversion costs",
-        "The AdMob report currency is retained as the source currency. Any later payout conversion uses the payout provider's actual FX rate and separately recorded conversion charges; no assumed fee is deducted.",
-        Tone.Info
-    )
+    StudioSurfaceCard {
+        Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+            Text("CURRENCY CONVERSION", color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+            Text(
+                "The AdMob source currency stays unchanged in reporting. If a creator payout uses another currency, the actual provider exchange rate and conversion, transfer or intermediary-bank charges are recorded separately. No fixed fee or assumed exchange rate is applied.",
+                color = MonetizationMuted, fontSize = 9.sp, lineHeight = 14.sp
+            )
+        }
+    }
 }
 
 @Composable
@@ -927,15 +943,80 @@ private fun AdMarketAdminPage(data: JsonObject?) {
 }
 
 @Composable
+private fun StudioPageHeading(title: String, subtitle: String) {
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(title, color = MonetizationInk, fontSize = 21.sp, fontWeight = FontWeight.Bold)
+        Text(subtitle, color = MonetizationMuted, fontSize = 10.sp, lineHeight = 14.sp)
+    }
+}
+
+@Composable
+private fun StudioSectionHeading(title: String, subtitle: String? = null) {
+    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+        Text(title, color = MonetizationInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+        if (subtitle != null) Text(subtitle, color = MonetizationMuted, fontSize = 9.sp)
+    }
+}
+
+@Composable
+private fun StudioSurfaceCard(content: @Composable () -> Unit) {
+    Card(
+        Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, MonetizationLine),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
+        content()
+    }
+}
+
+@Composable
+private fun StudioEmptyState(title: String, message: String) {
+    StudioSurfaceCard {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 20.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Icon(Icons.Filled.Info, null, tint = MonetizationMuted, modifier = Modifier.size(22.dp))
+            Text(title, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+            Text(message, color = MonetizationMuted, fontSize = 9.sp, lineHeight = 14.sp)
+        }
+    }
+}
+
+@Composable
+private fun StudioRevenueSplitBar(creatorPercent: Int, platformPercent: Int) {
+    val creatorWeight = creatorPercent.coerceAtLeast(1).toFloat()
+    val platformWeight = platformPercent.coerceAtLeast(1).toFloat()
+    Row(
+        Modifier.fillMaxWidth().height(7.dp)
+            .background(Color(0xFFE8EDF4), RoundedCornerShape(8.dp))
+    ) {
+        Box(
+            Modifier.weight(creatorWeight).fillMaxSize()
+                .background(MonetizationBlue, RoundedCornerShape(topStart = 8.dp, bottomStart = 8.dp))
+        )
+        Box(
+            Modifier.weight(platformWeight).fillMaxSize()
+                .background(Color(0xFF9AA7B7), RoundedCornerShape(topEnd = 8.dp, bottomEnd = 8.dp))
+        )
+    }
+}
+
+@Composable
 private fun MetricCard(modifier: Modifier, label: String, value: String, icon: ImageVector) {
     Card(
-        modifier, shape = RoundedCornerShape(13.dp),
-        colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-        border = BorderStroke(1.dp, MonetizationLine)
+        modifier,
+        shape = RoundedCornerShape(11.dp),
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, MonetizationLine),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
-        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Icon(icon, null, tint = MonetizationBlue, modifier = Modifier.size(18.dp))
-            Text(value, color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(icon, null, tint = MonetizationMuted, modifier = Modifier.size(16.dp))
+            Text(value, color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold, maxLines = 1)
             Text(label, color = MonetizationMuted, fontSize = 9.sp, lineHeight = 12.sp)
         }
     }
@@ -943,25 +1024,23 @@ private fun MetricCard(modifier: Modifier, label: String, value: String, icon: I
 
 @Composable
 private fun SimpleRow(title: String, subtitle: String, value: String) {
-    Card(
-        Modifier.fillMaxWidth(), shape = RoundedCornerShape(12.dp),
-        colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-        border = BorderStroke(1.dp, MonetizationLine)
+    Row(
+        Modifier.fillMaxWidth().padding(vertical = 5.dp),
+        verticalAlignment = Alignment.CenterVertically
     ) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                Text(title, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                Text(subtitle, color = MonetizationMuted, fontSize = 9.sp)
-            }
-            Spacer(Modifier.width(8.dp))
-            Text(value, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            Text(title, color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+            Text(subtitle, color = MonetizationMuted, fontSize = 8.sp, lineHeight = 12.sp)
         }
+        Spacer(Modifier.width(8.dp))
+        Text(value, color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
     }
 }
 
+@Composable
+private fun EmptyCard(title: String, message: String) {
+    StudioEmptyState(title, message)
+}
 @Composable
 private fun EmptyCard(title: String, message: String) {
     Card(
