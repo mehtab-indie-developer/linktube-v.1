@@ -2533,28 +2533,58 @@ private fun LinkTubeMemesScreen(onUploadMeme: () -> Unit) {
         modifier = Modifier
             .fillMaxSize()
             .background(PageBackground)
-            .padding(18.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+            .padding(horizontal = 18.dp, vertical = 14.dp),
+        verticalArrangement = Arrangement.Top
     ) {
-        Text("😊", fontSize = 52.sp)
-        Spacer(Modifier.height(12.dp))
-        Text("Memes", color = LinkTubeAppTheme.text, fontSize = 24.sp, fontWeight = FontWeight.ExtraBold)
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "A vertical feed for creator-uploaded memes is being added here.",
-            color = LinkTubeAppTheme.mutedText,
-            fontSize = 13.sp,
-            textAlign = TextAlign.Center
-        )
-        Spacer(Modifier.height(18.dp))
-        Button(
-            onClick = onUploadMeme,
-            colors = ButtonDefaults.buttonColors(containerColor = LinkRed)
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
         ) {
-            Icon(Icons.Filled.Add, contentDescription = null)
-            Spacer(Modifier.width(6.dp))
-            Text("Upload Meme")
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    "Memes",
+                    color = LinkTubeAppTheme.text,
+                    fontSize = 24.sp,
+                    fontWeight = FontWeight.ExtraBold
+                )
+                Spacer(Modifier.height(3.dp))
+                Text(
+                    "Swipe through creator memes",
+                    color = LinkTubeAppTheme.mutedText,
+                    fontSize = 12.sp
+                )
+            }
+            Button(
+                onClick = onUploadMeme,
+                colors = ButtonDefaults.buttonColors(containerColor = LinkRed),
+                contentPadding = PaddingValues(horizontal = 14.dp, vertical = 10.dp)
+            ) {
+                Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(5.dp))
+                Text("Upload Meme", maxLines = 1, fontSize = 13.sp)
+            }
+        }
+
+        Spacer(Modifier.height(28.dp))
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text("😊", fontSize = 48.sp)
+            Text(
+                "Meme feed",
+                color = LinkTubeAppTheme.text,
+                fontSize = 18.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            Text(
+                "Creator-uploaded memes will appear here.",
+                color = LinkTubeAppTheme.mutedText,
+                fontSize = 13.sp,
+                textAlign = TextAlign.Center
+            )
         }
     }
 }
