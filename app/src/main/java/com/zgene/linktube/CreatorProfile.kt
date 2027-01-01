@@ -86,6 +86,7 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -120,6 +121,31 @@ private val UniverseNavy get() = LinkTubeAppTheme.background
 private val UniverseInk get() = LinkTubeAppTheme.text
 private val UniverseMuted get() = LinkTubeAppTheme.mutedText
 private val UniverseCanvas get() = LinkTubeAppTheme.background
+
+// Soft elevation and a moving diagonal sheen keep light profile surfaces from blending together.
+private fun Modifier.profileReflectivePanel(panelShape: Shape): Modifier =
+    graphicsLayer {
+        shadowElevation = if (LinkTubeAppTheme.isDark) 7.dp.toPx() else 11.dp.toPx()
+        shape = panelShape
+        clip = true
+    }.drawWithCache {
+        val sheen = if (LinkTubeAppTheme.isDark) 0.10f else 0.22f
+        val reflection = Brush.linearGradient(
+            colorStops = arrayOf(
+                0f to Color.Transparent,
+                0.36f to Color.White.copy(alpha = sheen),
+                0.46f to Color.White.copy(alpha = sheen * 0.35f),
+                0.58f to Color.Transparent,
+                1f to Color.Transparent
+            ),
+            start = Offset(0f, 0f),
+            end = Offset(size.width, size.height)
+        )
+        onDrawWithContent {
+            drawContent()
+            drawRect(reflection)
+        }
+    }
 
 internal fun UserInfo.metadataString(vararg keys: String): String? =
     keys.firstNotNullOfOrNull { key ->
@@ -1085,7 +1111,19 @@ internal fun LinkTubeCreatorUniverseScreen(
         )
     }
 
-    Column(Modifier.fillMaxSize().background(UniverseCanvas)) {
+    Column(
+        Modifier.fillMaxSize().background(
+            Brush.verticalGradient(
+                listOf(
+                    UniverseCanvas,
+                    LinkTubeAppTheme.selectedSurface.copy(
+                        alpha = if (LinkTubeAppTheme.isDark) 0.12f else 0.38f
+                    ),
+                    UniverseCanvas
+                )
+            )
+        )
+    ) {
         Column(
             Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 15.dp, vertical = 10.dp),
             verticalArrangement = Arrangement.spacedBy(13.dp)
@@ -1199,7 +1237,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
                 if (isOwnProfile) {
                     Surface(
-                        modifier = Modifier.size(40.dp).clickable(onClick = onEditProfile),
+                        modifier = Modifier.size(40.dp).profileReflectivePanel(CircleShape).clickable(onClick = onEditProfile),
                         shape = CircleShape,
                         color = LinkTubeAppTheme.surfaceElevated,
                         border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
@@ -1214,13 +1252,15 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                 }
-                LinkTubeSubscribePill(
-                    isSubscribed = isSubscribed,
-                    busy = subscriptionBusy,
-                    onClick = onToggleSubscription
-                )
+                if (!isOwnProfile) {
+                    LinkTubeSubscribePill(
+                        isSubscribed = isSubscribed,
+                        busy = subscriptionBusy,
+                        onClick = onToggleSubscription
+                    )
+                }
                 Surface(
-                    modifier = Modifier.size(44.dp).clickable(onClick = onShareProfile),
+                    modifier = Modifier.size(44.dp).profileReflectivePanel(CircleShape).clickable(onClick = onShareProfile),
                     shape = CircleShape,
                     color = LinkTubeAppTheme.surfaceElevated,
                     border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
@@ -1241,7 +1281,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         shape = RoundedCornerShape(10.dp),
                         color = if (selected) UniverseBlue else LinkTubeAppTheme.surfaceElevated,
                         border = BorderStroke(1.dp, if (selected) UniverseBlue else LinkTubeAppTheme.outline),
-                        modifier = Modifier.clickable { selectedSection = tab }
+                        modifier = Modifier.profileReflectivePanel(RoundedCornerShape(10.dp)).clickable { selectedSection = tab }
                     ) {
                         Row(
                             modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
@@ -1432,7 +1472,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 "About" -> {
                     ProfileLightSectionHeading("About")
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().profileReflectivePanel(RoundedCornerShape(13.dp)),
                         color = LinkTubeAppTheme.surfaceElevated,
                         shape = RoundedCornerShape(13.dp),
                         border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
@@ -1449,7 +1489,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                     Surface(
-                        modifier = Modifier.fillMaxWidth(),
+                        modifier = Modifier.fillMaxWidth().profileReflectivePanel(RoundedCornerShape(13.dp)),
                         color = LinkTubeAppTheme.surfaceElevated,
                         shape = RoundedCornerShape(13.dp),
                         border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
@@ -1496,7 +1536,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         ProfileLightSectionHeading("Links")
                         visibleLinks.forEach { link ->
                             Surface(
-                                modifier = Modifier.fillMaxWidth().clickable { onOpenProduct(link.url) },
+                                modifier = Modifier.fillMaxWidth().profileReflectivePanel(RoundedCornerShape(12.dp)).clickable { onOpenProduct(link.url) },
                                 color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(12.dp),
                                 border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
                             ) {
@@ -1512,7 +1552,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                 else -> {
                     if (profile.bio.isNotBlank()) {
                         Surface(
-                            modifier = Modifier.fillMaxWidth(),
+                            modifier = Modifier.fillMaxWidth().profileReflectivePanel(RoundedCornerShape(16.dp)),
                             color = LinkTubeAppTheme.surfaceElevated,
                             shape = RoundedCornerShape(16.dp),
                             border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
@@ -1544,7 +1584,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                                     else -> module.moduleKey.replaceFirstChar { it.uppercase() }
                                 }
                                 Surface(
-                                    modifier = Modifier.weight(1f).clickable {
+                                    modifier = Modifier.weight(1f).profileReflectivePanel(RoundedCornerShape(12.dp)).clickable {
                                         selectedSection = when (module.moduleKey) {
                                             "videos" -> "Videos"
                                             "shots" -> "Shorts"
@@ -1715,7 +1755,7 @@ private fun ProfileShortGridCard(
 @Composable
 private fun ProfileMemeCard(meme: LinkTubeMeme, modifier: Modifier = Modifier) {
     Card(
-        modifier = modifier.fillMaxWidth(),
+        modifier = modifier.fillMaxWidth().profileReflectivePanel(RoundedCornerShape(13.dp)),
         shape = RoundedCornerShape(13.dp),
         colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
         border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
@@ -2078,13 +2118,22 @@ private fun ProfileBannerFallbackArtwork(
 
 @Composable
 private fun ProfileLightSectionHeading(title: String) {
-    Text(title, color = UniverseInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Box(
+            Modifier.width(3.dp).height(16.dp).clip(CircleShape)
+                .background(Brush.verticalGradient(listOf(UniverseRed, UniverseBlue)))
+        )
+        Text(title, color = UniverseInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    }
 }
 
 @Composable
 private fun ProfileLightEmptyCard(message: String) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().profileReflectivePanel(RoundedCornerShape(12.dp)),
         color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
@@ -2095,7 +2144,7 @@ private fun ProfileLightEmptyCard(message: String) {
 @Composable
 private fun ProfileLightInfoCard(label: String, value: String) {
     Surface(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier.fillMaxWidth().profileReflectivePanel(RoundedCornerShape(12.dp)),
         color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(12.dp),
         border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
     ) {
