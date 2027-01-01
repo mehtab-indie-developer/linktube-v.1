@@ -1949,6 +1949,21 @@ private fun LinkTubeRoot() {
                                 }
                                 context.startActivity(Intent.createChooser(shareIntent, "Share profile"))
                             },
+                            onCreatorClick = openPublicCreatorProfile,
+                            onShareVideo = { creatorVideo ->
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = "text/plain"
+                                    putExtra(
+                                        Intent.EXTRA_TEXT,
+                                        "${cleanLinkTubeContentTitle(creatorVideo.title)} — ${creatorVideo.contentUrl ?: "LinkTube"}"
+                                    )
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                            },
+                            onToggleWatchLater = { creatorVideo ->
+                                toggleWatchLater(creatorVideo.toSavedContent())
+                            },
+                            savedWatchLaterContentCodes = savedWatchLater.map { it.contentCode }.toSet(),
                             isOwnProfile = false,
                             isSubscribed = subscribedCreators.contains(creatorId),
                             subscriptionBusy = subscriptionActionCreatorId == creatorId,
@@ -5317,7 +5332,6 @@ private fun LinkTubeHistoryScreen(
 }
 
 @Composable
-@Composable
 private fun LinkTubeSearchScreen(
     query: String,
     onQueryChange: (String) -> Unit,
@@ -5455,7 +5469,6 @@ private fun LinkTubeSearchScreen(
     }
 }
 
-@Composable
 @Composable
 private fun LinkTubeNavigation(selected: String, onSelected: (String) -> Unit) {
     val items = listOf(
@@ -6081,7 +6094,7 @@ private fun SaveToPlaylistDialog(
                                 )
                             }
                             if (alreadyInPlaylist) {
-                                Icon(Icons.Filled.CheckCircle, contentDescription = "Already in playlist", tint = Color(0xFF15996A), modifier = Modifier.size(18.dp))
+                                Text("✓", color = Color(0xFF15996A), fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
