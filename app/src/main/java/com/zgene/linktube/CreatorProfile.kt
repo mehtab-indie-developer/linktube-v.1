@@ -67,6 +67,7 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -1038,6 +1039,8 @@ internal fun LinkTubeCreatorUniverseScreen(
             shopPreviewError = null
             try {
                 shopProductPreviews = LinkTubeShopCatalogStore.fetchPreviews(
+                    client,
+                    profile.id,
                     visibleProducts.map { it.affiliateUrl }
                 )
             } catch (error: Exception) {
@@ -2315,6 +2318,13 @@ internal fun LinkTubeShopEditorScreen(
     var previewing by remember(userId) { mutableStateOf(false) }
     var saving by remember(userId) { mutableStateOf(false) }
     var error by remember(userId) { mutableStateOf<String?>(null) }
+    var showMarketplaceApiSettings by remember(userId) { mutableStateOf(false) }
+    var amazonClientId by remember(userId) { mutableStateOf("") }
+    var amazonClientSecret by remember(userId) { mutableStateOf("") }
+    var flipkartAffiliateId by remember(userId) { mutableStateOf("") }
+    var flipkartAffiliateToken by remember(userId) { mutableStateOf("") }
+    var savingApiCredentials by remember(userId) { mutableStateOf(false) }
+    var apiCredentialsMessage by remember(userId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
     val remaining = (10 - existingProductCount).coerceAtLeast(0)
 
@@ -2365,7 +2375,7 @@ internal fun LinkTubeShopEditorScreen(
                 }
             }
 
-            UniverseFormSection("01", "Paste your affiliate link", "LinkTube fetches product details from the marketplace API") {
+            UniverseFormSection("01", "Paste your affiliate link", "LinkTube saves your link only. Product details are fetched using your own API access, when connected.") {
                 PremiumProfileField(
                     "AMAZON INDIA OR FLIPKART AFFILIATE URL",
                     affiliateUrl,
@@ -2394,8 +2404,131 @@ internal fun LinkTubeShopEditorScreen(
             UniverseEmptyCard(
                 "shop",
                 "No manual product details or image uploads",
-                "The official affiliate API supplies the product title, image and current price. LinkTube saves only your affiliate URL."
+                "LinkTube stores only your affiliate URL. Product title, image and price are fetched live only when your own marketplace API access is connected."
             )
+
+            Surface(
+                color = LinkTubeAppTheme.surfaceElevated,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+            ) {
+                Column(
+                    Modifier.fillMaxWidth().padding(12.dp),
+                    verticalArrangement = Arrangement.spacedBy(9.dp)
+                ) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable { showMarketplaceApiSettings = !showMarketplaceApiSettings },
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                            Text("My marketplace API access (optional)", color = UniverseInk, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                            Text("Connect your own Amazon or Flipkart API account", color = UniverseMuted, fontSize = 10.sp)
+                        }
+                        Text(if (showMarketplaceApiSettings) "−" else "+", color = UniverseBlue, fontSize = 22.sp, fontWeight = FontWeight.Bold)
+                    }
+
+                    if (showMarketplaceApiSettings) {
+                        Text(
+                            "Use credentials from your own approved affiliate account. They are encrypted in Supabase Vault, are not visible to other creators and are never stored with your product links. You can still save affiliate URLs without connecting an API.",
+                            color = UniverseMuted,
+                            fontSize = 10.sp,
+                            lineHeight = 15.sp
+                        )
+                        Text("AMAZON INDIA CREATORS API", color = UniverseBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        OutlinedTextField(
+                            value = amazonClientId,
+                            onValueChange = { amazonClientId = it; apiCredentialsMessage = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Your Amazon Client ID") }
+                        )
+                        OutlinedTextField(
+                            value = amazonClientSecret,
+                            onValueChange = { amazonClientSecret = it; apiCredentialsMessage = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            label = { Text("Your Amazon Client Secret") }
+                        )
+                        Text("FLIPKART AFFILIATE API", color = UniverseBlue, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold)
+                        OutlinedTextField(
+                            value = flipkartAffiliateId,
+                            onValueChange = { flipkartAffiliateId = it; apiCredentialsMessage = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            label = { Text("Your Flipkart Affiliate ID") }
+                        )
+                        OutlinedTextField(
+                            value = flipkartAffiliateToken,
+                            onValueChange = { flipkartAffiliateToken = it; apiCredentialsMessage = null },
+                            modifier = Modifier.fillMaxWidth(),
+                            singleLine = true,
+                            visualTransformation = PasswordVisualTransformation(),
+                            label = { Text("Your Flipkart API Token") }
+                        )
+                        Text(
+                            "Enter both fields for a provider. Leave a provider blank if you do not use it. Saving another provider does not erase credentials already connected.",
+                            color = UniverseMuted,
+                            fontSize = 9.sp,
+                            lineHeight = 13.sp
+                        )
+                        Button(
+                            onClick = {
+                                val amazonAny = amazonClientId.isNotBlank() || amazonClientSecret.isNotBlank()
+                                val flipkartAny = flipkartAffiliateId.isNotBlank() || flipkartAffiliateToken.isNotBlank()
+                                when {
+                                    amazonAny && (amazonClientId.isBlank() || amazonClientSecret.isBlank()) ->
+                                        apiCredentialsMessage = "Enter both your Amazon Client ID and Client Secret."
+                                    flipkartAny && (flipkartAffiliateId.isBlank() || flipkartAffiliateToken.isBlank()) ->
+                                        apiCredentialsMessage = "Enter both your Flipkart Affiliate ID and API Token."
+                                    !amazonAny && !flipkartAny ->
+                                        apiCredentialsMessage = "Enter credentials for at least one marketplace."
+                                    else -> {
+                                        savingApiCredentials = true
+                                        apiCredentialsMessage = null
+                                        scope.launch {
+                                            try {
+                                                LinkTubeShopCatalogStore.saveApiCredentials(
+                                                    client,
+                                                    amazonClientId,
+                                                    amazonClientSecret,
+                                                    flipkartAffiliateId,
+                                                    flipkartAffiliateToken
+                                                )
+                                                amazonClientId = ""
+                                                amazonClientSecret = ""
+                                                flipkartAffiliateId = ""
+                                                flipkartAffiliateToken = ""
+                                                apiCredentialsMessage = "Your marketplace API access is saved securely for your account."
+                                            } catch (e: Exception) {
+                                                apiCredentialsMessage = e.message?.take(220)
+                                                    ?: "Could not save your marketplace API access."
+                                            } finally {
+                                                savingApiCredentials = false
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            enabled = !savingApiCredentials,
+                            modifier = Modifier.fillMaxWidth().height(46.dp),
+                            shape = RoundedCornerShape(11.dp),
+                            colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)
+                        ) {
+                            if (savingApiCredentials) {
+                                CircularProgressIndicator(Modifier.size(17.dp), color = Color.White, strokeWidth = 2.dp)
+                                Spacer(Modifier.width(8.dp))
+                                Text("Saving securely…", fontWeight = FontWeight.Bold)
+                            } else {
+                                Text("Save my API access securely", fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                        if (!apiCredentialsMessage.isNullOrBlank()) {
+                            Text(apiCredentialsMessage.orEmpty(), color = if (apiCredentialsMessage!!.startsWith("Your marketplace")) Color(0xFF15976E) else Color(0xFFE07183), fontSize = 10.sp)
+                        }
+                    }
+                }
+            }
 
             Button(
                 onClick = {
@@ -2410,7 +2543,7 @@ internal fun LinkTubeShopEditorScreen(
                             error = null
                             scope.launch {
                                 try {
-                                    preview = LinkTubeShopCatalogStore.preview(normalized)
+                                    preview = LinkTubeShopCatalogStore.preview(client, userId, normalized)
                                 } catch (e: Exception) {
                                     error = e.message?.take(240)
                                         ?: "The marketplace API could not verify this affiliate link."
@@ -2464,13 +2597,16 @@ internal fun LinkTubeShopEditorScreen(
                             }
                             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                                 Text(item.provider, color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
-                                Text(item.title.orEmpty(), color = UniverseInk, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                Text(item.title?.takeIf { it.isNotBlank() } ?: "Product details unavailable", color = UniverseInk, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
                                 if (!item.brand.isNullOrBlank()) Text(item.brand.orEmpty(), color = UniverseMuted, fontSize = 10.sp)
                                 if (!item.price.isNullOrBlank()) Text(item.price.orEmpty(), color = UniverseInk, fontSize = 17.sp, fontWeight = FontWeight.Black)
                             }
                         }
                         if (!item.description.isNullOrBlank()) {
                             Text(item.description.orEmpty(), color = UniverseMuted, fontSize = 10.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        if (!item.error.isNullOrBlank()) {
+                            Text(item.error.orEmpty(), color = Color(0xFFE07183), fontSize = 9.sp, lineHeight = 13.sp)
                         }
                         Text("Product data is live and is not saved in LinkTube.", color = UniverseMuted, fontSize = 9.sp)
                     }
@@ -2486,23 +2622,33 @@ internal fun LinkTubeShopEditorScreen(
             Button(
                 onClick = {
                     val normalized = normalizedAffiliateUrl()
-                    saving = true
-                    error = null
-                    scope.launch {
-                        try {
-                            LinkTubeProfileStore.addShopProduct(client, userId, normalized)
-                            onSaved()
-                        } catch (e: Exception) {
-                            error = e.message?.take(240) ?: "Could not add this affiliate link."
-                        } finally {
-                            saving = false
+                    val parsed = runCatching { URI(normalized) }.getOrNull()
+                    when {
+                        remaining <= 0 -> error = "Your Shop already has 10 products."
+                        parsed?.scheme != "https" || parsed.host.isNullOrBlank() ->
+                            error = "Enter a valid HTTPS affiliate product URL."
+                        detectedMerchant == null ->
+                            error = "Only Amazon India and Flipkart affiliate links are supported right now."
+                        else -> {
+                            saving = true
+                            error = null
+                            scope.launch {
+                                try {
+                                    LinkTubeProfileStore.addShopProduct(client, userId, normalized)
+                                    onSaved()
+                                } catch (e: Exception) {
+                                    error = e.message?.take(240) ?: "Could not add this affiliate link."
+                                } finally {
+                                    saving = false
+                                }
+                            }
                         }
                     }
                 },
-                enabled = !saving && !previewing && preview != null && remaining > 0,
+                enabled = !saving && !previewing && remaining > 0 && affiliateUrl.isNotBlank(),
                 modifier = Modifier.fillMaxWidth().height(54.dp),
                 shape = RoundedCornerShape(15.dp),
-                colors = ButtonDefaults.buttonColors(containerColor = if (preview == null) UniverseMuted else UniverseBlue)
+                colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)
             ) {
                 if (saving) {
                     CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
