@@ -2016,9 +2016,12 @@ private fun LinkTubeRoot() {
 
                         when (activeTab) {
                             "Memes" -> LinkTubeMemesScreen(
-                            viewerId = signedInUser?.id,
-                            viewerAvatarUrl = signedInProfileAvatarUrl
-                        )
+                                viewerId = signedInUser?.id,
+                                viewerAvatarUrl = signedInProfileAvatarUrl,
+                                subscribedCreatorIds = subscribedCreators.toSet(),
+                                subscriptionBusyCreatorId = subscriptionActionCreatorId,
+                                onToggleSubscribe = toggleCreatorSubscription
+                            )
                             "LinkTube Games" -> LinkTubeGamesScreen(
                                 onBackToHome = { activeTab = "Home" },
                                 onOpenPass = { activeTab = "LinkTube Pass" }
@@ -2756,7 +2759,13 @@ private fun HomeTopNavigationChip(
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
-private fun LinkTubeMemesScreen(viewerId: String?, viewerAvatarUrl: String?) {
+private fun LinkTubeMemesScreen(
+    viewerId: String?,
+    viewerAvatarUrl: String?,
+    subscribedCreatorIds: Set<String>,
+    subscriptionBusyCreatorId: String?,
+    onToggleSubscribe: (String) -> Unit
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var memes by remember { mutableStateOf<List<LinkTubeMemeFeedItem>>(emptyList()) }
@@ -2958,13 +2967,13 @@ private fun LinkTubeMemesScreen(viewerId: String?, viewerAvatarUrl: String?) {
                             Box(
                                 modifier = Modifier.fillMaxSize()
                                     .clip(RoundedCornerShape(16.dp))
-                                    .background(Color.Black)
+                                    .background(Color(0xFF0B1220))
                             ) {
                                 AsyncImage(
                                     model = meme.imageUrl,
                                     contentDescription = meme.title,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Crop
+                                    contentScale = ContentScale.Fit
                                 )
                                 Row(
                                     modifier = Modifier.align(Alignment.TopStart)
@@ -2999,7 +3008,10 @@ private fun LinkTubeMemesScreen(viewerId: String?, viewerAvatarUrl: String?) {
                                         }
                                     }
                                     Spacer(Modifier.width(9.dp))
-                                    Column(verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(1.dp)
+                                    ) {
                                         Text(
                                             meme.creatorName,
                                             color = Color.White,
@@ -3011,6 +3023,15 @@ private fun LinkTubeMemesScreen(viewerId: String?, viewerAvatarUrl: String?) {
                                             "Original meme · " + meme.createdAt.take(10),
                                             color = Color.White.copy(alpha = 0.82f),
                                             fontSize = 9.sp
+                                        )
+                                    }
+                                    if (meme.creatorId.isNotBlank() && meme.creatorId != viewerId) {
+                                        Spacer(Modifier.width(8.dp))
+                                        LinkTubeSubscribePill(
+                                            isSubscribed = meme.creatorId in subscribedCreatorIds,
+                                            busy = subscriptionBusyCreatorId == meme.creatorId,
+                                            onClick = { onToggleSubscribe(meme.creatorId) },
+                                            compact = true
                                         )
                                     }
                                 }
