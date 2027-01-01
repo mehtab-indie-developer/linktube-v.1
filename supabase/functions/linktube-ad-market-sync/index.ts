@@ -155,6 +155,7 @@ Deno.serve(async (request) => {
 
   const values = config as Record<string, unknown>;
   const publisherId = String(values.publisher_id ?? "").trim();
+  const appId = String(values.app_id ?? "").trim();
   const clientId = String(values.client_id ?? "").trim();
   const clientSecret = String(values.client_secret ?? "").trim();
   const refreshToken = String(values.refresh_token ?? "").trim();
@@ -165,6 +166,7 @@ Deno.serve(async (request) => {
       status: "running",
       started_at: new Date().toISOString(),
       publisher_id: publisherId || null,
+      app_id: appId || null,
     })
     .select("id")
     .single();
@@ -180,6 +182,12 @@ Deno.serve(async (request) => {
       .update({ ...runValues, finished_at: new Date().toISOString() })
       .eq("id", runId);
   };
+
+  if (!appId || !/^ca-app-pub-[0-9]+~[0-9]+$/.test(appId)) {
+    const message = "The LinkTube AdMob App ID is missing or invalid. Add the production App ID (ca-app-pub-...~...) to Supabase Vault so reports cannot include other apps in the publisher account.";
+    await finishRun({ status: "configuration_required", error_message: message });
+    return jsonResponse(424, { status: "configuration_required", message });
+  }
 
   if (!clientId || !clientSecret || !refreshToken) {
     const message = "AdMob OAuth is not configured. Add the OAuth client ID, OAuth client secret and refresh token to Supabase Vault before the first successful report sync.";
@@ -231,7 +239,11 @@ Deno.serve(async (request) => {
             startDate: apiDate(reportStartDate),
             endDate: apiDate(reportEndDate),
           },
-          dimensions: ["DATE", "FORMAT", "COUNTRY"],
+          dimensions: ["DATE", "APP", "FORMAT", "COUNTRY"],
+          dimensionFilters: [{
+            dimension: "APP",
+            matchesAny: { values: [{ value: appId }] },
+          }],
           metrics: [
             "ESTIMATED_EARNINGS",
             "IMPRESSIONS",
@@ -242,7 +254,6 @@ Deno.serve(async (request) => {
             "SHOW_RATE",
           ],
           maxReportRows: 100000,
-          timeZone: reportingTimeZone,
         },
       }),
     });
@@ -264,9 +275,10 @@ Deno.serve(async (request) => {
       const dimensions = (row.dimensionValues ?? {}) as Record<string, unknown>;
       const metrics = (row.metricValues ?? {}) as Record<string, unknown>;
       const dateValue = String((dimensions.DATE as Record<string, unknown> | undefined)?.value ?? "");
+      const appValue = String((dimensions.APP as Record<string, unknown> | undefined)?.value ?? "");
       const formatValue = String((dimensions.FORMAT as Record<string, unknown> | undefined)?.value ?? "");
       const countryValue = String((dimensions.COUNTRY as Record<string, unknown> | undefined)?.value ?? "ZZ").toUpperCase();
-      if (!/^\d{8}$/.test(dateValue)) continue;
+      if (!/^\d{8}$/.test(dateValue) || appValue !== appId) continue;
 
       const reportDate = dateValue.slice(0, 4) + "-" + dateValue.slice(4, 6) + "-" + dateValue.slice(6, 8);
       const metric = (name: string) => metrics[name] as Record<string, unknown> | undefined;
