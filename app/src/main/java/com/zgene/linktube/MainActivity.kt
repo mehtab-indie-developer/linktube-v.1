@@ -538,6 +538,9 @@ private fun LinkTubeRoot() {
     val playlistPrefs = remember {
         context.getSharedPreferences("linktube_playlists", Context.MODE_PRIVATE)
     }
+    val historyPrefs = remember {
+        context.getSharedPreferences("linktube_watch_history", Context.MODE_PRIVATE)
+    }
     val playlists = remember {
         mutableStateListOf<DemoPlaylist>().apply {
             val stored = runCatching {
@@ -670,10 +673,42 @@ private fun LinkTubeRoot() {
     var playlistQueueIds by remember { mutableStateOf<List<Int>>(emptyList()) }
     var playlistQueueIndex by remember { mutableStateOf(-1) }
     var selectedShortIndex by remember { mutableStateOf(0) }
+    var watchHistoryCodes by remember(historyPrefs) {
+        mutableStateOf(
+            runCatching {
+                val saved = JSONArray(historyPrefs.getString("content_codes", "[]") ?: "[]")
+                (0 until saved.length()).mapNotNull { index ->
+                    saved.optString(index).takeIf { it.isNotBlank() }
+                }
+            }.getOrDefault(emptyList())
+        )
+    }
+    val recordWatchHistory: (String) -> Unit = { contentCode ->
+        if (contentCode.isNotBlank()) {
+            val updated = (listOf(contentCode) + watchHistoryCodes).distinct().take(100)
+            watchHistoryCodes = updated
+            val saved = JSONArray().apply { updated.forEach { put(it) } }
+            historyPrefs.edit().putString("content_codes", saved.toString()).apply()
+        }
+    }
+    val historyVideos = remember(watchHistoryCodes, homeVideoItems) {
+        watchHistoryCodes.mapNotNull { code ->
+            homeVideoItems.firstOrNull { it.contentCode == code }
+        }
+    }
     var pendingShortContentCode by remember { mutableStateOf<String?>(null) }
     var pendingVideoContentCode by remember { mutableStateOf<String?>(null) }
     var watchReturnTab by remember { mutableStateOf("Home") }
     var shortsReturnTab by remember { mutableStateOf("Home") }
+
+    LaunchedEffect(activeTab, selectedWatchVideo?.contentCode, selectedShortIndex, shortFeedItems) {
+        val currentlyViewedCode = when (activeTab) {
+            "Watch" -> selectedWatchVideo?.contentCode
+            "Shorts" -> shortFeedItems.getOrNull(selectedShortIndex)?.contentCode
+            else -> null
+        }
+        currentlyViewedCode?.let(recordWatchHistory)
+    }
 
     LaunchedEffect(shortFeedItems, pendingShortContentCode) {
         val code = pendingShortContentCode ?: return@LaunchedEffect
@@ -716,6 +751,7 @@ private fun LinkTubeRoot() {
         shortFeedItems.filter { it.isLiked }.map { it.contentCode }.toSet()
     }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
+    var libraryExpanded by remember { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
 
     val savePlaylists: () -> Unit = {
@@ -1379,7 +1415,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Memes" || activeTab == "Downloads") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "History" || activeTab == "Your Videos" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Memes" || activeTab == "Downloads") {
         when {
             browserPlatform != null -> {
                 browserPlatform = null
@@ -1402,6 +1438,8 @@ private fun LinkTubeRoot() {
                 activeTab = watchReturnTab
             }
             activeTab == "Shorts" -> activeTab = shortsReturnTab
+            activeTab == "History" -> activeTab = "Home"
+            activeTab == "Your Videos" -> activeTab = "Home"
             activeTab == "Playlists" -> activeTab = "Home"
             activeTab == "Monetization" -> activeTab = "Home"
             activeTab == "LinkTube Pass" -> activeTab = "Home"
@@ -1429,57 +1467,91 @@ private fun LinkTubeRoot() {
                             modifier = Modifier.width(154.dp).height(48.dp).padding(start = 8.dp, top = 8.dp, bottom = 8.dp)
                         )
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
-                        listOf("Home", "Trending", "Shorts", "Subscriptions", "History", "Your Videos", "Watch Later", "Playlists", "Downloads", "Music", "Gaming", "LinkTube Games", "Movies", "Sports", "Education", "Technology", "Reviews", "More", "Profile", "Monetization", "LinkTube Pass", "Platforms", "Settings").forEach { destination ->
+                        val primaryDestinations = listOf(
+                            "Home", "Shorts", "Memes", "Subscriptions", "Library", "Downloads",
+                            "Create", "LinkTube Games", "Profile", "Monetization", "LinkTube Pass", "Settings"
+                        )
+                        val libraryDestinations = listOf("History", "Your Videos", "Watch Later", "Playlists")
+                        primaryDestinations.forEach { destination ->
+                            val destinationIcon = when (destination) {
+                                "Home" -> Icons.Filled.Home
+                                "Shorts" -> Icons.Filled.PlayArrow
+                                "Memes" -> Icons.Filled.EmojiEvents
+                                "Subscriptions" -> Icons.Filled.Subscriptions
+                                "Library" -> Icons.Filled.VideoLibrary
+                                "Downloads" -> Icons.Filled.Download
+                                "Create" -> Icons.Filled.Add
+                                "LinkTube Games" -> Icons.Filled.SportsEsports
+                                "Profile" -> Icons.Filled.AccountCircle
+                                "Monetization" -> Icons.Filled.AccountBalanceWallet
+                                "LinkTube Pass" -> Icons.Filled.Star
+                                else -> Icons.Filled.Settings
+                            }
+                            val libraryIsActive = destination == "Library" && activeTab in libraryDestinations
                             NavigationDrawerItem(
-                                label = { Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium) },
-                                selected = activeTab == destination,
-                                onClick = {
-                                    if (destination == "Platforms") {
-                                        browserStartUrl = "https://www.google.com"
-                                        activeTab = "Open Web"
-                                    } else if (destination == "Profile") {
-                                        openProfile()
+                                label = {
+                                    if (destination == "Library") {
+                                        Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                                            Text(destination, fontWeight = if (libraryIsActive) FontWeight.Bold else FontWeight.Medium)
+                                            Spacer(Modifier.weight(1f))
+                                            Text(if (libraryExpanded) "⌃" else "⌄", color = Muted, fontSize = 17.sp)
+                                        }
                                     } else {
-                                        activeTab = destination
+                                        Text(destination, fontWeight = if (activeTab == destination) FontWeight.Bold else FontWeight.Medium)
                                     }
-                                    
-                                    scope.launch { drawerState.close() }
+                                },
+                                selected = activeTab == destination || libraryIsActive,
+                                onClick = {
+                                    if (destination == "Library") {
+                                        libraryExpanded = !libraryExpanded
+                                    } else {
+                                        if (destination == "Profile") openProfile() else activeTab = destination
+                                        scope.launch { drawerState.close() }
+                                    }
                                 },
                                 modifier = Modifier.padding(vertical = 2.dp),
                                 icon = {
-                                    val destinationIcon = when (destination) {
-                                        "Home" -> Icons.Filled.Home
-                                        "Trending" -> Icons.Filled.TrendingUp
-                                        "Shorts" -> Icons.Filled.PlayArrow
-                                        "Subscriptions" -> Icons.Filled.Subscriptions
-                                        "History" -> Icons.Filled.History
-                                        "Your Videos" -> Icons.Filled.VideoLibrary
-                                        "Watch Later" -> Icons.Filled.AccessTime
-                                        "Playlists" -> Icons.Filled.VideoLibrary
-                                        "Downloads" -> Icons.Filled.Download
-                                        "Music" -> Icons.Filled.MusicNote
-                                        "Gaming" -> Icons.Filled.SportsEsports
-                                        "LinkTube Games" -> Icons.Filled.SportsEsports
-                                        "Movies" -> Icons.Filled.Movie
-                                        "Sports" -> Icons.Filled.EmojiEvents
-                                        "Education" -> Icons.Filled.School
-                                        "Technology" -> Icons.Filled.Computer
-                                        "Reviews" -> Icons.Filled.Star
-                                        "Profile" -> Icons.Filled.AccountCircle
-                                        "Monetization" -> Icons.Filled.AccountBalanceWallet
-                                        "LinkTube Pass" -> Icons.Filled.Star
-                                        "Platforms" -> Icons.Filled.Apps
-                                        "Settings" -> Icons.Filled.Settings
-                                        else -> Icons.Filled.MoreVert
-                                    }
                                     Icon(
                                         imageVector = destinationIcon,
                                         contentDescription = destination,
-                                        tint = if (activeTab == destination) LinkRed else LinkBlue,
+                                        tint = if (activeTab == destination || libraryIsActive) LinkRed else LinkBlue,
                                         modifier = Modifier.size(21.dp)
                                     )
                                 }
                             )
+                            if (destination == "Library" && libraryExpanded) {
+                                libraryDestinations.forEach { libraryDestination ->
+                                    val libraryIcon = when (libraryDestination) {
+                                        "History" -> Icons.Filled.History
+                                        "Your Videos" -> Icons.Filled.VideoLibrary
+                                        "Watch Later" -> Icons.Filled.AccessTime
+                                        else -> Icons.Filled.VideoLibrary
+                                    }
+                                    NavigationDrawerItem(
+                                        label = {
+                                            Text(
+                                                libraryDestination,
+                                                fontWeight = if (activeTab == libraryDestination) FontWeight.Bold else FontWeight.Normal,
+                                                fontSize = 13.sp
+                                            )
+                                        },
+                                        selected = activeTab == libraryDestination,
+                                        onClick = {
+                                            activeTab = libraryDestination
+                                            scope.launch { drawerState.close() }
+                                        },
+                                        modifier = Modifier.padding(start = 22.dp, top = 1.dp, bottom = 1.dp),
+                                        icon = {
+                                            Icon(
+                                                imageVector = libraryIcon,
+                                                contentDescription = libraryDestination,
+                                                tint = if (activeTab == libraryDestination) LinkRed else Muted,
+                                                modifier = Modifier.size(19.dp)
+                                            )
+                                        }
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -1830,7 +1902,7 @@ private fun LinkTubeRoot() {
                             onToggleSubscription = { toggleCreatorSubscription(creatorId) }
                         )
                     }
-                } else if (activeTab == "Profile") {
+                } else if (activeTab == "Profile" || activeTab == "Your Videos") {
                     val accountUser = signedInUser
                     val profile = creatorBundle.profile ?: accountUser?.let { user ->
                         val displayName = user.metadataString("full_name", "name")
@@ -2146,6 +2218,35 @@ private fun LinkTubeRoot() {
                                 onSaveToPlaylists = { content, ids, name -> saveContentToPlaylists(content, ids, name) },
                                 onDownload = { startDirectVideoDownload(context, it.toSavedContent()) }
                             )
+                            "History" -> LinkTubeHistoryScreen(
+                                items = historyVideos,
+                                availablePlatforms = availablePlatforms,
+                                onPlatformClick = openPlatform,
+                                onBack = { activeTab = "Home" },
+                                onClearHistory = {
+                                    watchHistoryCodes = emptyList()
+                                    historyPrefs.edit().putString("content_codes", "[]").apply()
+                                },
+                                onOpenVideo = { historyVideo ->
+                                    if (historyVideo.isShortForm) {
+                                        val shortIndex = shortFeedItems.indexOfFirst {
+                                            it.contentCode == historyVideo.contentCode
+                                        }
+                                        if (shortIndex >= 0) {
+                                            shortsReturnTab = "History"
+                                            selectedShortIndex = shortIndex
+                                            activeTab = "Shorts"
+                                        }
+                                    } else {
+                                        playlistQueueIds = emptyList()
+                                        playlistQueueIndex = -1
+                                        autoPlaySelectedWatchVideo = false
+                                        watchReturnTab = "History"
+                                        selectedWatchVideo = historyVideo
+                                        activeTab = "Watch"
+                                    }
+                                }
+                            )
                             "Watch Later" -> {
                                 if (signedInUser == null) {
                                     UniverseAuthRequired(onBack = { activeTab = "Home" })
@@ -2194,7 +2295,6 @@ private fun LinkTubeRoot() {
                                     )
                                 }
                             }
-                            "Library" -> SectionPage("Library", "History, saved videos and your playlists.")
                             "Open" -> LinkTubeOpenToolsScreen()
                             "Settings" -> LinkTubeSettingsScreen(onBack = { activeTab = "Home" })
                             "Profile" -> SectionPage("Your profile", "Your creator profile, videos and account settings.")
@@ -4951,6 +5051,65 @@ private fun LinkTubeCreatorEarningsDashboard(
                 }
             }
         )
+    }
+}
+
+@Composable
+private fun LinkTubeHistoryScreen(
+    items: List<DemoVideo>,
+    availablePlatforms: List<LinkTubePlatform>,
+    onPlatformClick: (LinkTubePlatform) -> Unit,
+    onBack: () -> Unit,
+    onClearHistory: () -> Unit,
+    onOpenVideo: (DemoVideo) -> Unit
+) {
+    Column(Modifier.fillMaxSize().background(PageBackground)) {
+        Surface(color = LinkTubeAppTheme.surfaceElevated, shadowElevation = 2.dp) {
+            Row(
+                Modifier.fillMaxWidth().padding(horizontal = 8.dp, vertical = 7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                IconButton(onClick = onBack, modifier = Modifier.size(40.dp)) {
+                    Icon(Icons.Filled.ArrowBack, contentDescription = "Back", tint = Ink)
+                }
+                Column(Modifier.weight(1f)) {
+                    Text("History", color = Ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Videos and Shorts you recently opened", color = Muted, fontSize = 10.sp)
+                }
+                TextButton(onClick = onClearHistory, enabled = items.isNotEmpty()) {
+                    Text("Clear", color = if (items.isNotEmpty()) LinkRed else Muted)
+                }
+            }
+        }
+        if (items.isEmpty()) {
+            Box(Modifier.fillMaxSize().padding(24.dp), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Icon(Icons.Filled.History, contentDescription = null, tint = LinkBlue, modifier = Modifier.size(44.dp))
+                    Spacer(Modifier.height(10.dp))
+                    Text("No watch history yet", color = Ink, fontSize = 16.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        "Videos and Shorts you open will appear here.",
+                        color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center,
+                        modifier = Modifier.padding(top = 5.dp)
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                Modifier.fillMaxSize(),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)
+            ) {
+                items(items, key = { it.contentCode }) { video ->
+                    LinkTubeVideoCard(
+                        video = video,
+                        availablePlatforms = availablePlatforms,
+                        onPlatformClick = onPlatformClick,
+                        onVideoClick = onOpenVideo
+                    )
+                }
+            }
+        }
     }
 }
 
