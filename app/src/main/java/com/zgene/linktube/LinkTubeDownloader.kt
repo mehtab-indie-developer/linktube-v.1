@@ -311,8 +311,20 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
     var downloadProgress by remember { mutableStateOf(0f) }
     var downloadLabel by remember { mutableStateOf("") }
     var history by remember { mutableStateOf(emptyList<String>()) }
+    var quotaLabel by remember { mutableStateOf("Checking daily downloads…") }
     val candidates = remember { mutableStateListOf<LinkTubeMediaCandidate>() }
     var selectedUrl by remember { mutableStateOf<String?>(null) }
+
+    LaunchedEffect(Unit) {
+        runCatching {
+            LinkTubeDownloadCompletionStore.reconcilePending(context)
+            LinkTubeDownloadQuotaStore.loadUsage(LinkTubeAuth.client)
+        }.onSuccess { usage ->
+            quotaLabel = usage.displayLabel
+        }.onFailure {
+            quotaLabel = "Sign in to use your daily download allowance."
+        }
+    }
 
     fun addCandidate(candidate: LinkTubeMediaCandidate) {
         val normalized = normalizeLinkTubeMediaUrl(candidate.url) ?: return
@@ -342,16 +354,77 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
     }
 
     fun queueDownloadAfterReward(candidate: LinkTubeMediaCandidate) {
-        val id = enqueueLinkTubeDownload(context, candidate) { message ->
-            pageStatus = message
-        } ?: return
+        scope.launch {
+            var reservationId: String? = null
+            try {
+                val downloadType = when {
+                    candidate.mimeType.startsWith("audio/", ignoreCase = true) -> "audio"
+                    address.contains("/shorts/", ignoreCase = true) -> "short"
+                    else -> "video"
+                }
+                val reservation = withContext(Dispatchers.IO) {
+                    LinkTubeDownloadQuotaStore.reserve(
+                        client = LinkTubeAuth.client,
+                        downloadType = downloadType,
+                        contentTitle = candidate.displayName ?: candidate.qualityLabel,
+                        mimeType = candidate.mimeType
+                    )
+                }
 
-        queuedDownloadIds.remove(id)
-        queuedDownloadIds.add(id)
-        activeDownloadId = id
-        downloadProgress = 0f
-        downloadLabel = candidate.displayName ?: candidate.qualityLabel
-        pageStatus = "Reward earned. Download started in the background."
+                if (!reservation.allowed || reservation.reservationId.isNullOrBlank()) {
+                    quotaLabel = if (reservation.dailyLimit == null) {
+                        "Your download allowance is unavailable."
+                    } else {
+                        "Downloads today: ${reservation.usedCount + reservation.reservedCount} / ${reservation.dailyLimit}"
+                    }
+                    pageStatus = if (reservation.dailyLimit == null) {
+                        "Your LinkTube download allowance could not be checked. Please try again."
+                    } else {
+                        "Daily download limit reached (${reservation.usedCount + reservation.reservedCount}/${reservation.dailyLimit}). " +
+                            "Your allowance resets at midnight IST."
+                    }
+                    return@launch
+                }
+
+                reservationId = reservation.reservationId
+                val id = enqueueLinkTubeDownload(context, candidate) { message ->
+                    pageStatus = message
+                }
+                if (id == null) {
+                    withContext(Dispatchers.IO) {
+                        LinkTubeDownloadQuotaStore.cancel(LinkTubeAuth.client, reservationId!!)
+                    }
+                    return@launch
+                }
+
+                LinkTubeDownloadCompletionStore.rememberReservation(context, id, reservationId!!)
+                queuedDownloadIds.remove(id)
+                queuedDownloadIds.add(id)
+                activeDownloadId = id
+                downloadProgress = 0f
+                downloadLabel = candidate.displayName ?: candidate.qualityLabel
+                quotaLabel = if (reservation.dailyLimit == null) {
+                    "Downloads today: ${reservation.usedCount + reservation.reservedCount} · Unlimited"
+                } else {
+                    "Downloads today: ${reservation.usedCount + reservation.reservedCount} / ${reservation.dailyLimit} · " +
+                        "${reservation.remainingCount ?: 0} left"
+                }
+                pageStatus = "Reward earned. Download started directly in the background."
+
+                // Covers the rare race where a very small file finishes before the receiver
+                // sees its saved reservation mapping.
+                LinkTubeDownloadCompletionStore.reconcilePending(context)
+            } catch (error: Exception) {
+                if (reservationId != null) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            LinkTubeDownloadQuotaStore.cancel(LinkTubeAuth.client, reservationId!!)
+                        }
+                    }
+                }
+                pageStatus = error.message?.take(180) ?: "Could not start this download."
+            }
+        }
     }
 
     fun startDownloadWithAd(candidate: LinkTubeMediaCandidate) {
@@ -501,6 +574,9 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
             }
 
             if (snapshot == null) {
+                runCatching {
+                    LinkTubeDownloadCompletionStore.finish(context, id, successful = false)
+                }
                 queuedDownloadIds.remove(id)
                 activeDownloadId = queuedDownloadIds.lastOrNull()
                 pageStatus = "Download status is unavailable. Check Downloads/LinkTube."
@@ -530,6 +606,12 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
                     pageStatus = "Download paused by Android (reason " + snapshot.reason + ")."
                 }
                 DownloadManager.STATUS_SUCCESSFUL -> {
+                    runCatching {
+                        LinkTubeDownloadCompletionStore.finish(context, id, successful = true)
+                    }
+                    runCatching {
+                        quotaLabel = LinkTubeDownloadQuotaStore.loadUsage(LinkTubeAuth.client).displayLabel
+                    }
                     queuedDownloadIds.remove(id)
                     activeDownloadId = queuedDownloadIds.lastOrNull()
                     if (activeDownloadId == null) {
@@ -544,6 +626,12 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
                     break
                 }
                 DownloadManager.STATUS_FAILED -> {
+                    runCatching {
+                        LinkTubeDownloadCompletionStore.finish(context, id, successful = false)
+                    }
+                    runCatching {
+                        quotaLabel = LinkTubeDownloadQuotaStore.loadUsage(LinkTubeAuth.client).displayLabel
+                    }
                     queuedDownloadIds.remove(id)
                     activeDownloadId = queuedDownloadIds.lastOrNull()
                     downloadProgress = 0f
@@ -606,6 +694,12 @@ internal fun LinkTubeDownloaderScreen(onBack: () -> Unit = {}) {
                     "LinkTube video downloader",
                     color = secondaryText,
                     fontSize = 11.sp
+                )
+                Text(
+                    quotaLabel,
+                    color = linkBlue,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
                 )
             }
             Surface(

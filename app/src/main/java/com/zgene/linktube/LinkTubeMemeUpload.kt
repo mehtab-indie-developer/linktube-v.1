@@ -1,10 +1,16 @@
 package com.zgene.linktube
 
+import android.Manifest
+import android.content.ContentValues
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import android.os.Build
+import android.os.Environment
+import android.media.MediaScannerConnection
+import android.provider.MediaStore
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -70,6 +76,8 @@ import kotlinx.serialization.json.JsonPrimitive
 import kotlinx.serialization.json.buildJsonObject
 import kotlinx.serialization.json.put
 import java.io.ByteArrayOutputStream
+import java.io.File
+import java.io.FileOutputStream
 import java.io.InputStream
 import java.net.URL
 import java.util.UUID
@@ -408,6 +416,7 @@ internal fun LinkTubeMemeDownloadPngButton(meme: LinkTubeMeme) {
     LinkTubeMemePngDownloadControl(
         title = meme.title,
         imageUrl = meme.imageUrl,
+        contentId = meme.id,
         compact = false
     )
 }
@@ -416,11 +425,13 @@ internal fun LinkTubeMemeDownloadPngButton(meme: LinkTubeMeme) {
 internal fun LinkTubeMemeDownloadPngAction(
     title: String,
     imageUrl: String,
+    contentId: String? = null,
     modifier: Modifier = Modifier
 ) {
     LinkTubeMemePngDownloadControl(
         title = title,
         imageUrl = imageUrl,
+        contentId = contentId,
         compact = true,
         modifier = modifier
     )
@@ -430,53 +441,128 @@ internal fun LinkTubeMemeDownloadPngAction(
 private fun LinkTubeMemePngDownloadControl(
     title: String,
     imageUrl: String,
+    contentId: String? = null,
     compact: Boolean,
     modifier: Modifier = Modifier
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
-    val documentPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.CreateDocument("image/png")
-    ) { destination ->
-        if (destination != null) {
-            scope.launch {
-                saving = true
-                try {
-                    val pngBytes = withContext(Dispatchers.IO) {
-                        downloadWebpAsPng(imageUrl)
-                    }
-                    withContext(Dispatchers.IO) {
-                        val output = context.contentResolver.openOutputStream(destination, "w")
-                            ?: error("Could not create the PNG file.")
-                        output.use { it.write(pngBytes) }
-                    }
-                    Toast.makeText(context, "Meme saved as PNG", Toast.LENGTH_SHORT).show()
-                } catch (error: Exception) {
-                    Toast.makeText(
-                        context,
-                        error.message?.take(180) ?: "Could not save the PNG image.",
-                        Toast.LENGTH_LONG
-                    ).show()
-                } finally {
-                    saving = false
-                }
-            }
-        }
-    }
 
     val safeName = title.trim()
         .replace(Regex("[^A-Za-z0-9_-]+"), "_")
         .trim('_')
         .take(64)
         .ifBlank { "LinkTube-Meme" } + ".png"
-    val openPicker = { documentPicker.launch(safeName) }
+
+    fun performDownload() {
+        if (saving) return
+        saving = true
+        scope.launch {
+            var reservationId: String? = null
+            var savedUri: Uri? = null
+            var completed = false
+            try {
+                val reservation = withContext(Dispatchers.IO) {
+                    LinkTubeDownloadQuotaStore.reserve(
+                        client = LinkTubeAuth.client,
+                        downloadType = "meme_png",
+                        contentId = contentId,
+                        contentTitle = title,
+                        mimeType = "image/png"
+                    )
+                }
+
+                if (!reservation.allowed || reservation.reservationId.isNullOrBlank()) {
+                    val allowance = reservation.dailyLimit
+                    error(
+                        if (allowance == null) {
+                            "Your LinkTube download allowance is unavailable. Please try again."
+                        } else {
+                            "Daily download limit reached (${reservation.usedCount + reservation.reservedCount}/$allowance). " +
+                                "Your allowance resets at midnight IST."
+                        }
+                    )
+                }
+
+                reservationId = reservation.reservationId
+                val pngBytes = withContext(Dispatchers.IO) {
+                    downloadWebpAsPng(imageUrl)
+                }
+                savedUri = withContext(Dispatchers.IO) {
+                    saveLinkTubePngToDownloads(context, pngBytes, safeName)
+                }
+
+                val confirmed = withContext(Dispatchers.IO) {
+                    LinkTubeDownloadQuotaStore.complete(
+                        LinkTubeAuth.client,
+                        reservationId!!
+                    )
+                }
+                check(confirmed) { "The file was saved, but LinkTube could not confirm the download. Please retry." }
+                completed = true
+
+                val remaining = reservation.remainingCount
+                val message = if (reservation.dailyLimit == null) {
+                    "Meme saved in Downloads/LinkTube."
+                } else {
+                    "Meme saved in Downloads/LinkTube · ${remaining ?: 0} downloads left today."
+                }
+                Toast.makeText(context, message, Toast.LENGTH_LONG).show()
+            } catch (error: Exception) {
+                if (!completed && savedUri != null) {
+                    withContext(Dispatchers.IO) {
+                        deleteLinkTubeDownloadedFile(context, savedUri!!)
+                    }
+                }
+                if (!completed && reservationId != null) {
+                    withContext(Dispatchers.IO) {
+                        runCatching {
+                            LinkTubeDownloadQuotaStore.cancel(LinkTubeAuth.client, reservationId!!)
+                        }
+                    }
+                }
+                Toast.makeText(
+                    context,
+                    error.message?.take(180) ?: "Could not save the PNG image.",
+                    Toast.LENGTH_LONG
+                ).show()
+            } finally {
+                saving = false
+            }
+        }
+    }
+
+    val storagePermissionLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission()
+    ) { granted ->
+        if (granted) {
+            performDownload()
+        } else {
+            Toast.makeText(
+                context,
+                "Storage permission is needed to save into Downloads/LinkTube.",
+                Toast.LENGTH_LONG
+            ).show()
+        }
+    }
+
+    val startDownload = {
+        if (
+            Build.VERSION.SDK_INT < Build.VERSION_CODES.Q &&
+            context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) != PackageManager.PERMISSION_GRANTED
+        ) {
+            storagePermissionLauncher.launch(Manifest.permission.WRITE_EXTERNAL_STORAGE)
+        } else {
+            performDownload()
+        }
+    }
 
     if (compact) {
         Column(
             modifier = modifier
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(enabled = !saving, onClick = openPicker),
+                .clickable(enabled = !saving, onClick = startDownload),
             horizontalAlignment = Alignment.CenterHorizontally,
             verticalArrangement = Arrangement.Center
         ) {
@@ -496,13 +582,85 @@ private fun LinkTubeMemePngDownloadControl(
         }
     } else {
         TextButton(
-            onClick = openPicker,
+            onClick = startDownload,
             enabled = !saving
         ) {
             Icon(Icons.Filled.Download, null, modifier = Modifier.size(15.dp))
             Spacer(Modifier.size(5.dp))
-            Text(if (saving) "Saving PNG…" else "Download PNG", fontSize = 10.sp)
+            Text(if (saving) "Downloading…" else "Download PNG", fontSize = 10.sp)
         }
+    }
+}
+
+private fun saveLinkTubePngToDownloads(
+    context: Context,
+    pngBytes: ByteArray,
+    fileName: String
+): Uri {
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+        val collection = MediaStore.Downloads.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, fileName)
+            put(MediaStore.MediaColumns.MIME_TYPE, "image/png")
+            put(
+                MediaStore.MediaColumns.RELATIVE_PATH,
+                Environment.DIRECTORY_DOWNLOADS + "/LinkTube"
+            )
+            put(MediaStore.MediaColumns.IS_PENDING, 1)
+        }
+        val destination = context.contentResolver.insert(collection, values)
+            ?: error("Android could not create the PNG file in Downloads/LinkTube.")
+
+        try {
+            val output = context.contentResolver.openOutputStream(destination, "w")
+                ?: error("Android could not open the PNG file.")
+            output.use { it.write(pngBytes) }
+
+            val ready = ContentValues().apply {
+                put(MediaStore.MediaColumns.IS_PENDING, 0)
+            }
+            check(context.contentResolver.update(destination, ready, null, null) == 1) {
+                "Android could not finish saving the PNG file."
+            }
+            return destination
+        } catch (error: Exception) {
+            context.contentResolver.delete(destination, null, null)
+            throw error
+        }
+    }
+
+    check(
+        context.checkSelfPermission(Manifest.permission.WRITE_EXTERNAL_STORAGE) ==
+            PackageManager.PERMISSION_GRANTED
+    ) { "Storage permission is required to save this meme." }
+
+    val directory = File(
+        Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+        "LinkTube"
+    )
+    if (!directory.exists() && !directory.mkdirs()) {
+        error("Could not create the Downloads/LinkTube folder.")
+    }
+
+    val destination = File(directory, fileName)
+    FileOutputStream(destination).use { output ->
+        output.write(pngBytes)
+        output.flush()
+    }
+    MediaScannerConnection.scanFile(
+        context,
+        arrayOf(destination.absolutePath),
+        arrayOf("image/png"),
+        null
+    )
+    return Uri.fromFile(destination)
+}
+
+private fun deleteLinkTubeDownloadedFile(context: Context, uri: Uri) {
+    if (uri.scheme == "file") {
+        uri.path?.let { File(it).delete() }
+    } else {
+        context.contentResolver.delete(uri, null, null)
     }
 }
 

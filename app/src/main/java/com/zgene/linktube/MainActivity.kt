@@ -2852,7 +2852,6 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                         ) {
                             Box(
                                 modifier = Modifier.fillMaxSize()
-                                    .padding(8.dp)
                                     .clip(RoundedCornerShape(16.dp))
                                     .background(Color.Black)
                             ) {
@@ -2860,7 +2859,7 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                                     model = meme.imageUrl,
                                     contentDescription = meme.title,
                                     modifier = Modifier.fillMaxSize(),
-                                    contentScale = ContentScale.Fit
+                                    contentScale = ContentScale.Crop
                                 )
                                 Row(
                                     modifier = Modifier.align(Alignment.TopStart)
@@ -3020,6 +3019,7 @@ private fun LinkTubeMemesScreen(viewerId: String?) {
                                 LinkTubeMemeDownloadPngAction(
                                     title = meme.title,
                                     imageUrl = meme.imageUrl,
+                                    contentId = meme.id,
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                 )
 
@@ -6527,6 +6527,7 @@ private fun LinkTubePassScreen(
                 darkAccent = Color(0xFF252D39),
                 badgeRes = R.drawable.linktube_pass_black,
                 benefits = listOf(
+                    LinkTubePassBenefit("50 / day", "DOWNLOADS"),
                     LinkTubePassBenefit("15 / day", "VIDEO LINK UPLOADS"),
                     LinkTubePassBenefit("10 / day", "SHOP LINK UPLOADS"),
                     LinkTubePassBenefit("7 days", "ANALYTICS HISTORY"),
@@ -6544,6 +6545,7 @@ private fun LinkTubePassScreen(
                 darkAccent = Color(0xFF38280D),
                 badgeRes = R.drawable.linktube_pass_golden,
                 benefits = listOf(
+                    LinkTubePassBenefit("100 / day", "DOWNLOADS"),
                     LinkTubePassBenefit("40 / day", "VIDEO LINK UPLOADS"),
                     LinkTubePassBenefit("20 / day", "SHOP LINK UPLOADS"),
                     LinkTubePassBenefit("30 days", "ANALYTICS HISTORY"),
@@ -6562,6 +6564,7 @@ private fun LinkTubePassScreen(
                 darkAccent = Color(0xFF2D124C),
                 badgeRes = R.drawable.linktube_pass_purple,
                 benefits = listOf(
+                    LinkTubePassBenefit("Unlimited", "DOWNLOADS"),
                     LinkTubePassBenefit("100 / day", "VIDEO LINK UPLOADS"),
                     LinkTubePassBenefit("50 / day", "SHOP LINK UPLOADS"),
                     LinkTubePassBenefit("90 days", "ANALYTICS HISTORY"),
@@ -6783,6 +6786,12 @@ private fun LinkTubePassScreen(
                     "Compare the benefits before selecting your Pass.",
                     color = Muted,
                     fontSize = 10.sp
+                )
+                Text(
+                    "Free account: 10 downloads per day across memes, videos and Shorts. Daily limits reset at midnight IST.",
+                    color = Muted,
+                    fontSize = 9.sp,
+                    lineHeight = 13.sp
                 )
             }
 
