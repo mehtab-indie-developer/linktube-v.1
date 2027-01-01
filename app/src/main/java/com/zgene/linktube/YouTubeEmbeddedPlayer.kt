@@ -85,10 +85,10 @@ private val VIDEO_SIZE_OBSERVER_SCRIPT = """
 
 
 @SuppressLint("ClickableViewAccessibility")
-private fun attachVerticalSwipeNavigation(view: View, onVerticalSwipe: (Int) -> Unit) {
+private fun observeShortsTouchGestures(view: View, onVerticalSwipe: (Int) -> Unit) {
     var downX = 0f
     var downY = 0f
-    var consumedSwipe = false
+    var swiped = false
     var doubleTapCandidate = false
     var previousTapTime = 0L
     var previousTapX = 0f
@@ -104,7 +104,7 @@ private fun attachVerticalSwipeNavigation(view: View, onVerticalSwipe: (Int) -> 
             MotionEvent.ACTION_DOWN -> {
                 downX = event.x
                 downY = event.y
-                consumedSwipe = false
+                swiped = false
                 val elapsed = event.eventTime - previousTapTime
                 val dx = event.x - previousTapX
                 val dy = event.y - previousTapY
@@ -112,45 +112,43 @@ private fun attachVerticalSwipeNavigation(view: View, onVerticalSwipe: (Int) -> 
                     elapsed in 1L..doubleTapTimeout &&
                     dx * dx + dy * dy <= doubleTapSlop * doubleTapSlop
                 if (doubleTapCandidate) previousTapTime = 0L
-                true
             }
             MotionEvent.ACTION_MOVE -> {
                 val deltaX = event.x - downX
                 val deltaY = event.y - downY
-                if (!consumedSwipe &&
+                if (!swiped &&
                     abs(deltaY) > swipeThreshold &&
                     abs(deltaY) > abs(deltaX) * 1.2f
                 ) {
-                    consumedSwipe = true
+                    swiped = true
                     doubleTapCandidate = false
                     previousTapTime = 0L
                     onVerticalSwipe(if (deltaY < 0f) 1 else -1)
                 }
-                true
             }
             MotionEvent.ACTION_UP -> {
-                if (doubleTapCandidate && !consumedSwipe) {
+                if (doubleTapCandidate && !swiped) {
                     showShortsDoubleTapHeart(target)
                     previousTapTime = 0L
-                } else if (!consumedSwipe) {
+                } else if (!swiped) {
                     previousTapTime = event.eventTime
                     previousTapX = event.x
                     previousTapY = event.y
                 }
-                consumedSwipe = false
+                swiped = false
                 doubleTapCandidate = false
-                true
             }
             MotionEvent.ACTION_CANCEL -> {
-                consumedSwipe = false
+                swiped = false
                 doubleTapCandidate = false
-                true
             }
-            else -> true
         }
+
+        // Observe swipe/double-tap gestures without consuming touches.
+        // YouTube still receives taps, including the tap needed to enable audio.
+        false
     }
 }
-
 private fun showShortsDoubleTapHeart(playerView: View) {
     val decor = playerView.parent as? ViewGroup ?: return
     val density = playerView.resources.displayMetrics.density
@@ -315,7 +313,7 @@ private fun LinkTubeEmbeddedWebPlayer(
         hideFullscreen()
     }
 
-    val webView = remember(target.key, webViewGeneration.value, activity) {
+    val webView = remember(target.key, webViewGeneration.value, activity, onVerticalSwipe != null) {
         WebView(activity ?: context).apply {
             tag = target.key
             setBackgroundColor(android.graphics.Color.BLACK)
@@ -324,6 +322,11 @@ private fun LinkTubeEmbeddedWebPlayer(
             overScrollMode = View.OVER_SCROLL_NEVER
             isFocusable = true
             isFocusableInTouchMode = true
+            if (onVerticalSwipe != null) {
+                observeShortsTouchGestures(this) { direction ->
+                    latestVerticalSwipeCallback.value?.invoke(direction)
+                }
+            }
 
             settings.javaScriptEnabled = true
             settings.javaScriptCanOpenWindowsAutomatically = true
@@ -507,9 +510,9 @@ private fun LinkTubeEmbeddedWebPlayer(
         }
     }
 
-    // A transparent native overlay sits above the Activity-window WebView.
-    // The full-area gesture layer handles swipes; compact action views sit above it
-    // so Like and Share remain visible and clickable on every opened YouTube Short.
+    // Only the compact Shorts counters/actions are layered above the WebView.
+    // The full-screen touch-capturing surface is intentionally removed so all
+    // remaining taps pass through to YouTube's own player controls.
     val gestureOverlay = remember(
         webView,
         decorView,
@@ -528,21 +531,6 @@ private fun LinkTubeEmbeddedWebPlayer(
                 isFocusable = false
                 val density = resources.displayMetrics.density
                 fun dp(value: Int): Int = (value * density).toInt()
-
-                val gestureSurface = View(context).apply {
-                    isClickable = true
-                    isFocusable = false
-                    attachVerticalSwipeNavigation(this) { direction ->
-                        latestVerticalSwipeCallback.value?.invoke(direction)
-                    }
-                }
-                addView(
-                    gestureSurface,
-                    android.widget.FrameLayout.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT
-                    )
-                )
 
                 val pillBackground = {
                     android.graphics.drawable.GradientDrawable().apply {
