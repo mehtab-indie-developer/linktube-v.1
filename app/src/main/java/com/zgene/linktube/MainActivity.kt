@@ -598,7 +598,7 @@ private fun LinkTubeRoot() {
             }
         }
     }
-    var selectedCategory by remember { mutableStateOf("All") }
+    var selectedHomeCategories by remember { mutableStateOf(setOf("All")) }
     var searchQuery by remember { mutableStateOf("") }
     var videoItems by remember {
         mutableStateOf(demoVideos + demoShorts.filterNot { it.isShortForm }.map { it.toDemoVideo() })
@@ -1850,21 +1850,43 @@ private fun LinkTubeRoot() {
                         }
 
                         when (activeTab) {
+                            "Memes" -> LinkTubeMemesScreen(
+                                onUploadMeme = {
+                                    Toast.makeText(
+                                        context,
+                                        "Meme upload form will be connected with the creator upload service.",
+                                        Toast.LENGTH_LONG
+                                    ).show()
+                                }
+                            )
                             "LinkTube Games" -> LinkTubeGamesScreen(
                                 onBackToHome = { activeTab = "Home" },
                                 onOpenPass = { activeTab = "LinkTube Pass" }
                             )
                             "Home" -> {
-                                LinkTubeCategories(
-                                    selected = selectedCategory,
-                                    onSelect = { selectedCategory = it },
-                                    additionalCategories = homeVideoItems.map { it.category }
+                                val homeFilterCategories = remember(homeVideoItems) {
+                                    (
+                                        listOf("All", "Trending", "Platform Tests") +
+                                            LINKTUBE_VIDEO_CATEGORIES +
+                                            homeVideoItems.map { it.category }
+                                    ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
+                                }
+                                LinkTubeHomeTopNavigation(
+                                    categories = homeFilterCategories,
+                                    selectedCategories = selectedHomeCategories,
+                                    onCategoriesConfirmed = { selectedHomeCategories = it },
+                                    onShorts = {
+                                        selectedShortIndex = 0
+                                        activeTab = "Shorts"
+                                    },
+                                    onMemes = { activeTab = "Memes" }
                                 )
                                 val visible = homeVideoItems.filter { video ->
                                     !video.isShortForm && (
-                                        selectedCategory == "All" ||
-                                            video.category == selectedCategory ||
-                                            (selectedCategory == "Trending" && video.views.contains("K"))
+                                        selectedHomeCategories.isEmpty() ||
+                                            "All" in selectedHomeCategories ||
+                                            video.category in selectedHomeCategories ||
+                                            ("Trending" in selectedHomeCategories && video.views.contains("K"))
                                     )
                                 }
                                 LazyColumn(
