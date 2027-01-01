@@ -22,7 +22,6 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -453,14 +452,10 @@ private fun ContentPage(data: MonetizationData) {
                             (if (item.type == "shot" || item.type == "short") "Short" else "Video") + " · " + item.category,
                             color = MonetizationMuted, fontSize = 8.sp, maxLines = 1
                         )
-                        if (item.creatorMin != null && item.creatorMax != null) {
-                            Text(
-                                monetizationMoney(item.creatorMin, item.currency) + " – " + monetizationMoney(item.creatorMax, item.currency),
-                                color = MonetizationGreen, fontSize = 9.sp, fontWeight = FontWeight.SemiBold
-                            )
-                        } else {
-                            Text("Estimate after approval", color = MonetizationMuted, fontSize = 8.sp)
-                        }
+                        Text(
+                            "Dynamic estimate in Ad formats",
+                            color = MonetizationMuted, fontSize = 8.sp
+                        )
                     }
                     Text(monetizationCount(item.views), Modifier.weight(0.62f), color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.Medium)
                     Text(monetizationCount(item.likes), Modifier.weight(0.55f), color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.Medium)
@@ -786,7 +781,10 @@ private fun AdFormatSummarySection(summary: JsonObject?) {
                     Spacer(Modifier.width(10.dp))
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                         Text(adFormatStyle(format).title, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
-                        Text(monetizationCurrencyLabel(currency) + " · 7-day estimate", color = MonetizationMuted, fontSize = 8.sp)
+                        Text(
+                            "eCPM " + (row.decimal("network_ecpm_7d")?.let { monetizationMoney(it, currency) } ?: "No report"),
+                            color = MonetizationMuted, fontSize = 8.sp
+                        )
                     }
                     Text(
                         row.decimal("estimated_creator_share_7d")?.let { monetizationMoney(it, currency) } ?: "—",
