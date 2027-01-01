@@ -286,7 +286,7 @@ internal fun LinkTubeVideoAnalyticsDashboard(
                             Modifier.weight(1f),
                             "All-time views",
                             analyticsCount(analytics.summary.allTimeViews),
-                            "Tracked unique viewers",
+                            "First tracked view per content",
                             Icons.Filled.BarChart,
                             Color(0xFF6952C8)
                         )
@@ -339,6 +339,7 @@ internal fun LinkTubeVideoAnalyticsDashboard(
                             AnalyticsContentRow(index + 1, item) { selectedContentId = item.id }
                         }
                     }
+                    AnalyticsNotTrackedSection()
                 } else {
                     val item = selectedContent
                     if (item != null) {
