@@ -43,14 +43,23 @@ private data class SettingsEntry(
     val title: String,
     val description: String,
     val status: String = "SETUP REQUIRED",
-    val destination: String? = null
+    val destination: String? = null,
+    val url: String? = null,
+    val group: String? = null
+)
+
+private data class SettingsAboutBlock(
+    val eyebrow: String,
+    val title: String,
+    val description: String
 )
 
 private data class SettingsSection(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
-    val entries: List<SettingsEntry>
+    val entries: List<SettingsEntry>,
+    val aboutBlocks: List<SettingsAboutBlock> = emptyList()
 )
 
 private val settingsSections = listOf(
@@ -171,15 +180,139 @@ private val settingsSections = listOf(
     ),
     SettingsSection(
         "Help & About",
-        "Support, policies and app information",
+        "About LinkTube, its studio and official web resources",
         Icons.Filled.Help,
         listOf(
-            SettingsEntry("Help Centre", "Guides for watching, creating and using LinkTube.", "HELP INFORMATION"),
-            SettingsEntry("Report a problem", "Report an app issue or send feedback.", "SUPPORT SETUP REQUIRED"),
-            SettingsEntry("Privacy Policy", "Read how LinkTube handles account and activity data.", "POLICY LINK REQUIRED"),
-            SettingsEntry("Terms and creator guidelines", "Review platform terms and creator rules.", "POLICY LINK REQUIRED"),
-            SettingsEntry("App version", "LinkTube version information is provided by the installed app.", "APP INFORMATION"),
-            SettingsEntry("Open-source licences", "Third-party notices for libraries used by LinkTube.", "LICENCE PAGE REQUIRED")
+            SettingsEntry(
+                "LinkTube Project Page",
+                "Discover LinkTube on the official Zgene Network Studio project board.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/zgene-network-studio/projects.html#linktube",
+                group = "LINKTUBE WEB LINKS"
+            ),
+            SettingsEntry(
+                "LinkTube Policy Centre",
+                "Open LinkTube's published community and platform policy pages.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-community-guidelines/",
+                group = "LINKTUBE WEB LINKS"
+            ),
+            SettingsEntry(
+                "Community Guidelines",
+                "Community standards for viewers and creators.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-community-guidelines/",
+                group = "LINKTUBE POLICIES"
+            ),
+            SettingsEntry(
+                "Copyright & Takedown",
+                "Copyright complaints, intellectual-property notices and takedown process.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-copyright-takedown/",
+                group = "LINKTUBE POLICIES"
+            ),
+            SettingsEntry(
+                "Child Safety",
+                "LinkTube's child-protection and safety standards.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-child-safety/",
+                group = "LINKTUBE POLICIES"
+            ),
+            SettingsEntry(
+                "Content Moderation",
+                "Content review, enforcement, strikes and appeals.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-content-moderation/",
+                group = "LINKTUBE POLICIES"
+            ),
+            SettingsEntry(
+                "Creator Revenue Share",
+                "Eligibility, qualifying activity and creator payment policy.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-revenue-share/",
+                group = "LINKTUBE POLICIES"
+            ),
+            SettingsEntry(
+                "Grievance Redressal",
+                "Official complaint and grievance information.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-grievance-officer/",
+                group = "LINKTUBE POLICIES"
+            ),
+            SettingsEntry(
+                "Platform Disclaimer",
+                "Information about LinkTube and third-party platforms.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/linktube-disclaimer/",
+                group = "LINKTUBE POLICIES"
+            ),
+            SettingsEntry(
+                "Zgene Network Studio Website",
+                "Visit the independent studio behind LinkTube.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/zgene-network-studio/",
+                group = "ZGENE NETWORK STUDIO"
+            ),
+            SettingsEntry(
+                "Studio Projects",
+                "Explore the studio's products, work in progress and future concepts.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/zgene-network-studio/projects.html",
+                group = "ZGENE NETWORK STUDIO"
+            ),
+            SettingsEntry(
+                "Contact Zgene Network Studio",
+                "Contact the studio for support, collaboration and general enquiries.",
+                "OPEN EMAIL",
+                url = "mailto:zgenenetwork@gmail.com?subject=LinkTube%20and%20Zgene%20Enquiry",
+                group = "ZGENE NETWORK STUDIO"
+            ),
+            SettingsEntry(
+                "Privacy Policy",
+                "Studio-wide privacy framework. Read it with any LinkTube-specific notices.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/zgene-privacy-policy/",
+                group = "STUDIO POLICY LINKS"
+            ),
+            SettingsEntry(
+                "Terms of Service",
+                "Studio-wide service terms and conditions.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/zgene-terms-of-service/",
+                group = "STUDIO POLICY LINKS"
+            ),
+            SettingsEntry(
+                "Refund Policy",
+                "Information about refunds for eligible studio purchases.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/zgene-refund-policy/",
+                group = "STUDIO POLICY LINKS"
+            ),
+            SettingsEntry(
+                "Account & Data Deletion",
+                "How to request account and associated personal-data deletion.",
+                "OPEN WEBSITE",
+                url = "https://mehtab-indie-developer.github.io/zgene-account-data-deletion/",
+                group = "STUDIO POLICY LINKS"
+            ),
+            SettingsEntry(
+                "App version",
+                "LinkTube version information from the installed app.",
+                "APP INFORMATION",
+                group = "APP INFORMATION"
+            )
+        ),
+        aboutBlocks = listOf(
+            SettingsAboutBlock(
+                "THE PRODUCT",
+                "About LinkTube",
+                "LinkTube is an independent, creator-focused video discovery app developed by Zgene Network Studio. It brings YouTube videos and Shorts together with creator profiles, subscriptions, playlists and creator-focused tools in one connected experience. Our aim is to make discovering content and sharing a creator's work feel clear, useful and connected. LinkTube is an independent product and is not affiliated with or endorsed by YouTube or Google."
+            ),
+            SettingsAboutBlock(
+                "THE STUDIO",
+                "About Zgene Network Studio",
+                "Zgene Network Studio is an independent creative technology studio building applications, games, animation and digital experiences. We are a small, focused team with a wide creative and technical outlook. We bring ideas through design, engineering and iteration, aiming to make products that feel considered, useful and different—not simply more of the same. Our work is guided by curiosity, thoughtful craft, collaboration and continuous learning. We believe ambition is not measured by team size, but by the care and originality behind what we build."
+            )
         )
     )
 )
@@ -192,6 +325,7 @@ internal fun LinkTubeSettingsScreen(
     onOpenMonetization: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val uriHandler = androidx.compose.ui.platform.LocalUriHandler.current
     val dark = LinkTubeAppTheme.isDark
     var selectedSection by remember { mutableStateOf<SettingsSection?>(null) }
     var searchText by remember { mutableStateOf("") }
@@ -220,6 +354,13 @@ internal fun LinkTubeSettingsScreen(
             "downloads" -> onOpenDownloads()
             "pass" -> onOpenPass()
             "monetization" -> onOpenMonetization()
+        }
+    }
+
+    fun openEntry(entry: SettingsEntry) {
+        when {
+            entry.destination != null -> openDestination(entry.destination)
+            entry.url != null -> runCatching { uriHandler.openUri(entry.url) }
         }
     }
 
@@ -345,8 +486,32 @@ internal fun LinkTubeSettingsScreen(
                 }
             }
 
+            if (section.aboutBlocks.isNotEmpty()) {
+                section.aboutBlocks.forEach { block ->
+                    Card(
+                        colors = CardDefaults.cardColors(containerColor = card),
+                        shape = RoundedCornerShape(18.dp)
+                    ) {
+                        Column(
+                            Modifier.fillMaxWidth().padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(8.dp)
+                        ) {
+                            Text(
+                                block.eyebrow,
+                                color = red,
+                                fontSize = 9.sp,
+                                fontWeight = FontWeight.ExtraBold,
+                                letterSpacing = 1.1.sp
+                            )
+                            Text(block.title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+                            Text(block.description, color = muted, fontSize = 11.sp, lineHeight = 17.sp)
+                        }
+                    }
+                }
+            }
+
             Text(
-                "SETTINGS",
+                if (section.title == "Help & About") "OFFICIAL WEB LINKS" else "SETTINGS",
                 color = muted,
                 fontSize = 10.sp,
                 fontWeight = FontWeight.ExtraBold,
@@ -354,12 +519,24 @@ internal fun LinkTubeSettingsScreen(
                 modifier = Modifier.padding(start = 3.dp, top = 3.dp)
             )
 
+            var previousGroup: String? = null
             section.entries.forEach { entry ->
-                val isAvailable = entry.status == "AVAILABLE"
-                val canOpen = entry.destination != null
+                if (entry.group != null && entry.group != previousGroup) {
+                    Text(
+                        entry.group,
+                        color = muted,
+                        fontSize = 9.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        letterSpacing = 0.9.sp,
+                        modifier = Modifier.padding(start = 3.dp, top = 8.dp, bottom = 1.dp)
+                    )
+                    previousGroup = entry.group
+                }
+                val isAvailable = entry.status == "AVAILABLE" || entry.status.startsWith("OPEN ")
+                val canOpen = entry.destination != null || entry.url != null
                 Surface(
                     modifier = Modifier.fillMaxWidth().then(
-                        if (canOpen) Modifier.clickable { openDestination(entry.destination) } else Modifier
+                        if (canOpen) Modifier.clickable { openEntry(entry) } else Modifier
                     ),
                     color = card,
                     shape = RoundedCornerShape(15.dp),
@@ -377,7 +554,7 @@ internal fun LinkTubeSettingsScreen(
                         Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
                             SettingsStatus(entry.status, available = isAvailable, accent = blue, muted = muted)
                             if (canOpen) {
-                                Text("OPEN  ›", color = blue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                                Text("OPEN  ↗", color = blue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
                             }
                         }
                     }
