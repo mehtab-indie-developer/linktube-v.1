@@ -22,6 +22,7 @@ internal data class LinkTubeSavedContent(
     val contentUrl: String? = null,
     val downloadUrl: String? = null,
     val thumbnailUrl: String? = null,
+    val contentId: String? = null,
     val savedAt: String? = null
 )
 
@@ -129,7 +130,7 @@ internal object LinkTubeVideoSaveStore {
         val payload = buildJsonObject {
             put("playlist_id", JsonPrimitive(playlistId))
             put("user_id", JsonPrimitive(userId))
-            put("content_id", JsonNull)
+            put("content_id", content.contentId?.let { JsonPrimitive(it) } ?: JsonNull)
             put("content_code", JsonPrimitive(content.contentCode))
             put("content_type", JsonPrimitive(content.contentType))
             put("title", JsonPrimitive(content.title))
@@ -199,7 +200,7 @@ internal object LinkTubeVideoSaveStore {
         includeWatchLaterFields: Boolean
     ) = buildJsonObject {
         put("user_id", JsonPrimitive(userId))
-        put("content_id", JsonNull)
+        put("content_id", contentId?.let { JsonPrimitive(it) } ?: JsonNull)
         put("content_code", JsonPrimitive(contentCode))
         put("content_type", JsonPrimitive(contentType))
         put("title", JsonPrimitive(title))
@@ -222,6 +223,7 @@ internal object LinkTubeVideoSaveStore {
         contentUrl = readNullableString("content_url"),
         downloadUrl = readNullableString("download_url"),
         thumbnailUrl = readNullableString("thumbnail_url"),
+        contentId = readNullableString("content_id"),
         savedAt = readNullableString("saved_at") ?: readNullableString("added_at")
     )
 }

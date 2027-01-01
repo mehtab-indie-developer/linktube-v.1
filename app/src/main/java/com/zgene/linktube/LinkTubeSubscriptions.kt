@@ -81,6 +81,12 @@ internal object LinkTubeSubscriptionStore {
         }
 
         val creatorNameById = creatorsById.mapValues { it.value.channelName }
+        val contentMetrics = runCatching {
+            LinkTubeContentEngagementStore.loadMetrics(
+                client,
+                contentRows.map { it.subscriptionString("id") }
+            )
+        }.getOrDefault(emptyMap())
         val videos = contentRows
             .sortedByDescending { it.subscriptionString("created_at") }
             .distinctBy { row ->
@@ -100,12 +106,14 @@ internal object LinkTubeSubscriptionStore {
                 if (contentType != "video" && contentType != "shot") return@mapNotNull null
 
                 val isShot = contentType == "shot"
+                val contentId = row.subscriptionString("id").takeIf { it.isNotBlank() }
+                val metric = contentId?.let { contentMetrics[it] }
                 val platform = row.subscriptionString("source_platform").ifBlank { "YouTube" }
                 DemoVideo(
                     id = Int.MIN_VALUE + (contentCode.hashCode() and 0x3fffffff),
                     creator = creatorName,
                     title = row.subscriptionString("title").ifBlank { "YouTube video" },
-                    views = "",
+                    views = metric?.viewCount?.toString().orEmpty(),
                     age = "",
                     category = row.subscriptionString("category").ifBlank { "Other" },
                     source = platform,
@@ -120,6 +128,10 @@ internal object LinkTubeSubscriptionStore {
                     contentUrl = sourceUrl,
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
+                    contentId = contentId,
+                    viewCount = metric?.viewCount ?: 0L,
+                    likeCount = metric?.likeCount ?: 0L,
+                    isLiked = metric?.isLiked ?: false,
                     description = row.subscriptionString("description"),
                     creatorId = creatorId
                 )

@@ -222,7 +222,7 @@ internal object LinkTubeProfileStore {
             }
         }.getOrDefault(emptyMap())
 
-        return client.from("creator_content")
+        val publicContentRows = client.from("creator_content")
             .select { filter { eq("visibility", "public") } }
             .decodeList<JsonObject>()
             .sortedByDescending { it.stringValue("created_at") }
@@ -231,7 +231,14 @@ internal object LinkTubeProfileStore {
                     ?: item.nullableStringValue("media_url").orEmpty()
                 "${item.stringValue("content_type")}:$sourceUrl"
             }
-            .mapNotNull { item ->
+        val publicContentMetrics = runCatching {
+            LinkTubeContentEngagementStore.loadMetrics(
+                client,
+                publicContentRows.map { it.stringValue("id") }
+            )
+        }.getOrDefault(emptyMap())
+
+        return publicContentRows.mapNotNull { item ->
                 val contentCode = item.stringValue("content_code").trim()
                     .takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val sourceUrl = item.nullableStringValue("source_url")
@@ -242,11 +249,13 @@ internal object LinkTubeProfileStore {
 
                 val isShot = contentType == "shot"
                 val creatorId = item.stringValue("creator_id")
+                val contentId = item.stringValue("id").takeIf { it.isNotBlank() }
+                val metric = contentId?.let { publicContentMetrics[it] }
                 DemoVideo(
                     id = Int.MIN_VALUE + (contentCode.hashCode() and 0x3fffffff),
                     creator = creatorNames[creatorId] ?: "LinkTube Creator",
                     title = item.stringValue("title").ifBlank { "YouTube video" },
-                    views = "",
+                    views = metric?.viewCount?.toString().orEmpty(),
                     age = "",
                     category = item.stringValue("category").ifBlank { "Other" },
                     source = item.stringValue("source_platform").ifBlank { "YouTube" },
@@ -261,6 +270,10 @@ internal object LinkTubeProfileStore {
                     contentUrl = sourceUrl,
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
+                    contentId = contentId,
+                    viewCount = metric?.viewCount ?: 0L,
+                    likeCount = metric?.likeCount ?: 0L,
+                    isLiked = metric?.isLiked ?: false,
                     description = item.stringValue("description"),
                     // The content row's creator_id is authoritative even if the
                     // channel profile is incomplete; subscriptions reference auth.users.
@@ -337,7 +350,7 @@ internal object LinkTubeProfileStore {
         // This query is scoped to the signed-in creator and only displays public publications.
         val creatorName = profileJson?.stringValue("channel_name")
             ?.takeIf { it.isNotBlank() } ?: "LinkTube Creator"
-        val publishedContent = client.from("creator_content")
+        val publishedContentRows = client.from("creator_content")
             .select {
                 filter {
                     eq("creator_id", userId)
@@ -351,7 +364,14 @@ internal object LinkTubeProfileStore {
                     ?: item.nullableStringValue("media_url").orEmpty()
                 "${item.stringValue("content_type")}:$url"
             }
-            .mapNotNull { item ->
+        val publishedContentMetrics = runCatching {
+            LinkTubeContentEngagementStore.loadMetrics(
+                client,
+                publishedContentRows.map { it.stringValue("id") }
+            )
+        }.getOrDefault(emptyMap())
+
+        val publishedContent = publishedContentRows.mapNotNull { item ->
                 val contentCode = item.stringValue("content_code").trim()
                     .takeIf { it.isNotBlank() } ?: return@mapNotNull null
                 val sourceUrl = item.nullableStringValue("source_url")
@@ -361,11 +381,13 @@ internal object LinkTubeProfileStore {
                 if (contentType != "video" && contentType != "shot") return@mapNotNull null
 
                 val isShot = contentType == "shot"
+                val contentId = item.stringValue("id").takeIf { it.isNotBlank() }
+                val metric = contentId?.let { publishedContentMetrics[it] }
                 DemoVideo(
                     id = contentCode.hashCode(),
                     creator = creatorName,
                     title = item.stringValue("title"),
-                    views = "",
+                    views = metric?.viewCount?.toString().orEmpty(),
                     age = "",
                     category = item.stringValue("category").ifBlank { "Other" },
                     source = item.stringValue("source_platform").ifBlank { "YouTube" },
@@ -380,6 +402,10 @@ internal object LinkTubeProfileStore {
                     contentUrl = sourceUrl,
                     aspectRatio = if (isShot) 9f / 16f else 16f / 9f,
                     contentCodeOverride = contentCode,
+                    contentId = contentId,
+                    viewCount = metric?.viewCount ?: 0L,
+                    likeCount = metric?.likeCount ?: 0L,
+                    isLiked = metric?.isLiked ?: false,
                     description = item.stringValue("description"),
                     creatorId = userId
                 )

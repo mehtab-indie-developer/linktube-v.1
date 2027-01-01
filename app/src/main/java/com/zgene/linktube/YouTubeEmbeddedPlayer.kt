@@ -223,7 +223,8 @@ internal fun LinkTubeVideoPlayer(
     shortsOverlayViewsLabel: String? = null,
     shortsOverlayLiked: Boolean = false,
     onShortsOverlayLike: (() -> Unit)? = null,
-    onShortsOverlayShare: (() -> Unit)? = null
+    onShortsOverlayShare: (() -> Unit)? = null,
+    onQualifiedView: (() -> Unit)? = null
 ) {
     LinkTubeEmbeddedWebPlayer(
         url = url,
@@ -234,7 +235,8 @@ internal fun LinkTubeVideoPlayer(
         shortsOverlayViewsLabel = shortsOverlayViewsLabel,
         shortsOverlayLiked = shortsOverlayLiked,
         onShortsOverlayLike = onShortsOverlayLike,
-        onShortsOverlayShare = onShortsOverlayShare
+        onShortsOverlayShare = onShortsOverlayShare,
+        onQualifiedView = onQualifiedView
     )
 }
 
@@ -249,13 +251,15 @@ private fun LinkTubeEmbeddedWebPlayer(
     shortsOverlayViewsLabel: String? = null,
     shortsOverlayLiked: Boolean = false,
     onShortsOverlayLike: (() -> Unit)? = null,
-    onShortsOverlayShare: (() -> Unit)? = null
+    onShortsOverlayShare: (() -> Unit)? = null,
+    onQualifiedView: (() -> Unit)? = null
 ) {
     val context = LocalContext.current
     val latestAspectRatioCallback = rememberUpdatedState(onAspectRatioDetected)
     val latestVerticalSwipeCallback = rememberUpdatedState(onVerticalSwipe)
     val latestShortsOverlayLike = rememberUpdatedState(onShortsOverlayLike)
     val latestShortsOverlayShare = rememberUpdatedState(onShortsOverlayShare)
+    val latestQualifiedViewCallback = rememberUpdatedState(onQualifiedView)
     val activity = remember(context) { context.findActivity() }
     val decorView = remember(activity) { activity?.window?.decorView as? ViewGroup }
     val target = remember(url, context.packageName, autoPlay) {
@@ -267,6 +271,7 @@ private fun LinkTubeEmbeddedWebPlayer(
     val loadErrorState = remember { mutableStateOf<String?>(null) }
     val youtubePlayerReadyState = remember(target.key) { mutableStateOf(false) }
     val youtubePlayerState = remember(target.key) { mutableStateOf<Int?>(null) }
+    val qualifiedViewReported = remember(target.key, webViewGeneration.value) { mutableStateOf(false) }
     val isFullscreen = remember { mutableStateOf(false) }
     val fullscreenView = remember { mutableStateOf<View?>(null) }
     val fullscreenCallback = remember { mutableStateOf<WebChromeClient.CustomViewCallback?>(null) }
@@ -362,6 +367,13 @@ private fun LinkTubeEmbeddedWebPlayer(
                         youtubePlayerReadyState.value = true
                         loadErrorState.value = null
                         webViewState.value?.visibility = View.VISIBLE
+                    }
+
+                    if (message.contains("LINKTUBE_YT_QUALIFIED_VIEW") &&
+                        !qualifiedViewReported.value
+                    ) {
+                        qualifiedViewReported.value = true
+                        latestQualifiedViewCallback.value?.invoke()
                     }
 
                     val stateCode = Regex("LINKTUBE_YT_STATE:(-?\\d+)")
@@ -900,6 +912,28 @@ private fun createLinkTubeVideoTarget(
                     events: {
                       onReady: function(event) {
                         console.info('LINKTUBE_YT_READY');
+                        var linktubePlayedSeconds = 0;
+                        var linktubePreviousTick = 0;
+                        var linktubeQualifiedViewSent = false;
+                        window.setInterval(function() {
+                          try {
+                            var now = Date.now();
+                            if (event.target.getPlayerState() === YT.PlayerState.PLAYING) {
+                              if (linktubePreviousTick > 0) {
+                                linktubePlayedSeconds += Math.min((now - linktubePreviousTick) / 1000, 1.5);
+                              }
+                              linktubePreviousTick = now;
+                              if (!linktubeQualifiedViewSent && linktubePlayedSeconds >= 10) {
+                                linktubeQualifiedViewSent = true;
+                                console.info('LINKTUBE_YT_QUALIFIED_VIEW');
+                              }
+                            } else {
+                              linktubePreviousTick = 0;
+                            }
+                          } catch (ignored) {
+                            linktubePreviousTick = 0;
+                          }
+                        }, 1000);
                         if (${if (autoPlay) "true" else "false"}) {
                           event.target.mute();
                           event.target.playVideo();

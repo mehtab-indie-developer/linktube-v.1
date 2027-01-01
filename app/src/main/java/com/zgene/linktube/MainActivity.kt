@@ -286,6 +286,10 @@ internal data class DemoVideo(
     val downloadUrl: String? = null,
     val aspectRatio: Float = videoAspectRatioHint(contentUrl),
     val contentCodeOverride: String? = null,
+    val contentId: String? = null,
+    val viewCount: Long = 0L,
+    val likeCount: Long = 0L,
+    val isLiked: Boolean = false,
     val description: String = "",
     val creatorId: String? = null,
     val googleAvatarUrl: String? = null,
@@ -349,7 +353,11 @@ private data class DemoShort(
     val contentUrl: String? = null,
     val downloadUrl: String? = null,
     val aspectRatio: Float = videoAspectRatioHint(contentUrl),
-    val contentCodeOverride: String? = null
+    val contentCodeOverride: String? = null,
+    val contentId: String? = null,
+    val viewCount: Long = 0L,
+    val likeCount: Long = 0L,
+    val isLiked: Boolean = false
 ) {
     val contentCode: String get() = contentCodeOverride ?: ("LT-SHT-" + id.toString().padStart(8, '0'))
     val isShortForm: Boolean get() = isNonLandscapeAspectRatio(aspectRatio)
@@ -369,7 +377,8 @@ private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
     sourcePlatform = source,
     duration = duration,
     contentUrl = contentUrl,
-    downloadUrl = downloadUrl
+    downloadUrl = downloadUrl,
+    contentId = contentId
 )
 
 private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
@@ -380,7 +389,8 @@ private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
     sourcePlatform = connectedPlatforms.firstOrNull() ?: "LinkTube",
     duration = "",
     contentUrl = contentUrl,
-    downloadUrl = downloadUrl
+    downloadUrl = downloadUrl,
+    contentId = contentId
 )
 
 private fun DemoVideo.toDemoShort() = DemoShort(
@@ -396,7 +406,11 @@ private fun DemoVideo.toDemoShort() = DemoShort(
     contentUrl = contentUrl,
     downloadUrl = downloadUrl,
     aspectRatio = aspectRatio,
-    contentCodeOverride = contentCode
+    contentCodeOverride = contentCode,
+    contentId = contentId,
+    viewCount = viewCount,
+    likeCount = likeCount,
+    isLiked = isLiked
 )
 
 private fun DemoShort.toDemoVideo() = DemoVideo(
@@ -418,7 +432,11 @@ private fun DemoShort.toDemoVideo() = DemoVideo(
     contentUrl = contentUrl,
     downloadUrl = downloadUrl,
     aspectRatio = aspectRatio,
-    contentCodeOverride = contentCode
+    contentCodeOverride = contentCode,
+    contentId = contentId,
+    viewCount = viewCount,
+    likeCount = likeCount,
+    isLiked = isLiked
 )
 
 class MainActivity : ComponentActivity() {
@@ -694,14 +712,8 @@ private fun LinkTubeRoot() {
         var browserPlatform by remember { mutableStateOf<LinkTubePlatform?>(null) }
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
     var browserReturnTab by remember { mutableStateOf("Home") }
-    val likedIds = remember { mutableStateListOf<Int>() }
-    val shortsLikePreferences = remember(context) {
-        context.getSharedPreferences("linktube_shorts_likes", Context.MODE_PRIVATE)
-    }
-    val likedShortContentCodes = remember(shortsLikePreferences) {
-        mutableStateListOf<String>().apply {
-            addAll(shortsLikePreferences.getStringSet("liked_short_content_codes", emptySet()).orEmpty())
-        }
+    val likedShortContentCodes = remember(shortFeedItems) {
+        shortFeedItems.filter { it.isLiked }.map { it.contentCode }.toSet()
     }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
@@ -812,6 +824,82 @@ private fun LinkTubeRoot() {
             showAccountDialog = true
         }
     }
+    var contentLikeBusyId by remember { mutableStateOf<String?>(null) }
+
+    val updateContentEngagement: (String, LinkTubeContentMetric) -> Unit = { contentId, metric ->
+        val updateVideo: (DemoVideo) -> DemoVideo = { item ->
+            if (item.contentId == contentId) {
+                item.copy(
+                    views = metric.viewCount.toString(),
+                    viewCount = metric.viewCount,
+                    likeCount = metric.likeCount,
+                    isLiked = metric.isLiked
+                )
+            } else item
+        }
+        videoItems = videoItems.map(updateVideo)
+        publicCreatorFeed = publicCreatorFeed.map(updateVideo)
+        subscriptionFeed = subscriptionFeed.map(updateVideo)
+        selectedWatchVideo = selectedWatchVideo?.let(updateVideo)
+        creatorBundle = creatorBundle.copy(
+            publishedVideos = creatorBundle.publishedVideos.map(updateVideo),
+            publishedShorts = creatorBundle.publishedShorts.map(updateVideo)
+        )
+        publicCreatorBundle = publicCreatorBundle.copy(
+            publishedVideos = publicCreatorBundle.publishedVideos.map(updateVideo),
+            publishedShorts = publicCreatorBundle.publishedShorts.map(updateVideo)
+        )
+    }
+
+    val toggleContentLike: (DemoVideo) -> Unit = { content ->
+        val contentId = content.contentId
+        when {
+            signedInUser == null -> {
+                Toast.makeText(context, "Sign in to sync likes.", Toast.LENGTH_SHORT).show()
+                openProfile()
+            }
+            contentId.isNullOrBlank() -> {
+                Toast.makeText(context, "Likes are available on uploaded LinkTube content.", Toast.LENGTH_SHORT).show()
+            }
+            contentLikeBusyId == contentId -> Unit
+            else -> scope.launch {
+                contentLikeBusyId = contentId
+                try {
+                    val metric = LinkTubeContentEngagementStore.setLiked(
+                        LinkTubeAuth.client,
+                        contentId,
+                        !content.isLiked
+                    )
+                    updateContentEngagement(contentId, metric)
+                } catch (error: Exception) {
+                    Toast.makeText(
+                        context,
+                        error.message?.take(180) ?: "Could not save your like.",
+                        Toast.LENGTH_LONG
+                    ).show()
+                } finally {
+                    if (contentLikeBusyId == contentId) contentLikeBusyId = null
+                }
+            }
+        }
+    }
+
+    val recordQualifiedContentView: (String?) -> Unit = { contentId ->
+        if (!contentId.isNullOrBlank() && signedInUser != null) {
+            scope.launch {
+                runCatching {
+                    LinkTubeContentEngagementStore.recordQualifiedView(
+                        LinkTubeAuth.client,
+                        contentId,
+                        playedSeconds = 10
+                    )
+                }.onSuccess { metric ->
+                    updateContentEngagement(contentId, metric)
+                }
+            }
+        }
+    }
+
     suspend fun reloadSubscriptions(userId: String) {
         val snapshot = LinkTubeSubscriptionStore.load(LinkTubeAuth.client, userId)
         subscribedCreators.clear()
@@ -1565,6 +1653,8 @@ private fun LinkTubeRoot() {
                                     }
                                 }
                             },
+                            onToggleLike = { toggleContentLike(watchVideo) },
+                            onQualifiedView = { recordQualifiedContentView(watchVideo.contentId) },
                             watchLaterSaved = savedWatchLater.any { it.contentCode == watchVideo.contentCode },
                             playlists = cloudPlaylists,
                             onToggleWatchLater = { toggleWatchLater(watchVideo.toSavedContent()) },
@@ -2031,17 +2121,10 @@ private fun LinkTubeRoot() {
                                 savedContentCodes = savedWatchLater.map { it.contentCode }.toSet(),
                                 likedContentCodes = likedShortContentCodes.toSet(),
                                 onToggleLike = { short ->
-                                    if (likedShortContentCodes.contains(short.contentCode)) {
-                                        likedShortContentCodes.remove(short.contentCode)
-                                    } else {
-                                        likedShortContentCodes.add(short.contentCode)
-                                    }
-                                    shortsLikePreferences.edit()
-                                        .putStringSet(
-                                            "liked_short_content_codes",
-                                            likedShortContentCodes.toSet()
-                                        )
-                                        .apply()
+                                    toggleContentLike(short.toDemoVideo())
+                                },
+                                onQualifiedView = { short ->
+                                    recordQualifiedContentView(short.contentId)
                                 },
                                 onShare = { short ->
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
@@ -3852,6 +3935,8 @@ private fun LinkTubeWatchPage(
     onVideoClick: (DemoVideo) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onAspectRatioDetected: (Float) -> Unit = {},
+    onToggleLike: () -> Unit = {},
+    onQualifiedView: () -> Unit = {},
     watchLaterSaved: Boolean = false,
     playlists: List<LinkTubePlaylist> = emptyList(),
     onToggleWatchLater: () -> Unit = {},
@@ -3870,12 +3955,16 @@ private fun LinkTubeWatchPage(
     onToggleSubscription: () -> Unit = {}
 ) {
     val displayTitle = cleanLinkTubeContentTitle(video.title)
-    val displayViews = cleanLinkTubeMetadata(video.views)
+    val displayViews = if (video.contentId != null) {
+        "${formatLinkTubeContentCount(video.viewCount)} views"
+    } else cleanLinkTubeMetadata(video.views)
+    val displayLikes = if (video.contentId != null) {
+        "${formatLinkTubeContentCount(video.likeCount)} likes"
+    } else null
     val displayAge = cleanLinkTubeMetadata(video.age)
     val context = LocalContext.current
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var descriptionExpanded by remember(video.id) { mutableStateOf(false) }
-    var isVideoLiked by remember(video.id) { mutableStateOf(false) }
     var creatorProvidedLinks by remember(video.creatorId) {
         mutableStateOf<List<LinkTubeSocialLink>>(emptyList())
     }
@@ -3929,7 +4018,8 @@ private fun LinkTubeWatchPage(
                     url = video.contentUrl.orEmpty(),
                     modifier = fittedPlayerModifier,
                     autoPlay = autoPlaySelectedVideo,
-                    onAspectRatioDetected = onAspectRatioDetected
+                    onAspectRatioDetected = onAspectRatioDetected,
+                    onQualifiedView = onQualifiedView
                 )
             } else {
                 Box(modifier = fittedPlayerModifier.background(Color.Black)) {
@@ -4018,7 +4108,7 @@ private fun LinkTubeWatchPage(
                     lineHeight = 22.sp,
                     fontWeight = FontWeight.ExtraBold
                 )
-                val watchMetadata = listOfNotNull(displayViews, displayAge).joinToString(" • ")
+                val watchMetadata = listOfNotNull(displayViews, displayLikes, displayAge).joinToString(" • ")
                 if (watchMetadata.isNotBlank()) {
                     Text(watchMetadata, color = Muted, fontSize = 11.sp)
                 }
@@ -4134,9 +4224,9 @@ private fun LinkTubeWatchPage(
                 LinkTubeWatchAction(
                     modifier = Modifier.weight(1f),
                     icon = Icons.Filled.ThumbUp,
-                    label = if (isVideoLiked) "Liked" else "Like",
-                    selected = isVideoLiked,
-                    onClick = { isVideoLiked = !isVideoLiked }
+                    label = if (video.isLiked) "Liked" else "Like",
+                    selected = video.isLiked,
+                    onClick = onToggleLike
                 )
                 LinkTubeWatchAction(
                     modifier = Modifier.weight(1f),
@@ -5030,6 +5120,7 @@ private fun ShortsPage(
     onPageChanged: (Int) -> Unit,
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onAspectRatioDetected: (DemoShort, Float) -> Unit = { _, _ -> },
+    onQualifiedView: (DemoShort) -> Unit = {},
     savedContentCodes: Set<String> = emptySet(),
     likedContentCodes: Set<String> = emptySet(),
     onToggleLike: (DemoShort) -> Unit = {},
@@ -5142,7 +5233,8 @@ private fun ShortsPage(
                     onToggleWatchLater = { onToggleWatchLater(short) },
                     onSaveToPlaylist = { playlistShort = short },
                     onDownload = { onDownload(short) },
-                    onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) }
+                    onAspectRatioDetected = { ratio -> onAspectRatioDetected(short, ratio) },
+                    onQualifiedView = { onQualifiedView(short) }
                 )
             }
         }
@@ -5340,7 +5432,8 @@ private fun YouTubeShortFeedPage(
     onToggleWatchLater: () -> Unit,
     onSaveToPlaylist: () -> Unit,
     onDownload: () -> Unit,
-    onAspectRatioDetected: (Float) -> Unit = {}
+    onAspectRatioDetected: (Float) -> Unit = {},
+    onQualifiedView: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF08090D)),
@@ -5368,7 +5461,8 @@ private fun YouTubeShortFeedPage(
                         shortsOverlayViewsLabel = shortsViewsLabel(short.views),
                         shortsOverlayLiked = liked,
                         onShortsOverlayLike = onToggleLike,
-                        onShortsOverlayShare = onShare
+                        onShortsOverlayShare = onShare,
+                        onQualifiedView = onQualifiedView
                     )
                 } else {
                     LinkTubeVideoThumbnail(
