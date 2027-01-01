@@ -10,21 +10,21 @@ import kotlinx.serialization.json.put
 
 /** Supabase-backed one-time meme view tracking. The database owns the 10-second rule. */
 internal object LinkTubeMemeViewStore {
-    suspend fun startOrRestart(client: SupabaseClient, memeKey: String): Boolean =
-        callBooleanRpc(client, "start_meme_view", memeKey)
+    suspend fun startOrRestart(client: SupabaseClient, memeId: String): Boolean =
+        callBooleanRpc(client, "start_creator_meme_view", memeId)
 
-    suspend fun complete(client: SupabaseClient, memeKey: String): Boolean =
-        callBooleanRpc(client, "complete_meme_view", memeKey)
+    suspend fun complete(client: SupabaseClient, memeId: String): Boolean =
+        callBooleanRpc(client, "complete_creator_meme_view", memeId)
 
     private suspend fun callBooleanRpc(
         client: SupabaseClient,
         function: String,
-        memeKey: String
+        memeId: String
     ): Boolean {
-        require(memeKey.isNotBlank()) { "Meme identifier is missing." }
+        require(memeId.isNotBlank()) { "Meme identifier is missing." }
         val rows = client.postgrest.rpc(
             function = function,
-            parameters = buildJsonObject { put("p_meme_key", memeKey) }
+            parameters = buildJsonObject { put("p_meme_id", memeId) }
         ).decodeList<JsonObject>()
 
         return rows.firstOrNull()

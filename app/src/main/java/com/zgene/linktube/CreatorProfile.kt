@@ -167,7 +167,9 @@ internal data class LinkTubeMeme(
     val title: String,
     val tags: List<String>,
     val imageUrl: String,
-    val createdAt: String
+    val createdAt: String,
+    val viewCount: Long = 0L,
+    val likeCount: Long = 0L
 )
 
 internal data class LinkTubeProfileBundle(
@@ -384,7 +386,7 @@ internal object LinkTubeProfileStore {
 
         // Memes live in a separate table so the existing video/Short publishing
         // constraints and daily upload accounting are not changed.
-        val publishedMemes = client.from("creator_memes")
+        val basePublishedMemes = client.from("creator_memes")
             .select {
                 filter {
                     eq("creator_id", userId)
@@ -408,6 +410,16 @@ internal object LinkTubeProfileStore {
                     createdAt = item.stringValue("created_at")
                 )
             }
+        val memeMetrics = runCatching {
+            LinkTubeMemeEngagementStore.loadMetrics(client, basePublishedMemes.map { it.id })
+        }.getOrDefault(emptyMap())
+        val publishedMemes = basePublishedMemes.map { meme ->
+            val metrics = memeMetrics[meme.id]
+            meme.copy(
+                viewCount = metrics?.viewCount ?: 0L,
+                likeCount = metrics?.likeCount ?: 0L
+            )
+        }
 
         val profile = profileJson?.let {
             LinkTubeProfile(
@@ -1509,6 +1521,24 @@ private fun ProfileMemeCard(meme: LinkTubeMeme, modifier: Modifier = Modifier) {
                         overflow = TextOverflow.Ellipsis
                     )
                 }
+            }
+            Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    "◉ " + formatLinkTubeMemeCount(meme.viewCount) + " views",
+                    color = UniverseMuted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+                Text(
+                    "♥ " + formatLinkTubeMemeCount(meme.likeCount) + " likes",
+                    color = UniverseMuted,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
             }
             LinkTubeMemeDownloadPngButton(meme)
         }
