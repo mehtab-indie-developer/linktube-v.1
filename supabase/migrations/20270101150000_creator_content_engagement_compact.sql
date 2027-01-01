@@ -43,8 +43,6 @@ create or replace function public.set_creator_content_like(p_content_id uuid, p_
 returns table(content_id uuid, view_count bigint, like_count bigint, is_liked boolean)
 language plpgsql security definer set search_path = ''
 as $function$
-declare
-    v_creator_id uuid;
 begin
     if (select auth.uid()) is null then
         raise exception 'Sign in to like content.' using errcode = '42501';
@@ -52,14 +50,11 @@ begin
     if p_content_id is null or p_is_liked is null then
         raise exception 'Invalid content like request.' using errcode = '22023';
     end if;
-    select content.creator_id into v_creator_id
-    from public.creator_content as content
-    where content.id = p_content_id and content.visibility = 'public';
-    if not found then
+    if not exists (
+        select 1 from public.creator_content as content
+        where content.id = p_content_id and content.visibility = 'public'
+    ) then
         raise exception 'This public content could not be found.' using errcode = 'P0002';
-    end if;
-    if v_creator_id = (select auth.uid()) then
-        raise exception 'You cannot like your own content.' using errcode = '42501';
     end if;
 
     if p_is_liked then
@@ -88,7 +83,6 @@ returns table(content_id uuid, view_count bigint, like_count bigint, is_liked bo
 language plpgsql security definer set search_path = ''
 as $function$
 declare
-    v_creator_id uuid;
     v_now timestamptz := pg_catalog.clock_timestamp();
 begin
     if (select auth.uid()) is null then
@@ -98,27 +92,25 @@ begin
        or p_played_seconds < 10 or p_played_seconds > 60 then
         raise exception 'A view requires at least 10 seconds of playback.' using errcode = '22023';
     end if;
-    select content.creator_id into v_creator_id
-    from public.creator_content as content
-    where content.id = p_content_id and content.visibility = 'public';
-    if not found then
+    if not exists (
+        select 1 from public.creator_content as content
+        where content.id = p_content_id and content.visibility = 'public'
+    ) then
         raise exception 'This public content could not be found.' using errcode = 'P0002';
     end if;
 
-    if v_creator_id <> (select auth.uid()) then
-        insert into public.creator_content_engagement as existing
-            (content_id, user_id, view_count, last_viewed_at)
-        values (p_content_id, (select auth.uid()), 1, v_now)
-        on conflict (content_id, user_id) do update set
-            view_count = case
-                when existing.last_viewed_at is null
-                  or existing.last_viewed_at <= v_now - interval '30 minutes'
-                then existing.view_count + 1 else existing.view_count end,
-            last_viewed_at = case
-                when existing.last_viewed_at is null
-                  or existing.last_viewed_at <= v_now - interval '30 minutes'
-                then v_now else existing.last_viewed_at end;
-    end if;
+    insert into public.creator_content_engagement as existing
+        (content_id, user_id, view_count, last_viewed_at)
+    values (p_content_id, (select auth.uid()), 1, v_now)
+    on conflict (content_id, user_id) do update set
+        view_count = case
+            when existing.last_viewed_at is null
+              or existing.last_viewed_at <= v_now - interval '30 minutes'
+            then existing.view_count + 1 else existing.view_count end,
+        last_viewed_at = case
+            when existing.last_viewed_at is null
+              or existing.last_viewed_at <= v_now - interval '30 minutes'
+            then v_now else existing.last_viewed_at end;
 
     return query
     select p_content_id,
