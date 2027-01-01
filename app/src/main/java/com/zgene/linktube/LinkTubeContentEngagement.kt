@@ -69,18 +69,15 @@ internal object LinkTubeContentEngagementStore {
         return row.toLinkTubeContentMetric()
     }
 
-    suspend fun recordQualifiedView(
+    suspend fun recordViewOnce(
         client: SupabaseClient,
-        contentId: String,
-        playedSeconds: Int
+        contentId: String
     ): LinkTubeContentMetric {
         require(contentId.isNotBlank()) { "Content identifier is missing." }
-        require(playedSeconds in 10..60) { "A qualified view requires 10 seconds of playback." }
         val row = client.postgrest.rpc(
             function = "record_creator_content_view",
             parameters = buildJsonObject {
                 put("p_content_id", contentId)
-                put("p_played_seconds", playedSeconds)
             }
         ).decodeList<JsonObject>().firstOrNull()
             ?: error("Supabase did not return the saved view count.")
