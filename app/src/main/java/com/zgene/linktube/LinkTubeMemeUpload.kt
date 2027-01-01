@@ -9,6 +9,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -404,6 +405,34 @@ private fun convertImageToWebp(source: ByteArray): ByteArray {
 
 @Composable
 internal fun LinkTubeMemeDownloadPngButton(meme: LinkTubeMeme) {
+    LinkTubeMemePngDownloadControl(
+        title = meme.title,
+        imageUrl = meme.imageUrl,
+        compact = false
+    )
+}
+
+@Composable
+internal fun LinkTubeMemeDownloadPngAction(
+    title: String,
+    imageUrl: String,
+    modifier: Modifier = Modifier
+) {
+    LinkTubeMemePngDownloadControl(
+        title = title,
+        imageUrl = imageUrl,
+        compact = true,
+        modifier = modifier
+    )
+}
+
+@Composable
+private fun LinkTubeMemePngDownloadControl(
+    title: String,
+    imageUrl: String,
+    compact: Boolean,
+    modifier: Modifier = Modifier
+) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var saving by remember { mutableStateOf(false) }
@@ -415,7 +444,7 @@ internal fun LinkTubeMemeDownloadPngButton(meme: LinkTubeMeme) {
                 saving = true
                 try {
                     val pngBytes = withContext(Dispatchers.IO) {
-                        downloadWebpAsPng(meme.imageUrl)
+                        downloadWebpAsPng(imageUrl)
                     }
                     withContext(Dispatchers.IO) {
                         val output = context.contentResolver.openOutputStream(destination, "w")
@@ -436,20 +465,44 @@ internal fun LinkTubeMemeDownloadPngButton(meme: LinkTubeMeme) {
         }
     }
 
-    TextButton(
-        onClick = {
-            val safeName = meme.title.trim()
-                .replace(Regex("[^A-Za-z0-9_-]+"), "_")
-                .trim('_')
-                .take(64)
-                .ifBlank { "LinkTube-Meme" } + ".png"
-            documentPicker.launch(safeName)
-        },
-        enabled = !saving
-    ) {
-        Icon(Icons.Filled.Download, null, modifier = Modifier.size(15.dp))
-        Spacer(Modifier.size(5.dp))
-        Text(if (saving) "Saving PNG…" else "Download PNG", fontSize = 10.sp)
+    val safeName = title.trim()
+        .replace(Regex("[^A-Za-z0-9_-]+"), "_")
+        .trim('_')
+        .take(64)
+        .ifBlank { "LinkTube-Meme" } + ".png"
+    val openPicker = { documentPicker.launch(safeName) }
+
+    if (compact) {
+        Column(
+            modifier = modifier
+                .clip(RoundedCornerShape(10.dp))
+                .clickable(enabled = !saving, onClick = openPicker),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            Icon(
+                Icons.Filled.Download,
+                contentDescription = "Download meme as PNG",
+                tint = LinkTubeAppTheme.text,
+                modifier = Modifier.size(19.dp)
+            )
+            Text(
+                if (saving) "Saving…" else "Download",
+                color = LinkTubeAppTheme.text,
+                fontSize = 9.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
+            )
+        }
+    } else {
+        TextButton(
+            onClick = openPicker,
+            enabled = !saving
+        ) {
+            Icon(Icons.Filled.Download, null, modifier = Modifier.size(15.dp))
+            Spacer(Modifier.size(5.dp))
+            Text(if (saving) "Saving PNG…" else "Download PNG", fontSize = 10.sp)
+        }
     }
 }
 
