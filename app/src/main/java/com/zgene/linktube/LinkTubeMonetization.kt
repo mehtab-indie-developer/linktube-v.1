@@ -149,13 +149,13 @@ private fun monetizationCount(value: Long): String = when {
 internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: () -> Unit) {
     var data by remember { mutableStateOf<MonetizationData?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var page by remember { mutableStateOf("overview") }
     val scope = rememberCoroutineScope()
 
     suspend fun load() {
         loading = true
-        error = null
+        loadError = null
         runCatching {
             val row = client.postgrest.rpc("get_my_linktube_monetization_dashboard")
                 .decodeList<JsonObject>().firstOrNull()
@@ -164,7 +164,7 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
                 ?.toDashboard()
                 ?: error("The monetization response was incomplete.")
         }.onSuccess { data = it }
-            .onFailure { error = it.message?.take(220) ?: "Could not load monetization data." }
+            .onFailure { loadError = it.message?.take(220) ?: "Could not load monetization data." }
         loading = false
     }
 
@@ -225,7 +225,7 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
             ) {
                 Icon(Icons.Filled.Info, contentDescription = null, tint = MonetizationBlue, modifier = Modifier.size(38.dp))
                 Text("Monetization data unavailable", color = MonetizationInk, fontSize = 16.sp, fontWeight = FontWeight.Bold)
-                Text(error.orEmpty(), color = MonetizationMuted, fontSize = 11.sp)
+                Text(loadError.orEmpty(), color = MonetizationMuted, fontSize = 11.sp)
                 Button(onClick = { scope.launch { load() } }, colors = ButtonDefaults.buttonColors(containerColor = MonetizationBlue)) {
                     Text("Retry")
                 }
@@ -236,7 +236,7 @@ internal fun LinkTubeCreatorEarningsDashboard(client: SupabaseClient, onBack: ()
                 Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(14.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)
             ) {
-                if (error != null) Notice("Refresh incomplete", error.orEmpty(), Tone.Warning)
+                if (loadError != null) Notice("Refresh incomplete", loadError.orEmpty(), Tone.Warning)
                 when (page) {
                     "overview" -> OverviewPage(loaded)
                     "content" -> ContentPage(loaded)
