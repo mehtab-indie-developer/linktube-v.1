@@ -1,6 +1,7 @@
 package com.zgene.linktube
 
 import android.content.Context
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
@@ -30,8 +31,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -48,18 +52,57 @@ private data class SettingsEntry(
     val group: String? = null
 )
 
-private data class SettingsAboutBlock(
-    val eyebrow: String,
-    val title: String,
-    val description: String
-)
-
 private data class SettingsSection(
     val title: String,
     val subtitle: String,
     val icon: ImageVector,
-    val entries: List<SettingsEntry>,
-    val aboutBlocks: List<SettingsAboutBlock> = emptyList()
+    val entries: List<SettingsEntry>
+)
+
+private data class AboutWebLink(val title: String, val description: String, val url: String)
+
+private data class AboutWebGroup(val title: String, val subtitle: String, val links: List<AboutWebLink>)
+
+private data class OpenSourceCredit(
+    val name: String,
+    val purpose: String,
+    val version: String,
+    val licence: String,
+    val url: String
+)
+
+private val aboutWebGroups = listOf(
+    AboutWebGroup("LINKTUBE", "Product information and community resources", listOf(
+        AboutWebLink("LinkTube project", "Product overview on the official Zgene Network Studio project board.", "https://mehtab-indie-developer.github.io/zgene-network-studio/projects.html#linktube"),
+        AboutWebLink("LinkTube community guidelines", "Standards for creators, viewers and community participation.", "https://mehtab-indie-developer.github.io/linktube-community-guidelines/")
+    )),
+    AboutWebGroup("TRUST, SAFETY & CREATOR POLICIES", "Official LinkTube policy documents", listOf(
+        AboutWebLink("Copyright & takedown", "Rights notices, copyright complaints and removal requests.", "https://mehtab-indie-developer.github.io/linktube-copyright-takedown/"),
+        AboutWebLink("Child safety", "Child protection and safeguarding standards.", "https://mehtab-indie-developer.github.io/linktube-child-safety/"),
+        AboutWebLink("Content moderation", "Content review, enforcement, strikes and appeals.", "https://mehtab-indie-developer.github.io/linktube-content-moderation/"),
+        AboutWebLink("Creator revenue share", "Eligibility, qualifying activity and payment framework.", "https://mehtab-indie-developer.github.io/linktube-revenue-share/"),
+        AboutWebLink("Grievance redressal", "Official grievance and complaint information.", "https://mehtab-indie-developer.github.io/linktube-grievance-officer/"),
+        AboutWebLink("Platform disclaimer", "LinkTube's independent status and third-party platform notice.", "https://mehtab-indie-developer.github.io/linktube-disclaimer/")
+    )),
+    AboutWebGroup("ZGENE NETWORK STUDIO", "The independent studio behind LinkTube", listOf(
+        AboutWebLink("Studio website", "The official Zgene Network Studio website.", "https://mehtab-indie-developer.github.io/zgene-network-studio/"),
+        AboutWebLink("Studio projects", "Products, work in progress and future concepts.", "https://mehtab-indie-developer.github.io/zgene-network-studio/projects.html"),
+        AboutWebLink("Contact the studio", "Support, collaboration and general enquiries.", "mailto:zgenenetwork@gmail.com?subject=LinkTube%20and%20Zgene%20Enquiry")
+    )),
+    AboutWebGroup("STUDIO LEGAL INFORMATION", "Studio-wide policies; read alongside applicable LinkTube notices", listOf(
+        AboutWebLink("Privacy policy", "Studio-wide privacy framework and data rights.", "https://mehtab-indie-developer.github.io/zgene-privacy-policy/"),
+        AboutWebLink("Terms of service", "General terms for Zgene Network Studio services.", "https://mehtab-indie-developer.github.io/zgene-terms-of-service/"),
+        AboutWebLink("Refund policy", "Refund and cancellation information for eligible purchases.", "https://mehtab-indie-developer.github.io/zgene-refund-policy/"),
+        AboutWebLink("Account & data deletion", "How to request account and associated data deletion.", "https://mehtab-indie-developer.github.io/zgene-account-data-deletion/")
+    ))
+)
+
+private val openSourceCredits = listOf(
+    OpenSourceCredit("AndroidX & Jetpack Compose", "Android UI, app components and platform compatibility.", "AndroidX libraries", "Apache License 2.0", "https://github.com/androidx/androidx/blob/androidx-main/LICENSE.txt"),
+    OpenSourceCredit("Kotlin", "Application language and compiler.", "Kotlin 2.2.10", "Apache License 2.0", "https://github.com/JetBrains/kotlin/blob/master/license/LICENSE.txt"),
+    OpenSourceCredit("Ktor", "HTTP networking client.", "Ktor 3.2.1", "Apache License 2.0", "https://github.com/ktorio/ktor/blob/main/LICENSE"),
+    OpenSourceCredit("Coil", "Image loading for Android and Compose.", "Coil 2.7.0", "Apache License 2.0", "https://github.com/coil-kt/coil/blob/main/README.md#license"),
+    OpenSourceCredit("Supabase Kotlin", "Authentication, database and storage client SDK.", "Supabase BOM 3.2.0", "MIT License", "https://github.com/supabase/supabase-kt/blob/master/LICENSE")
 )
 
 private val settingsSections = listOf(
@@ -180,140 +223,9 @@ private val settingsSections = listOf(
     ),
     SettingsSection(
         "Help & About",
-        "About LinkTube, its studio and official web resources",
+        "Product information, studio credits and official resources",
         Icons.Filled.Help,
-        listOf(
-            SettingsEntry(
-                "LinkTube Project Page",
-                "Discover LinkTube on the official Zgene Network Studio project board.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/zgene-network-studio/projects.html#linktube",
-                group = "LINKTUBE WEB LINKS"
-            ),
-            SettingsEntry(
-                "LinkTube Policy Centre",
-                "Open LinkTube's published community and platform policy pages.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-community-guidelines/",
-                group = "LINKTUBE WEB LINKS"
-            ),
-            SettingsEntry(
-                "Community Guidelines",
-                "Community standards for viewers and creators.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-community-guidelines/",
-                group = "LINKTUBE POLICIES"
-            ),
-            SettingsEntry(
-                "Copyright & Takedown",
-                "Copyright complaints, intellectual-property notices and takedown process.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-copyright-takedown/",
-                group = "LINKTUBE POLICIES"
-            ),
-            SettingsEntry(
-                "Child Safety",
-                "LinkTube's child-protection and safety standards.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-child-safety/",
-                group = "LINKTUBE POLICIES"
-            ),
-            SettingsEntry(
-                "Content Moderation",
-                "Content review, enforcement, strikes and appeals.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-content-moderation/",
-                group = "LINKTUBE POLICIES"
-            ),
-            SettingsEntry(
-                "Creator Revenue Share",
-                "Eligibility, qualifying activity and creator payment policy.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-revenue-share/",
-                group = "LINKTUBE POLICIES"
-            ),
-            SettingsEntry(
-                "Grievance Redressal",
-                "Official complaint and grievance information.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-grievance-officer/",
-                group = "LINKTUBE POLICIES"
-            ),
-            SettingsEntry(
-                "Platform Disclaimer",
-                "Information about LinkTube and third-party platforms.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/linktube-disclaimer/",
-                group = "LINKTUBE POLICIES"
-            ),
-            SettingsEntry(
-                "Zgene Network Studio Website",
-                "Visit the independent studio behind LinkTube.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/zgene-network-studio/",
-                group = "ZGENE NETWORK STUDIO"
-            ),
-            SettingsEntry(
-                "Studio Projects",
-                "Explore the studio's products, work in progress and future concepts.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/zgene-network-studio/projects.html",
-                group = "ZGENE NETWORK STUDIO"
-            ),
-            SettingsEntry(
-                "Contact Zgene Network Studio",
-                "Contact the studio for support, collaboration and general enquiries.",
-                "OPEN EMAIL",
-                url = "mailto:zgenenetwork@gmail.com?subject=LinkTube%20and%20Zgene%20Enquiry",
-                group = "ZGENE NETWORK STUDIO"
-            ),
-            SettingsEntry(
-                "Privacy Policy",
-                "Studio-wide privacy framework. Read it with any LinkTube-specific notices.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/zgene-privacy-policy/",
-                group = "STUDIO POLICY LINKS"
-            ),
-            SettingsEntry(
-                "Terms of Service",
-                "Studio-wide service terms and conditions.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/zgene-terms-of-service/",
-                group = "STUDIO POLICY LINKS"
-            ),
-            SettingsEntry(
-                "Refund Policy",
-                "Information about refunds for eligible studio purchases.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/zgene-refund-policy/",
-                group = "STUDIO POLICY LINKS"
-            ),
-            SettingsEntry(
-                "Account & Data Deletion",
-                "How to request account and associated personal-data deletion.",
-                "OPEN WEBSITE",
-                url = "https://mehtab-indie-developer.github.io/zgene-account-data-deletion/",
-                group = "STUDIO POLICY LINKS"
-            ),
-            SettingsEntry(
-                "App version",
-                "LinkTube version information from the installed app.",
-                "APP INFORMATION",
-                group = "APP INFORMATION"
-            )
-        ),
-        aboutBlocks = listOf(
-            SettingsAboutBlock(
-                "THE PRODUCT",
-                "About LinkTube",
-                "LinkTube is an independent, creator-focused video discovery app developed by Zgene Network Studio. It brings YouTube videos and Shorts together with creator profiles, subscriptions, playlists and creator-focused tools in one connected experience. Our aim is to make discovering content and sharing a creator's work feel clear, useful and connected. LinkTube is an independent product and is not affiliated with or endorsed by YouTube or Google."
-            ),
-            SettingsAboutBlock(
-                "THE STUDIO",
-                "About Zgene Network Studio",
-                "Zgene Network Studio is an independent creative technology studio building applications, games, animation and digital experiences. We are a small, focused team with a wide creative and technical outlook. We bring ideas through design, engineering and iteration, aiming to make products that feel considered, useful and different—not simply more of the same. Our work is guided by curiosity, thoughtful craft, collaboration and continuous learning. We believe ambition is not measured by team size, but by the care and originality behind what we build."
-            )
-        )
+        emptyList()
     )
 )
 
@@ -469,110 +381,274 @@ internal fun LinkTubeSettingsScreen(
             )
         } else {
             val section = selectedSection!!
-            if (section.title == "Appearance & Accessibility") {
-                Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(17.dp)) {
-                    Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                        Text("App theme", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                        Text("This setting applies across LinkTube and is saved on this device.", color = muted, fontSize = 11.sp)
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            ThemeChoice("☀  White", selected = !dark, modifier = Modifier.weight(1f)) {
-                                LinkTubeAppTheme.setDark(context, false)
-                            }
-                            ThemeChoice("☾  Black", selected = dark, modifier = Modifier.weight(1f)) {
-                                LinkTubeAppTheme.setDark(context, true)
-                            }
-                        }
-                    }
-                }
-            }
-
-            if (section.aboutBlocks.isNotEmpty()) {
-                section.aboutBlocks.forEach { block ->
-                    Card(
-                        colors = CardDefaults.cardColors(containerColor = card),
-                        shape = RoundedCornerShape(18.dp)
-                    ) {
-                        Column(
-                            Modifier.fillMaxWidth().padding(16.dp),
-                            verticalArrangement = Arrangement.spacedBy(8.dp)
-                        ) {
-                            Text(
-                                block.eyebrow,
-                                color = red,
-                                fontSize = 9.sp,
-                                fontWeight = FontWeight.ExtraBold,
-                                letterSpacing = 1.1.sp
-                            )
-                            Text(block.title, color = ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
-                            Text(block.description, color = muted, fontSize = 11.sp, lineHeight = 17.sp)
-                        }
-                    }
-                }
-            }
-
-            Text(
-                if (section.title == "Help & About") "OFFICIAL WEB LINKS" else "SETTINGS",
-                color = muted,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.ExtraBold,
-                letterSpacing = 0.8.sp,
-                modifier = Modifier.padding(start = 3.dp, top = 3.dp)
-            )
-
-            var previousGroup: String? = null
-            section.entries.forEach { entry ->
-                if (entry.group != null && entry.group != previousGroup) {
-                    Text(
-                        entry.group,
-                        color = muted,
-                        fontSize = 9.sp,
-                        fontWeight = FontWeight.ExtraBold,
-                        letterSpacing = 0.9.sp,
-                        modifier = Modifier.padding(start = 3.dp, top = 8.dp, bottom = 1.dp)
-                    )
-                    previousGroup = entry.group
-                }
-                val isAvailable = entry.status == "AVAILABLE" || entry.status.startsWith("OPEN ")
-                val canOpen = entry.destination != null || entry.url != null
-                Surface(
-                    modifier = Modifier.fillMaxWidth().then(
-                        if (canOpen) Modifier.clickable { openEntry(entry) } else Modifier
-                    ),
-                    color = card,
-                    shape = RoundedCornerShape(15.dp),
-                    border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline.copy(alpha = 0.65f))
-                ) {
-                    Row(
-                        Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(10.dp)
-                    ) {
-                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                            Text(entry.title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
-                            Text(entry.description, color = muted, fontSize = 10.sp, lineHeight = 14.sp)
-                        }
-                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                            SettingsStatus(entry.status, available = isAvailable, accent = blue, muted = muted)
-                            if (canOpen) {
-                                Text("OPEN  ↗", color = blue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
-                            }
-                        }
-                    }
-                }
-            }
-
-            Surface(color = card, shape = RoundedCornerShape(14.dp)) {
-                Text(
-                    "LinkTube does not show a switch for a feature until its behaviour is connected. This keeps settings honest and prevents controls that appear to work but do nothing.",
-                    color = muted,
-                    fontSize = 10.sp,
-                    lineHeight = 15.sp,
-                    modifier = Modifier.fillMaxWidth().padding(13.dp)
+            if (section.title == "Help & About") {
+                LinkTubeAboutPage(
+                    appVersion = BuildConfig.VERSION_NAME,
+                    onOpenUrl = { url -> runCatching { uriHandler.openUri(url) } }
                 )
+            } else {
+                if (section.title == "Appearance & Accessibility") {
+                    Card(colors = CardDefaults.cardColors(containerColor = card), shape = RoundedCornerShape(17.dp)) {
+                        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Text("App theme", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                            Text("This setting applies across LinkTube and is saved on this device.", color = muted, fontSize = 11.sp)
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                                ThemeChoice("☀  White", selected = !dark, modifier = Modifier.weight(1f)) {
+                                    LinkTubeAppTheme.setDark(context, false)
+                                }
+                                ThemeChoice("☾  Black", selected = dark, modifier = Modifier.weight(1f)) {
+                                    LinkTubeAppTheme.setDark(context, true)
+                                }
+                            }
+                        }
+                    }
+                }
+                Text("SETTINGS", color = muted, fontSize = 10.sp, fontWeight = FontWeight.ExtraBold,
+                    letterSpacing = 0.8.sp, modifier = Modifier.padding(start = 3.dp, top = 3.dp))
+                section.entries.forEach { entry ->
+                    val isAvailable = entry.status == "AVAILABLE"
+                    val canOpen = entry.destination != null
+                    Surface(
+                        modifier = Modifier.fillMaxWidth().then(
+                            if (canOpen) Modifier.clickable { openDestination(entry.destination) } else Modifier
+                        ),
+                        color = card,
+                        shape = RoundedCornerShape(15.dp),
+                        border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline.copy(alpha = 0.65f))
+                    ) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 13.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                                Text(entry.title, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                Text(entry.description, color = muted, fontSize = 10.sp, lineHeight = 14.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                SettingsStatus(entry.status, available = isAvailable, accent = blue, muted = muted)
+                                if (canOpen) Text("OPEN  ›", color = blue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                            }
+                        }
+                    }
+                }
+                Surface(color = card, shape = RoundedCornerShape(14.dp)) {
+                    Text(
+                        "LinkTube does not show a switch for a feature until its behaviour is connected. This keeps settings honest and prevents controls that appear to work but do nothing.",
+                        color = muted, fontSize = 10.sp, lineHeight = 15.sp,
+                        modifier = Modifier.fillMaxWidth().padding(13.dp)
+                    )
+                }
             }
         }
 
         Text("LinkTube  •  Settings", Modifier.fillMaxWidth().padding(vertical = 7.dp), color = muted, fontSize = 10.sp, textAlign = TextAlign.Center)
+    }
+}
+
+
+@Composable
+private fun LinkTubeAboutPage(appVersion: String, onOpenUrl: (String) -> Unit) {
+    val ink = LinkTubeAppTheme.text
+    val muted = LinkTubeAppTheme.mutedText
+    val card = LinkTubeAppTheme.surfaceElevated
+    val outline = LinkTubeAppTheme.outline
+
+    Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+        Box(
+            modifier = Modifier.fillMaxWidth()
+                .clip(RoundedCornerShape(24.dp))
+                .background(Brush.linearGradient(listOf(Color(0xFF101B2B), Color(0xFF173A5D), Color(0xFF10263D))))
+                .padding(19.dp)
+        ) {
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Image(
+                        painter = painterResource(R.drawable.linktube_official_logo),
+                        contentDescription = "Official LinkTube logo",
+                        modifier = Modifier.width(176.dp).height(52.dp),
+                        contentScale = ContentScale.Fit
+                    )
+                    Spacer(Modifier.weight(1f))
+                    Surface(color = Color.White.copy(alpha = 0.12f), shape = RoundedCornerShape(8.dp)) {
+                        Text("V$appVersion", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.Bold,
+                            modifier = Modifier.padding(horizontal = 9.dp, vertical = 6.dp))
+                    }
+                }
+                Box(Modifier.fillMaxWidth().height(1.dp).background(Color.White.copy(alpha = 0.16f)))
+                Text("A ZGENE NETWORK STUDIO PRODUCT", color = Color(0xFF9EC5E8), fontSize = 9.sp,
+                    fontWeight = FontWeight.ExtraBold, letterSpacing = 1.25.sp)
+                Text("Video discovery,\nwith creators at the centre.", color = Color.White,
+                    fontSize = 23.sp, lineHeight = 28.sp, fontWeight = FontWeight.ExtraBold)
+                Text("An independent creator-focused platform built to bring YouTube videos, Shorts and creator experiences together.",
+                    color = Color(0xFFD4E0ED), fontSize = 11.sp, lineHeight = 17.sp)
+            }
+        }
+        AboutNarrativeCard(
+            "THE PRODUCT", "About LinkTube",
+            "LinkTube is an independent, creator-focused video discovery app developed by Zgene Network Studio. It brings YouTube videos and Shorts together with creator profiles, subscriptions, playlists and creator tools in one connected experience. Our aim is to make discovering content and following the work of creators feel clear, useful and connected.",
+            "LinkTube is an independent product. It is not owned, operated, sponsored or endorsed by YouTube or Google.",
+            card, ink, muted, Color(0xFFED3044)
+        )
+        AboutNarrativeCard(
+            "THE STUDIO", "Zgene Network Studio",
+            "Zgene Network Studio is an independent creative technology and development studio building applications, games, animation and digital experiences. We are a small, focused team working across product design, engineering and visual craft. We take ideas from concept through experimentation and iteration, with the aim of making products that are useful, engaging and distinctive.",
+            "Small team. Distinctive work. Built with curiosity, care and continuous learning.",
+            card, ink, muted, Color(0xFF2674E8)
+        )
+        AboutCreditsCard(card, ink, muted, outline)
+        AboutCopyrightCard(card, ink, muted, outline, onOpenUrl)
+        OpenSourceAcknowledgementsCard(card, ink, muted, outline, onOpenUrl)
+        aboutWebGroups.forEach { group ->
+            AboutWebGroupCard(group, card, ink, muted, outline, onOpenUrl)
+        }
+        Text("© 2027 Zgene Network Studio. All rights reserved.",
+            modifier = Modifier.fillMaxWidth().padding(vertical = 5.dp),
+            color = muted, fontSize = 10.sp, textAlign = TextAlign.Center)
+    }
+}
+
+@Composable
+private fun AboutNarrativeCard(
+    eyebrow: String, title: String, body: String, note: String,
+    card: Color, ink: Color, muted: Color, accent: Color
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = card),
+        shape = RoundedCornerShape(19.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, LinkTubeAppTheme.outline.copy(alpha = 0.65f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text(eyebrow, color = accent, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Text(title, color = ink, fontSize = 17.sp, fontWeight = FontWeight.ExtraBold)
+            Text(body, color = muted, fontSize = 11.sp, lineHeight = 18.sp)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(LinkTubeAppTheme.outline.copy(alpha = 0.7f)))
+            Text(note, color = ink, fontSize = 10.sp, lineHeight = 16.sp, fontWeight = FontWeight.Medium)
+        }
+    }
+}
+
+@Composable
+private fun AboutCreditsCard(card: Color, ink: Color, muted: Color, outline: Color) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = card),
+        shape = RoundedCornerShape(19.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, outline.copy(alpha = 0.65f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Text("CREATORS & OWNERSHIP", color = Color(0xFF2674E8), fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Text("Created and developed by Zgene Network Studio", color = ink, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+            Text("Product direction, application design and development are led by Zgene Network Studio. LinkTube is developed as an original, independent studio product.",
+                color = muted, fontSize = 11.sp, lineHeight = 17.sp)
+            Box(Modifier.fillMaxWidth().height(1.dp).background(outline.copy(alpha = 0.7f)))
+            Text("Creator content remains creator-owned", color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold)
+            Text("Creators retain the rights they hold in their videos, Shorts, names and submitted materials. Linking to creator content does not transfer ownership of that content to LinkTube.",
+                color = muted, fontSize = 11.sp, lineHeight = 17.sp)
+        }
+    }
+}
+
+@Composable
+private fun AboutCopyrightCard(
+    card: Color, ink: Color, muted: Color, outline: Color, onOpenUrl: (String) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = card),
+        shape = RoundedCornerShape(19.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, outline.copy(alpha = 0.65f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+            Text("INTELLECTUAL PROPERTY", color = Color(0xFFED3044), fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Text("Copyright & trademarks", color = ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Text("© 2027 Zgene Network Studio. All rights reserved. The LinkTube name, official logo, original artwork, application interface, software and other original LinkTube materials are owned by Zgene Network Studio or used under licence. They may not be copied, republished, redistributed or used commercially without permission, except where permitted by law.",
+                color = muted, fontSize = 11.sp, lineHeight = 18.sp)
+            Text("YouTube, Google and other third-party names, logos and content remain the property of their respective owners. Their appearance in LinkTube does not imply a partnership or endorsement.",
+                color = muted, fontSize = 11.sp, lineHeight = 18.sp)
+            AboutActionRow("Copyright & takedown policy", "Submit an intellectual-property notice or read the process.",
+                "VIEW POLICY", { onOpenUrl("https://mehtab-indie-developer.github.io/linktube-copyright-takedown/") }, ink, muted)
+            AboutActionRow("Third-party platform disclaimer", "Read LinkTube's independent-platform notice.",
+                "VIEW NOTICE", { onOpenUrl("https://mehtab-indie-developer.github.io/linktube-disclaimer/") }, ink, muted)
+        }
+    }
+}
+
+@Composable
+private fun OpenSourceAcknowledgementsCard(
+    card: Color, ink: Color, muted: Color, outline: Color, onOpenUrl: (String) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = card),
+        shape = RoundedCornerShape(19.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, outline.copy(alpha = 0.65f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(17.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Text("THIRD-PARTY SOFTWARE", color = Color(0xFF2674E8), fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.1.sp)
+            Text("Open-source acknowledgements", color = ink, fontSize = 16.sp, fontWeight = FontWeight.ExtraBold)
+            Text("LinkTube uses the open-source components listed below. Each component remains the property of its respective authors and is provided under its own licence.",
+                color = muted, fontSize = 11.sp, lineHeight = 17.sp)
+            openSourceCredits.forEachIndexed { index, credit ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(outline.copy(alpha = 0.7f)))
+                Column(
+                    Modifier.fillMaxWidth().clip(RoundedCornerShape(11.dp)).clickable { onOpenUrl(credit.url) }.padding(vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(3.dp)
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(credit.name, color = ink, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
+                        Text(credit.licence, color = Color(0xFF2674E8), fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                    }
+                    Text(credit.purpose, color = muted, fontSize = 10.sp, lineHeight = 15.sp)
+                    Text(credit.version + "  ·  View licence ↗", color = muted, fontSize = 9.sp)
+                }
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(outline.copy(alpha = 0.7f)))
+            Text("This is a selected list of direct app dependencies from the Android build configuration. Transitive packages may carry additional notices and licence terms.",
+                color = muted, fontSize = 10.sp, lineHeight = 15.sp)
+            Text("THIRD-PARTY SDK NOTICE", color = Color(0xFFED3044), fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = 0.9.sp)
+            Text("Google Mobile Ads SDK is a separate third-party SDK and is not listed as open-source software here. Its own Google terms apply.",
+                color = muted, fontSize = 10.sp, lineHeight = 15.sp)
+            AboutActionRow("Google Mobile Ads documentation", "SDK information and applicable Google terms.",
+                "OPEN ↗", { onOpenUrl("https://developers.google.com/admob/android/quick-start") }, ink, muted)
+        }
+    }
+}
+
+@Composable
+private fun AboutWebGroupCard(
+    group: AboutWebGroup, card: Color, ink: Color, muted: Color, outline: Color, onOpenUrl: (String) -> Unit
+) {
+    Card(
+        colors = CardDefaults.cardColors(containerColor = card),
+        shape = RoundedCornerShape(19.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, outline.copy(alpha = 0.65f))
+    ) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Text(group.title, color = Color(0xFF2674E8), fontSize = 9.sp,
+                fontWeight = FontWeight.ExtraBold, letterSpacing = 1.05.sp)
+            Text(group.subtitle, color = muted, fontSize = 10.sp, lineHeight = 15.sp, modifier = Modifier.padding(bottom = 5.dp))
+            group.links.forEachIndexed { index, link ->
+                if (index > 0) Box(Modifier.fillMaxWidth().height(1.dp).background(outline.copy(alpha = 0.7f)))
+                AboutActionRow(link.title, link.description, "OPEN ↗", { onOpenUrl(link.url) }, ink, muted)
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutActionRow(
+    title: String, description: String, trailing: String, onClick: () -> Unit, ink: Color, muted: Color
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(10.dp)).clickable(onClick = onClick).padding(vertical = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)
+    ) {
+        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+            Text(title, color = ink, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+            Text(description, color = muted, fontSize = 10.sp, lineHeight = 14.sp)
+        }
+        Text(trailing, color = Color(0xFF2674E8), fontSize = 8.sp, fontWeight = FontWeight.ExtraBold)
     }
 }
 
