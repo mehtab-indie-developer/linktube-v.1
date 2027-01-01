@@ -12,6 +12,7 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.RepeatMode
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
@@ -91,6 +92,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.Shape
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
@@ -1041,7 +1043,8 @@ internal fun LinkTubeCreatorUniverseScreen(
     var selectedBanner by remember(profile.id) {
         mutableStateOf(bannerPreferences.getInt(profile.id, 0).coerceIn(0, 4))
     }
-    val premiumBannerPhase by rememberInfiniteTransition(label = "profile-pro-banners").animateFloat(
+    val premiumBannerTransition = rememberInfiniteTransition(label = "profile-pro-banners")
+    val premiumBannerPhase by premiumBannerTransition.animateFloat(
         initialValue = 0f,
         targetValue = 1f,
         animationSpec = infiniteRepeatable(
@@ -1049,6 +1052,15 @@ internal fun LinkTubeCreatorUniverseScreen(
             repeatMode = RepeatMode.Reverse
         ),
         label = "premium-banner-motion"
+    )
+    val premiumBannerAtmosphere by premiumBannerTransition.animateFloat(
+        initialValue = 0f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(
+            animation = tween(durationMillis = 7600, easing = LinearEasing),
+            repeatMode = RepeatMode.Restart
+        ),
+        label = "premium-banner-atmosphere"
     )
     var showBannerPicker by remember { mutableStateOf(false) }
     var showProBannerMessage by remember { mutableStateOf(false) }
@@ -1141,7 +1153,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                                         if (selectedBanner == bannerIndex) UniverseBlue else LinkTubeAppTheme.outline
                                     )
                                 ) {
-                                    ProfileBannerSwatch(bannerIndex, premiumBannerPhase, bannerAssetsReady)
+                                    ProfileBannerSwatch(bannerIndex, premiumBannerPhase, premiumBannerAtmosphere, bannerAssetsReady)
                                 }
                             }
                         }
@@ -1196,6 +1208,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                     ProfileBannerArtwork(
                         index = selectedBanner,
                         phase = if (selectedBanner >= 5) premiumBannerPhase else 0f,
+                        effectPhase = if (selectedBanner >= 5) premiumBannerAtmosphere else 0f,
                         ready = bannerAssetsReady,
                         modifier = Modifier.fillMaxSize()
                     )
@@ -1896,6 +1909,7 @@ private fun ProfileMemeCard(meme: LinkTubeMeme, modifier: Modifier = Modifier) {
 private fun ProfileBannerArtwork(
     index: Int,
     phase: Float,
+    effectPhase: Float = phase,
     ready: Boolean,
     modifier: Modifier = Modifier.fillMaxSize()
 ) {
@@ -1964,18 +1978,153 @@ private fun ProfileBannerArtwork(
                     strokeWidth = 1.dp.toPx()
                 )
             }
+            ProfileBannerAtmosphere(
+                index = index,
+                phase = effectPhase,
+                modifier = Modifier.fillMaxSize()
+            )
         }
     }
 }
 
 @Composable
-private fun ProfileBannerSwatch(index: Int, phase: Float, ready: Boolean) {
+private fun ProfileBannerSwatch(
+    index: Int,
+    phase: Float,
+    effectPhase: Float,
+    ready: Boolean
+) {
     ProfileBannerArtwork(
         index = index,
         phase = if (index >= 5) phase else 0f,
+        effectPhase = if (index >= 5) effectPhase else 0f,
         ready = ready,
         modifier = Modifier.fillMaxSize()
     )
+}
+
+@Composable
+private fun ProfileBannerAtmosphere(index: Int, phase: Float, modifier: Modifier = Modifier) {
+    val effect = (index - 5).mod(5)
+    Canvas(modifier) {
+        val w = size.width
+        val h = size.height
+        val cycle = phase.coerceIn(0f, 1f)
+
+        when (effect) {
+            0 -> {
+                // Snowfall: soft flakes drift downward with a small sideways breeze.
+                for (i in 0 until 30) {
+                    val seed = i * 0.173f
+                    val y = ((seed + cycle * (0.72f + (i % 4) * 0.07f)) % 1f) * h
+                    val sway = kotlin.math.sin((cycle * 6.28318f + i * 1.71f).toDouble()).toFloat()
+                    val x = (((i * 0.137f) + sway * 0.035f + 1f) % 1f) * w
+                    val radius = w * (0.0024f + (i % 4) * 0.00065f)
+                    val alpha = 0.30f + (i % 5) * 0.085f
+                    drawCircle(Color.White.copy(alpha = alpha), radius, Offset(x, y))
+                    if (i % 3 == 0) {
+                        drawLine(
+                            Color(0xFFE7F5FF).copy(alpha = alpha * 0.65f),
+                            Offset(x - radius * 2.2f, y),
+                            Offset(x + radius * 2.2f, y),
+                            strokeWidth = radius * 0.55f
+                        )
+                    }
+                }
+            }
+            1 -> {
+                // Wind: long, delicate air currents travel diagonally across the cover.
+                for (i in 0 until 7) {
+                    val travel = (cycle * 1.25f + i * 0.16f) % 1.35f
+                    val y = h * (0.12f + i * 0.13f)
+                    val startX = -w * 0.55f + travel * w * 1.75f
+                    val path = Path().apply {
+                        moveTo(startX, y)
+                        cubicTo(
+                            startX + w * 0.22f, y - h * 0.20f,
+                            startX + w * 0.40f, y + h * 0.22f,
+                            startX + w * 0.78f, y - h * 0.025f
+                        )
+                    }
+                    drawPath(
+                        path,
+                        color = Color(0xFFDDF4FF).copy(alpha = 0.16f + (i % 3) * 0.035f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * (0.006f + (i % 2) * 0.002f))
+                    )
+                }
+            }
+            2 -> {
+                // Air and mist: translucent flowing currents, like moving silk in the wind.
+                for (i in 0 until 6) {
+                    val drift = cycle * w * 0.48f
+                    val baseY = h * (0.20f + i * 0.13f)
+                    val path = Path().apply {
+                        moveTo(-w * 0.12f + drift, baseY)
+                        cubicTo(
+                            w * 0.18f + drift, baseY - h * 0.28f,
+                            w * 0.38f + drift, baseY + h * 0.26f,
+                            w * 0.68f + drift, baseY - h * 0.08f
+                        )
+                        cubicTo(
+                            w * 0.84f + drift, baseY - h * 0.22f,
+                            w * 0.95f + drift, baseY + h * 0.10f,
+                            w * 1.18f + drift, baseY - h * 0.02f
+                        )
+                    }
+                    drawPath(
+                        path,
+                        color = Color.White.copy(alpha = 0.075f + (i % 3) * 0.025f),
+                        style = androidx.compose.ui.graphics.drawscope.Stroke(width = h * (0.012f + (i % 2) * 0.006f))
+                    )
+                }
+            }
+            3 -> {
+                // Leaves and petals float across the banner with a gentle rotating drift.
+                for (i in 0 until 14) {
+                    val travel = (cycle * 0.80f + i * 0.113f) % 1.25f
+                    val sway = kotlin.math.sin((cycle * 6.28318f + i * 2.03f).toDouble()).toFloat()
+                    val x = (-w * 0.08f + travel * w * 1.16f)
+                    val y = (h * (0.16f + (i % 5) * 0.16f) + sway * h * 0.10f)
+                    val pivot = Offset(x, y)
+                    val leafColor = if (i % 2 == 0) Color(0xFFC7F2A5) else Color(0xFFFFD4E5)
+                    rotate(degrees = sway * 42f + i * 19f, pivot = pivot) {
+                        drawOval(
+                            color = leafColor.copy(alpha = 0.48f),
+                            topLeft = Offset(x - h * 0.018f, y - h * 0.007f),
+                            size = Size(h * 0.036f, h * 0.014f)
+                        )
+                        drawLine(
+                            color = Color.White.copy(alpha = 0.35f),
+                            start = Offset(x - h * 0.014f, y),
+                            end = Offset(x + h * 0.014f, y),
+                            strokeWidth = h * 0.0018f
+                        )
+                    }
+                }
+            }
+            else -> {
+                // Ember and stardust particles rise and twinkle through the premium artwork.
+                for (i in 0 until 32) {
+                    val travel = (cycle * (0.82f + (i % 4) * 0.06f) + i * 0.137f) % 1f
+                    val x = (((i * 0.193f) + kotlin.math.sin((cycle * 6.28318f + i).toDouble()).toFloat() * 0.035f) % 1f) * w
+                    val y = h * (1f - travel)
+                    val pulse = 0.35f + 0.45f * kotlin.math.abs(
+                        kotlin.math.sin((cycle * 12.566f + i * 0.8f).toDouble()).toFloat()
+                    )
+                    val color = if (i % 3 == 0) Color(0xFFFFC66D) else Color(0xFFD7D8FF)
+                    drawCircle(color.copy(alpha = pulse), w * (0.0018f + (i % 3) * 0.0008f), Offset(x, y))
+                    if (i % 4 == 0) {
+                        drawLine(
+                            color.copy(alpha = pulse * 0.55f),
+                            Offset(x, y + h * 0.018f),
+                            Offset(x - w * 0.006f, y - h * 0.018f),
+                            strokeWidth = h * 0.003f
+                        )
+                    }
+                }
+            }
+        }
+    }
 }
 
 /**
