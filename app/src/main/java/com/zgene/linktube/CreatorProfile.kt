@@ -1023,7 +1023,7 @@ internal fun LinkTubeCreatorUniverseScreen(
     val enabledModules = modules.filter { it.isEnabled }.sortedBy { it.sortOrder }
     val visibleLinks = links.filter { it.isVisible }.sortedBy { it.sortOrder }
     val visibleProducts = products.filter { it.isVisible }.sortedBy { it.sortOrder }
-    val shopProductKey = visibleProducts.joinToString("|") { "\${it.id}:\${it.affiliateUrl}" }
+    val shopProductKey = visibleProducts.joinToString("|") { "${it.id}:${it.affiliateUrl}" }
     var shopProductPreviews by remember(profile.id) {
         mutableStateOf<Map<String, LinkTubeShopProductPreview>>(emptyMap())
     }
@@ -1331,7 +1331,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                         Surface(color = LinkTubeAppTheme.surfaceMuted, shape = CircleShape) {
                             Text(
-                                "\${visibleProducts.size}/10",
+                                "${visibleProducts.size}/10",
                                 modifier = Modifier.padding(horizontal = 11.dp, vertical = 7.dp),
                                 color = UniverseMuted,
                                 fontSize = 11.sp,
@@ -1340,7 +1340,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                     Text(
-                        "Products selected by \${profile.channelName}",
+                        "Products selected by ${profile.channelName}",
                         color = UniverseMuted,
                         fontSize = 11.sp
                     )
@@ -1407,7 +1407,7 @@ internal fun LinkTubeCreatorUniverseScreen(
                             ) {
                                 Icon(Icons.Filled.AddShoppingCart, null, modifier = Modifier.size(16.dp))
                                 Spacer(Modifier.width(7.dp))
-                                Text("Add product (\${10 - visibleProducts.size} left)")
+                                Text("Add product (${10 - visibleProducts.size} left)")
                             }
                         }
                     }
