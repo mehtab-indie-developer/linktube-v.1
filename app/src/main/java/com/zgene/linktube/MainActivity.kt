@@ -1227,6 +1227,35 @@ private fun LinkTubeRoot() {
         }
     }
 
+    val selectPlaylistVideo: (DemoVideo) -> Unit = { video ->
+        runAdTransition("Watch", "REWARDED") {
+            playlistQueueIds = emptyList()
+            playlistQueueIndex = -1
+            autoPlaySelectedWatchVideo = false
+            watchReturnTab = "Playlists"
+            selectedWatchVideo = video
+            recordContentViewOnce(video.contentId)
+        }
+    }
+
+    val selectPlaylistShort: (DemoShort) -> Unit = { short ->
+        runAdTransition("Shorts", "REWARDED") {
+            playlistQueueIds = emptyList()
+            playlistQueueIndex = -1
+            shortsReturnTab = "Playlists"
+            val existingIndex = shortFeedItems.indexOfFirst { it.contentCode == short.contentCode }
+            if (existingIndex >= 0) {
+                selectedShortIndex = existingIndex
+            } else {
+                val shortVideo = short.toDemoVideo()
+                if (videoItems.none { it.contentCode == short.contentCode }) {
+                    videoItems = videoItems + shortVideo
+                }
+                pendingShortContentCode = short.contentCode
+            }
+        }
+    }
+
     LaunchedEffect(LinkTubeAuth.isConfigured) {
         if (!LinkTubeAuth.isConfigured) {
             accountAuthReady = true
@@ -1770,11 +1799,25 @@ private fun LinkTubeRoot() {
                     } else {
                         LinkTubeCloudPlaylistsScreen(
                             playlists = cloudPlaylists,
+                            videos = homeVideoItems,
+                            shorts = shortFeedItems,
                             onBack = { activeTab = "Home" },
                             onCreatePlaylist = createCloudPlaylist,
                             onDeletePlaylist = deleteCloudPlaylist,
                             onRemoveItem = removeCloudPlaylistItem,
-                            onOpenContent = openSavedContent
+                            onCreatorClick = openPublicCreatorProfile,
+                            onSelectVideo = selectPlaylistVideo,
+                            onSelectShort = selectPlaylistShort,
+                            onShareVideo = { sharedVideo ->
+                                val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                type = "text/plain"
+                                putExtra(
+                                Intent.EXTRA_TEXT,
+                                "${cleanLinkTubeContentTitle(sharedVideo.title)} — ${sharedVideo.contentUrl ?: "LinkTube"}"
+                                )
+                                }
+                                context.startActivity(Intent.createChooser(shareIntent, "Share video"))
+                            }
                         )
                     }
                 } else if (activeTab == "Monetization") {
@@ -3308,7 +3351,11 @@ private fun ShortsStrip(shorts: List<DemoShort>, onSeeAll: () -> Unit, onShortCl
 }
 
 @Composable
-private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
+private fun ShortsCard(
+    short: DemoShort,
+    modifier: Modifier = Modifier,
+    onRemoveClick: (() -> Unit)? = null
+) {
     val displayTitle = cleanLinkTubeContentTitle(short.title)
     val displayAge = cleanLinkTubeMetadata(short.age)
     Column(modifier = modifier, verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -3357,6 +3404,23 @@ private fun ShortsCard(short: DemoShort, modifier: Modifier = Modifier) {
                         .clip(CircleShape).border(1.5.dp, Color.White, CircleShape),
                     contentScale = ContentScale.Crop
                 )
+            }
+
+            if (onRemoveClick != null) {
+                Box(
+                    modifier = Modifier.align(Alignment.TopEnd).padding(5.dp)
+                        .size(28.dp).clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.78f))
+                        .clickable(onClick = onRemoveClick),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        contentDescription = "Remove from playlist",
+                        tint = Color.White,
+                        modifier = Modifier.size(16.dp)
+                    )
+                }
             }
 
             // Views and Likes both overlay the thumbnail; there is no extra rating row.
@@ -3445,7 +3509,9 @@ private fun LinkTubeHomeVideoCard(
     onSelectClick: (DemoVideo) -> Unit,
     onShareClick: (DemoVideo) -> Unit,
     onSaveClick: (DemoVideo) -> Unit,
-    savedInWatchLater: Boolean = false
+    savedInWatchLater: Boolean = false,
+    saveActionLabel: String = if (savedInWatchLater) "Remove from Watch Later" else "Save",
+    saveActionIcon: ImageVector = if (savedInWatchLater) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder
 ) {
     val displayTitle = cleanLinkTubeContentTitle(video.title)
     var menuExpanded by remember(video.id) { mutableStateOf(false) }
@@ -3778,18 +3844,10 @@ private fun LinkTubeHomeVideoCard(
                         )
                         DropdownMenuItem(
                             text = {
-                                Text(
-                                    if (savedInWatchLater) "Remove from Watch Later" else "Save",
-                                    color = LinkTubeAppTheme.text,
-                                    fontSize = 14.sp
-                                )
+                                Text(saveActionLabel, color = LinkTubeAppTheme.text, fontSize = 14.sp)
                             },
                             leadingIcon = {
-                                Icon(
-                                    if (savedInWatchLater) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
-                                    contentDescription = null,
-                                    tint = LinkTubeAppTheme.text
-                                )
+                                Icon(saveActionIcon, contentDescription = null, tint = LinkTubeAppTheme.text)
                             },
                             onClick = {
                                 menuExpanded = false
@@ -5932,7 +5990,7 @@ private fun SaveToPlaylistDialog(
     )
 }
 
-private fun LinkTubeSavedContent.toWatchLaterDemoVideo(): DemoVideo = DemoVideo(
+private fun LinkTubeSavedContent.toSavedContentDemoVideo(): DemoVideo = DemoVideo(
     id = contentCode.hashCode(),
     creator = creatorName.ifBlank { "YouTube creator" },
     title = title,
@@ -6004,7 +6062,7 @@ private fun LinkTubeWatchLaterScreen(
             ) {
                 items(savedItems, key = { it.contentCode }) { item ->
                     val resolvedVideo = videos.firstOrNull { it.contentCode == item.contentCode }
-                        ?: item.toWatchLaterDemoVideo()
+                        ?: item.toSavedContentDemoVideo()
                     val isShortItem = item.contentType.equals("shot", true) ||
                         item.contentType.equals("short", true) ||
                         resolvedVideo.isShortForm
@@ -6092,11 +6150,16 @@ private fun LinkTubeWatchLaterScreen(
 @Composable
 private fun LinkTubeCloudPlaylistsScreen(
     playlists: List<LinkTubePlaylist>,
+    videos: List<DemoVideo>,
+    shorts: List<DemoShort>,
     onBack: () -> Unit,
     onCreatePlaylist: (String) -> Unit,
     onDeletePlaylist: (String) -> Unit,
     onRemoveItem: (String, String) -> Unit,
-    onOpenContent: (LinkTubeSavedContent) -> Unit
+    onCreatorClick: (String) -> Unit,
+    onSelectVideo: (DemoVideo) -> Unit,
+    onSelectShort: (DemoShort) -> Unit,
+    onShareVideo: (DemoVideo) -> Unit
 ) {
     var selectedPlaylistId by remember { mutableStateOf<String?>(null) }
     var showCreateDialog by remember { mutableStateOf(false) }
@@ -6196,33 +6259,38 @@ private fun LinkTubeCloudPlaylistsScreen(
                     }
                 } else {
                     items(selectedPlaylist.items, key = { it.contentCode }) { item ->
-                        Card(
-                            modifier = Modifier.fillMaxWidth().clickable { onOpenContent(item) },
-                            shape = RoundedCornerShape(12.dp),
-                            colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surface)
-                        ) {
-                            Row(Modifier.padding(9.dp), verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    Modifier.size(width = 108.dp, height = 68.dp).clip(RoundedCornerShape(8.dp))
-                                        .background(Brush.linearGradient(listOf(LinkBlue, LinkRed))),
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        if (item.contentType == "shot") Icons.Filled.PlayArrow else Icons.Filled.VideoLibrary,
-                                        null,
-                                        tint = Color.White,
-                                        modifier = Modifier.size(27.dp)
-                                    )
+                        val resolvedVideo = videos.firstOrNull { it.contentCode == item.contentCode }
+                            ?: item.toSavedContentDemoVideo()
+                        val isShortItem = item.contentType.equals("shot", true) ||
+                            item.contentType.equals("short", true) ||
+                            resolvedVideo.isShortForm
+
+                        if (isShortItem) {
+                            // Reuse Home's exact vertical Shorts preview tile.
+                            val shortPreview = shorts.firstOrNull { it.contentCode == item.contentCode }
+                                ?: resolvedVideo.toDemoShort()
+                            ShortsCard(
+                                short = shortPreview,
+                                modifier = Modifier.width(132.dp).clickable {
+                                    onSelectShort(shortPreview)
+                                },
+                                onRemoveClick = {
+                                    onRemoveItem(selectedPlaylist.id, item.contentCode)
                                 }
-                                Spacer(Modifier.width(9.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(item.title, color = Ink, fontSize = 11.sp, fontWeight = FontWeight.Bold, maxLines = 2)
-                                    Text(item.creatorName + " · " + item.contentType.uppercase(), color = Muted, fontSize = 9.sp)
-                                }
-                                IconButton(onClick = { onRemoveItem(selectedPlaylist.id, item.contentCode) }) {
-                                    Icon(Icons.Filled.Delete, contentDescription = "Remove from playlist", tint = LinkRed)
-                                }
-                            }
+                            )
+                        } else {
+                            // Reuse Home's full video card; only SELECT opens the LinkTube player.
+                            LinkTubeHomeVideoCard(
+                                video = resolvedVideo,
+                                onCreatorClick = onCreatorClick,
+                                onSelectClick = onSelectVideo,
+                                onShareClick = onShareVideo,
+                                onSaveClick = {
+                                    onRemoveItem(selectedPlaylist.id, item.contentCode)
+                                },
+                                saveActionLabel = "Remove from playlist",
+                                saveActionIcon = Icons.Filled.Delete
+                            )
                         }
                     }
                 }
