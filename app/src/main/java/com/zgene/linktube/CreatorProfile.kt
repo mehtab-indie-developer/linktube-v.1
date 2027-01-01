@@ -982,7 +982,11 @@ internal fun LinkTubeCreatorUniverseScreen(
     isOwnProfile: Boolean = true,
     isSubscribed: Boolean = false,
     subscriptionBusy: Boolean = false,
-    onToggleSubscription: () -> Unit = {}
+    onToggleSubscription: () -> Unit = {},
+    onCreatorClick: (String) -> Unit = {},
+    onShareVideo: (DemoVideo) -> Unit = {},
+    onToggleWatchLater: (DemoVideo) -> Unit = {},
+    savedWatchLaterContentCodes: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
     val canonicalProfileAvatarUrl = profile.avatarUrl
@@ -1421,12 +1425,23 @@ internal fun LinkTubeCreatorUniverseScreen(
                         ProfileLightEmptyCard("Your YouTube videos will appear here.")
                     } else {
                         profileVideos.forEach { video ->
-                            LinkTubeVideoCard(
-                                video = video,
-                                availablePlatforms = availablePlatforms,
-                                onPlatformClick = onPlatformClick,
-                                onVideoClick = onOpenVideo
-                            )
+                            if (isOwnProfile) {
+                                LinkTubeVideoCard(
+                                    video = video,
+                                    availablePlatforms = availablePlatforms,
+                                    onPlatformClick = onPlatformClick,
+                                    onVideoClick = onOpenVideo
+                                )
+                            } else {
+                                LinkTubeHomeVideoCard(
+                                    video = video,
+                                    onCreatorClick = onCreatorClick,
+                                    onSelectClick = onOpenVideo,
+                                    onShareClick = onShareVideo,
+                                    onSaveClick = onToggleWatchLater,
+                                    savedInWatchLater = video.contentCode in savedWatchLaterContentCodes
+                                )
+                            }
                         }
                     }
                 }
@@ -1441,11 +1456,18 @@ internal fun LinkTubeCreatorUniverseScreen(
                                 horizontalArrangement = Arrangement.spacedBy(8.dp)
                             ) {
                                 shortRow.forEach { video ->
-                                    ProfileShortGridCard(
-                                        video = video,
-                                        modifier = Modifier.weight(1f),
-                                        onClick = onOpenVideo
-                                    )
+                                    if (isOwnProfile) {
+                                        ProfileShortGridCard(
+                                            video = video,
+                                            modifier = Modifier.weight(1f),
+                                            onClick = onOpenVideo
+                                        )
+                                    } else {
+                                        ShortsCard(
+                                            short = video.toDemoShort(),
+                                            modifier = Modifier.weight(1f).clickable { onOpenVideo(video) }
+                                        )
+                                    }
                                 }
                                 repeat(3 - shortRow.size) {
                                     Spacer(Modifier.weight(1f))
@@ -1625,12 +1647,23 @@ internal fun LinkTubeCreatorUniverseScreen(
                         ProfileLightEmptyCard("Your published videos will appear here.")
                     } else {
                         profileVideos.take(2).forEach { video ->
-                            LinkTubeVideoCard(
-                                video = video,
-                                availablePlatforms = availablePlatforms,
-                                onPlatformClick = onPlatformClick,
-                                onVideoClick = onOpenVideo
-                            )
+                            if (isOwnProfile) {
+                                LinkTubeVideoCard(
+                                    video = video,
+                                    availablePlatforms = availablePlatforms,
+                                    onPlatformClick = onPlatformClick,
+                                    onVideoClick = onOpenVideo
+                                )
+                            } else {
+                                LinkTubeHomeVideoCard(
+                                    video = video,
+                                    onCreatorClick = onCreatorClick,
+                                    onSelectClick = onOpenVideo,
+                                    onShareClick = onShareVideo,
+                                    onSaveClick = onToggleWatchLater,
+                                    savedInWatchLater = video.contentCode in savedWatchLaterContentCodes
+                                )
+                            }
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
