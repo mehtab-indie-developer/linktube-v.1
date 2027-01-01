@@ -86,6 +86,25 @@ internal object LinkTubeMemeEngagementStore {
         }
     }
 
+    suspend fun loadDownloadCounts(
+        client: SupabaseClient,
+        memeIds: List<String>
+    ): Map<String, Long> {
+        val uniqueIds = memeIds.map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        if (uniqueIds.isEmpty()) return emptyMap()
+
+        return uniqueIds.chunked(100).flatMap { batch ->
+            client.postgrest.rpc(
+                function = "get_creator_meme_download_counts",
+                parameters = buildJsonObject {
+                    put("p_meme_ids", JsonArray(batch.map { JsonPrimitive(it) }))
+                }
+            ).decodeList<JsonObject>()
+        }.associate { row ->
+            row.memeString("meme_id") to row.memeLong("download_count")
+        }
+    }
+
     suspend fun loadPublicFeed(
         client: SupabaseClient,
         currentCreatorId: String? = null,
