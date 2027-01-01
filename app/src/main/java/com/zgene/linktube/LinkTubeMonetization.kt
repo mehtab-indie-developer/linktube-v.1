@@ -62,7 +62,8 @@ private data class MonetizationContent(
     val creatorMin: Double?, val creatorMax: Double?, val currency: String
 )
 private data class MonetizationActual(
-    val currency: String, val total: Double, val last30Days: Double, val paidEvents: Long
+    val currency: String, val gross: Double, val creatorShare: Double,
+    val platformShare: Double, val last30DaysCreatorShare: Double, val paidEvents: Long
 )
 private data class MonetizationLedger(
     val id: String, val type: String, val amount: Double, val currency: String,
@@ -104,8 +105,10 @@ private fun JsonObject.toContent() = MonetizationContent(
 )
 private fun JsonObject.toActual() = MonetizationActual(
     currency = str("currency_code").ifBlank { "USD" },
-    total = decimal("total_reported_revenue") ?: 0.0,
-    last30Days = decimal("last_30_days_revenue") ?: 0.0,
+    gross = decimal("gross_reported_revenue") ?: 0.0,
+    creatorShare = decimal("creator_share_revenue") ?: 0.0,
+    platformShare = decimal("linktube_share_revenue") ?: 0.0,
+    last30DaysCreatorShare = decimal("last_30_days_creator_share") ?: 0.0,
     paidEvents = long("paid_event_count")
 )
 private fun JsonObject.toLedger() = MonetizationLedger(
@@ -351,7 +354,7 @@ private fun OverviewPage(data: MonetizationData) {
     if (data.actual.isEmpty()) {
         EmptyCard("No SDK-reported ad value yet", "AdMob paid-event values attributed to your public content will appear here.")
     } else data.actual.forEach {
-        SimpleRow("Reported ad value · ${it.currency}", "${it.paidEvents} paid SDK events · Last 30 days ${monetizationMoney(it.last30Days, it.currency)}", monetizationMoney(it.total, it.currency))
+        SimpleRow("Your reported ad share · ${it.currency}", "${it.paidEvents} SDK paid events · Last 30 days ${monetizationMoney(it.last30DaysCreatorShare, it.currency)}", monetizationMoney(it.creatorShare, it.currency))
     }
     data.rate?.let {
         SimpleRow(
@@ -424,7 +427,9 @@ private fun EarningsPage(data: MonetizationData) {
     if (data.actual.isEmpty()) {
         EmptyCard("No paid ad events recorded", "This section is populated from AdMob paid-event values, not calculated from video views.")
     } else data.actual.forEach {
-        SimpleRow(it.currency, "${it.paidEvents} SDK paid events", monetizationMoney(it.total, it.currency))
+        SimpleRow("Gross ad value · ${it.currency}", "${it.paidEvents} SDK paid events", monetizationMoney(it.gross, it.currency))
+        SimpleRow("Your 71% creator share", "Based on the share snapshotted when each paid event was recorded", monetizationMoney(it.creatorShare, it.currency))
+        SimpleRow("LinkTube 29% share", "Platform portion of those paid events", monetizationMoney(it.platformShare, it.currency))
     }
     Text("Estimated shared advertising", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
     if (data.eligibility != "eligible" || data.estimateMin == null || data.estimateMax == null || data.rate == null) {
@@ -537,7 +542,7 @@ private fun HistoryPage(data: MonetizationData) {
     if (data.actual.isNotEmpty()) {
         Text("SDK-reported ad value", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
         data.actual.forEach {
-            SimpleRow("Reported value · ${it.currency}", "Last 30 days ${monetizationMoney(it.last30Days, it.currency)}", monetizationMoney(it.total, it.currency))
+            SimpleRow("Your reported ad share · ${it.currency}", "Last 30 days ${monetizationMoney(it.last30DaysCreatorShare, it.currency)}", monetizationMoney(it.creatorShare, it.currency))
         }
     }
 }
