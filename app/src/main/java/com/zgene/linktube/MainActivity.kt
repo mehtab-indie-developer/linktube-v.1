@@ -576,28 +576,97 @@ private fun LinkTubeRoot() {
     var activeTab by remember { mutableStateOf("Home") }
     var pendingVideoTransitionTab by remember { mutableStateOf<String?>(null) }
     var pendingVideoTransitionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    val runVideoTransition: (String, () -> Unit) -> Unit = { destinationTab, continueToVideo ->
+    var pendingVideoTransitionKind by remember { mutableStateOf("INTERSTITIAL") }
+    var pendingVideoTransitionReturnTab by remember { mutableStateOf("Home") }
+    var adTransitionSecondsRemaining by remember { mutableIntStateOf(5) }
+
+    val runAdTransition: (String, String, () -> Unit) -> Unit = { destinationTab, transitionKind, continueToDestination ->
         pendingVideoTransitionTab = destinationTab
-        pendingVideoTransitionAction = continueToVideo
+        pendingVideoTransitionAction = continueToDestination
+        pendingVideoTransitionKind = transitionKind
+        pendingVideoTransitionReturnTab = activeTab
+        adTransitionSecondsRemaining = 5
         activeTab = "Ad Transition"
     }
+    val runVideoTransition: (String, () -> Unit) -> Unit = { destinationTab, continueToVideo ->
+        runAdTransition(destinationTab, "INTERSTITIAL", continueToVideo)
+    }
 
-    LaunchedEffect(activeTab) {
+    LaunchedEffect(activeTab, pendingVideoTransitionKind) {
         if (activeTab == "Ad Transition") {
-            delay(180)
-            val destinationTab = pendingVideoTransitionTab ?: "Home"
-            val continueToVideo = pendingVideoTransitionAction
-            val continueOnce = {
-                continueToVideo?.invoke()
-                activeTab = destinationTab
-                pendingVideoTransitionAction = null
-                pendingVideoTransitionTab = null
-            }
+            val transitionKind = pendingVideoTransitionKind
             val activity = linkTubeActivity
+
+            // Start loading during the same five-second full-screen transition.
             if (activity != null) {
-                LinkTubeAds.showInterstitialBetweenVideos(activity, continueOnce)
-            } else {
-                continueOnce()
+                if (transitionKind == "REWARDED") {
+                    LinkTubeAds.loadRewarded(activity.applicationContext)
+                } else {
+                    LinkTubeAds.loadInterstitial(activity.applicationContext)
+                }
+            }
+
+            for (seconds in 5 downTo 1) {
+                adTransitionSecondsRemaining = seconds
+                delay(1000)
+            }
+
+            val destinationTab = pendingVideoTransitionTab ?: "Home"
+            val continueToDestination = pendingVideoTransitionAction
+            var continued = false
+            val continueOnce: () -> Unit = {
+                if (!continued) {
+                    continued = true
+                    continueToDestination?.invoke()
+                    activeTab = destinationTab
+                    pendingVideoTransitionAction = null
+                    pendingVideoTransitionTab = null
+                    pendingVideoTransitionKind = "INTERSTITIAL"
+                }
+            }
+
+            when (transitionKind) {
+                "REWARDED" -> {
+                    if (activity != null && LinkTubeAds.isRewardedAdReady) {
+                        var showCallFinished = false
+                        val adStarted = LinkTubeAds.showRewarded(
+                            activity = activity,
+                            onRewardEarned = { _, _ -> continueOnce() },
+                            onDismissedWithoutReward = {
+                                if (showCallFinished) {
+                                    Toast.makeText(
+                                        context,
+                                        "Complete the rewarded ad to unlock this video.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    activeTab = pendingVideoTransitionReturnTab
+                                    pendingVideoTransitionAction = null
+                                    pendingVideoTransitionTab = null
+                                    pendingVideoTransitionKind = "INTERSTITIAL"
+                                }
+                            }
+                        )
+                        showCallFinished = true
+                        if (!adStarted) continueOnce()
+                    } else {
+                        // No rewarded ad became available during the five-second window.
+                        continueOnce()
+                    }
+                }
+                "PROFILE" -> {
+                    if (activity != null) {
+                        LinkTubeAds.showInterstitialForProfile(activity, continueOnce)
+                    } else {
+                        continueOnce()
+                    }
+                }
+                else -> {
+                    if (activity != null) {
+                        LinkTubeAds.showInterstitialBetweenVideos(activity, continueOnce)
+                    } else {
+                        continueOnce()
+                    }
+                }
             }
         }
     }
@@ -670,6 +739,7 @@ private fun LinkTubeRoot() {
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
     var browserReturnTab by remember { mutableStateOf("Home") }
     val likedIds = remember { mutableStateListOf<Int>() }
+    val likedShortContentCodes = remember { mutableStateListOf<String>() }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -854,14 +924,14 @@ private fun LinkTubeRoot() {
             Unit
         } else {
             publicCreatorNavigationPending = true
+            val profileReturnTab = activeTab
             val continueToProfile: () -> Unit = {
                 publicCreatorNavigationPending = false
-                publicCreatorReturnTab = activeTab
+                publicCreatorReturnTab = profileReturnTab
                 selectedPublicCreatorId = creatorId
                 publicCreatorBundle = LinkTubeProfileBundle()
                 publicCreatorError = null
                 publicCreatorLoading = true
-                activeTab = "Creator Profile"
                 scope.launch {
                     try {
                         val loaded = LinkTubeProfileStore.load(LinkTubeAuth.client, creatorId)
@@ -876,12 +946,7 @@ private fun LinkTubeRoot() {
                     }
                 }
             }
-            val activity = linkTubeActivity
-            if (activity != null) {
-                LinkTubeAds.showInterstitialForProfile(activity, continueToProfile)
-            } else {
-                continueToProfile()
-            }
+            runAdTransition("Creator Profile", "PROFILE", continueToProfile)
         }
     }
 
@@ -1080,37 +1145,21 @@ private fun LinkTubeRoot() {
         browserStartUrl = platform.url
     }
 
-    // Opening a Home video is gated by a full rewarded ad; no navigation occurs without reward.
+    // The five-second transition gives the rewarded ad time to load before opening a selected item.
     val selectHomeVideo: (DemoVideo) -> Unit = { video ->
-        val host = linkTubeActivity
-        if (host == null) {
-            Toast.makeText(context, "Unable to open the rewarded ad.", Toast.LENGTH_SHORT).show()
-        } else {
-            LinkTubeAds.showRewarded(
-                activity = host,
-                onRewardEarned = { _, _ ->
-                    playlistQueueIds = emptyList()
-                    playlistQueueIndex = -1
-                    val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == video.contentCode }
-                    if (shortIndex >= 0) {
-                        selectedShortIndex = shortIndex
-                        selectedWatchVideo = null
-                        activeTab = "Shorts"
-                    } else {
-                        autoPlaySelectedWatchVideo = false
-                        watchReturnTab = "Home"
-                        selectedWatchVideo = video
-                        activeTab = "Watch"
-                    }
-                },
-                onDismissedWithoutReward = {
-                    Toast.makeText(
-                        context,
-                        "Complete the rewarded ad to unlock this video.",
-                        Toast.LENGTH_SHORT
-                    ).show()
-                }
-            )
+        val shortIndex = shortFeedItems.indexOfFirst { it.contentCode == video.contentCode }
+        val destinationTab = if (shortIndex >= 0) "Shorts" else "Watch"
+        runAdTransition(destinationTab, "REWARDED") {
+            playlistQueueIds = emptyList()
+            playlistQueueIndex = -1
+            if (shortIndex >= 0) {
+                selectedShortIndex = shortIndex
+                selectedWatchVideo = null
+            } else {
+                autoPlaySelectedWatchVideo = false
+                watchReturnTab = "Home"
+                selectedWatchVideo = video
+            }
         }
     }
 
@@ -1388,7 +1437,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Memes" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Memes" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games" && activeTab != "Ad Transition") {
                     LinkTubeNavigation(
                         selected = if (activeTab == "Creator Profile") publicCreatorReturnTab else activeTab,
                         onSelected = {
@@ -1417,7 +1466,9 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                if (activeTab == "Profile Setup" || activeTab == "Profile Edit") {
+                if (activeTab == "Ad Transition") {
+                    LinkTubeAdTransitionScreen(secondsRemaining = adTransitionSecondsRemaining)
+                } else if (activeTab == "Profile Setup" || activeTab == "Profile Edit") {
                     val user = signedInUser
                     if (user == null) {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
@@ -1842,24 +1893,24 @@ private fun LinkTubeRoot() {
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (activeTab != "LinkTube Games") {
+                        if (activeTab != "LinkTube Games" && activeTab != "Ad Transition") {
                             LinkTubeHeader(
                                 onSearch = { activeTab = "Search";  },
                                 onNotifications = { activeTab = "Notifications" },
                                 onProfile = openProfile,
                                 profileAvatarUrl = signedInUser?.metadataString("avatar_url", "picture"),
                                 onMenu = {
-                                    if (activeTab == "Shorts") {
+                                    if (activeTab == "Shorts" || activeTab == "Memes") {
                                         activeTab = "Home"
                                     } else {
                                         scope.launch { if (drawerState.isClosed) drawerState.open() else drawerState.close() }
                                     }
                                 },
-                                isShorts = activeTab == "Shorts"
+                                isShorts = activeTab == "Shorts" || activeTab == "Memes"
                             )
                         }
     
-                        if (!online) {
+                        if (!online && activeTab != "Ad Transition") {
                             OfflineNotice()
                         }
 
@@ -2015,6 +2066,24 @@ private fun LinkTubeRoot() {
                                     }
                                 },
                                 savedContentCodes = savedWatchLater.map { it.contentCode }.toSet(),
+                                likedContentCodes = likedShortContentCodes.toSet(),
+                                onToggleLike = { short ->
+                                    if (likedShortContentCodes.contains(short.contentCode)) {
+                                        likedShortContentCodes.remove(short.contentCode)
+                                    } else {
+                                        likedShortContentCodes.add(short.contentCode)
+                                    }
+                                },
+                                onShare = { short ->
+                                    val shareIntent = Intent(Intent.ACTION_SEND).apply {
+                                        type = "text/plain"
+                                        putExtra(
+                                            Intent.EXTRA_TEXT,
+                                            "${cleanLinkTubeContentTitle(short.title)} — ${short.contentUrl ?: "LinkTube"}"
+                                        )
+                                    }
+                                    context.startActivity(Intent.createChooser(shareIntent, "Share Short"))
+                                },
                                 playlists = cloudPlaylists,
                                 onToggleWatchLater = { toggleWatchLater(it.toSavedContent()) },
                                 onSaveToPlaylists = { content, ids, name -> saveContentToPlaylists(content, ids, name) },
@@ -2285,6 +2354,39 @@ private fun LinkTubeIntro() {
                     letterSpacing = 1.8.sp
                 )
             }
+        }
+    }
+}
+
+
+@Composable
+private fun LinkTubeAdTransitionScreen(secondsRemaining: Int) {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color(0xFF10141D)),
+        contentAlignment = Alignment.Center
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(
+                "Preparing your video",
+                color = Color.White,
+                fontSize = 21.sp,
+                fontWeight = FontWeight.ExtraBold
+            )
+            CircularProgressIndicator(color = LinkRed, strokeWidth = 3.dp)
+            Text(
+                secondsRemaining.toString().padStart(2, '0'),
+                color = Color.White,
+                fontSize = 30.sp,
+                fontWeight = FontWeight.Bold
+            )
+            Text(
+                "Loading advertisement…",
+                color = Color(0xFFC5CCD6),
+                fontSize = 13.sp
+            )
         }
     }
 }
@@ -4960,6 +5062,9 @@ private fun ShortsPage(
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onAspectRatioDetected: (DemoShort, Float) -> Unit = { _, _ -> },
     savedContentCodes: Set<String> = emptySet(),
+    likedContentCodes: Set<String> = emptySet(),
+    onToggleLike: (DemoShort) -> Unit = {},
+    onShare: (DemoShort) -> Unit = {},
     playlists: List<LinkTubePlaylist> = emptyList(),
     onToggleWatchLater: (DemoShort) -> Unit = {},
     onSaveToPlaylists: (LinkTubeSavedContent, List<String>, String) -> Unit = { _, _, _ -> },
@@ -5046,8 +5151,14 @@ private fun ShortsPage(
                         modifier = Modifier.align(Alignment.Center).size(54.dp)
                     )
                     ShortsViewsOnly(
-                        modifier = Modifier.align(Alignment.BottomStart),
+                        modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp),
                         views = shortsViewsLabel(short.views)
+                    )
+                    ShortsEngagementActions(
+                        modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp),
+                        liked = short.contentCode in likedContentCodes,
+                        onLike = { onToggleLike(short) },
+                        onShare = { onShare(short) }
                     )
                 }
             } else {
@@ -5055,6 +5166,9 @@ private fun ShortsPage(
                     short = short,
                     isActive = isActiveShortPage,
                     saved = short.contentCode in savedContentCodes,
+                    liked = short.contentCode in likedContentCodes,
+                    onToggleLike = { onToggleLike(short) },
+                    onShare = { onShare(short) },
                     onVerticalSwipe = moveToAdjacentShort,
                     onToggleWatchLater = { onToggleWatchLater(short) },
                     onSaveToPlaylist = { playlistShort = short },
@@ -5157,20 +5271,92 @@ private fun ShortsViewsOnly(
     modifier: Modifier = Modifier,
     views: String
 ) {
-    Text(
-        text = views,
-        modifier = modifier
-            .background(
-                Brush.horizontalGradient(
-                    listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent)
-                )
+    Surface(
+        modifier = modifier,
+        color = Color.Black.copy(alpha = 0.72f),
+        shape = RoundedCornerShape(9.dp),
+        border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(5.dp)
+        ) {
+            Text("◉", color = Color.White, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+            Text(
+                views,
+                color = Color.White,
+                fontSize = 10.sp,
+                fontWeight = FontWeight.SemiBold,
+                maxLines = 1
             )
-            .padding(start = 14.dp, end = 28.dp, top = 10.dp, bottom = 12.dp),
-        color = Color.White,
-        fontSize = 11.sp,
-        fontWeight = FontWeight.SemiBold,
-        maxLines = 1
-    )
+        }
+    }
+}
+
+@Composable
+private fun ShortsEngagementActions(
+    modifier: Modifier = Modifier,
+    liked: Boolean,
+    onLike: () -> Unit,
+    onShare: () -> Unit
+) {
+    Column(
+        modifier = modifier,
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(8.dp)
+    ) {
+        Surface(
+            modifier = Modifier.width(52.dp).clickable(onClick = onLike),
+            shape = RoundedCornerShape(9.dp),
+            color = Color.Black.copy(alpha = 0.72f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    Icons.Filled.ThumbUp,
+                    contentDescription = if (liked) "Liked" else "Like",
+                    tint = if (liked) LinkRed else Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    if (liked) "Liked" else "Like",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+        Surface(
+            modifier = Modifier.width(52.dp).clickable(onClick = onShare),
+            shape = RoundedCornerShape(9.dp),
+            color = Color.Black.copy(alpha = 0.72f),
+            border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
+        ) {
+            Column(
+                modifier = Modifier.padding(vertical = 7.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.spacedBy(2.dp)
+            ) {
+                Icon(
+                    Icons.Filled.Share,
+                    contentDescription = "Share Short",
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+                Text(
+                    "Share",
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
+        }
+    }
 }
 
 @Composable
@@ -5178,6 +5364,9 @@ private fun YouTubeShortFeedPage(
     short: DemoShort,
     isActive: Boolean,
     saved: Boolean,
+    liked: Boolean,
+    onToggleLike: () -> Unit,
+    onShare: () -> Unit,
     onVerticalSwipe: (Int) -> Unit,
     onToggleWatchLater: () -> Unit,
     onSaveToPlaylist: () -> Unit,
@@ -5229,8 +5418,14 @@ private fun YouTubeShortFeedPage(
             )
 
             ShortsViewsOnly(
-                modifier = Modifier.align(Alignment.BottomStart),
+                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp),
                 views = shortsViewsLabel(short.views)
+            )
+            ShortsEngagementActions(
+                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp),
+                liked = liked,
+                onLike = onToggleLike,
+                onShare = onShare
             )
         }
     }
