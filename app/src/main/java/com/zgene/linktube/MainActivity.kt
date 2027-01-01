@@ -5547,21 +5547,21 @@ private fun ShortsViewsOnly(
         border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 9.dp, vertical = 7.dp),
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 9.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp)
+            horizontalArrangement = Arrangement.spacedBy(7.dp)
         ) {
             Icon(
                 Icons.Filled.Visibility,
                 contentDescription = "Views",
                 tint = Color.White,
-                modifier = Modifier.size(14.dp)
+                modifier = Modifier.size(20.dp)
             )
             Text(
                 views,
                 color = Color.White,
-                fontSize = 10.sp,
-                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1
             )
         }
@@ -5582,59 +5582,59 @@ private fun ShortsEngagementActions(
         verticalArrangement = Arrangement.spacedBy(8.dp)
     ) {
         Surface(
-            modifier = Modifier.width(52.dp).clickable(onClick = onLike),
+            modifier = Modifier.width(76.dp).height(82.dp).clickable(onClick = onLike),
             shape = RoundedCornerShape(9.dp),
             color = Color.Black.copy(alpha = 0.72f),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
         ) {
             Column(
-                modifier = Modifier.padding(vertical = 7.dp),
+                modifier = Modifier.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Icon(
                     Icons.Filled.ThumbUp,
                     contentDescription = if (liked) "Liked" else "Like",
                     tint = if (liked) LinkRed else Color.White,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(26.dp)
                 )
                 Text(
                     formatLinkTubeContentCount(likeCount),
                     color = Color.White,
-                    fontSize = 9.sp,
+                    fontSize = 13.sp,
                     fontWeight = FontWeight.Bold,
                     maxLines = 1
                 )
                 Text(
                     if (liked) "Liked" else "Like",
                     color = Color.White,
-                    fontSize = 8.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
         Surface(
-            modifier = Modifier.width(52.dp).clickable(onClick = onShare),
+            modifier = Modifier.width(76.dp).height(76.dp).clickable(onClick = onShare),
             shape = RoundedCornerShape(9.dp),
             color = Color.Black.copy(alpha = 0.72f),
             border = androidx.compose.foundation.BorderStroke(1.dp, Color.White.copy(alpha = 0.18f))
         ) {
             Column(
-                modifier = Modifier.padding(vertical = 7.dp),
+                modifier = Modifier.padding(vertical = 5.dp),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(2.dp)
+                verticalArrangement = Arrangement.spacedBy(3.dp)
             ) {
                 Icon(
                     Icons.Filled.Share,
                     contentDescription = "Share Short",
                     tint = Color.White,
-                    modifier = Modifier.size(18.dp)
+                    modifier = Modifier.size(26.dp)
                 )
                 Text(
                     "Share",
                     color = Color.White,
-                    fontSize = 9.sp,
-                    fontWeight = FontWeight.SemiBold
+                    fontSize = 11.sp,
+                    fontWeight = FontWeight.Bold
                 )
             }
         }
