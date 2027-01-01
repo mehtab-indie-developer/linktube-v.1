@@ -5408,7 +5408,11 @@ private fun YouTubeShortFeedPage(
                         modifier = Modifier.fillMaxSize(),
                         autoPlay = true,
                         onAspectRatioDetected = onAspectRatioDetected,
-                        onVerticalSwipe = onVerticalSwipe
+                        onVerticalSwipe = onVerticalSwipe,
+                        shortsOverlayViewsLabel = shortsViewsLabel(short.views),
+                        shortsOverlayLiked = liked,
+                        onShortsOverlayLike = onToggleLike,
+                        onShortsOverlayShare = onShare
                     )
                 } else {
                     LinkTubeVideoThumbnail(
@@ -5430,16 +5434,7 @@ private fun YouTubeShortFeedPage(
                 onWatchLater = onToggleWatchLater
             )
 
-            ShortsViewsOnly(
-                modifier = Modifier.align(Alignment.BottomStart).padding(start = 12.dp, bottom = 12.dp),
-                views = shortsViewsLabel(short.views)
-            )
-            ShortsEngagementActions(
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 12.dp, bottom = 12.dp),
-                liked = liked,
-                onLike = onToggleLike,
-                onShare = onShare
-            )
+
         }
     }
 }
