@@ -2408,7 +2408,12 @@ private fun LinkTubeRoot() {
                                 }
                             }
                             "Open" -> LinkTubeOpenToolsScreen()
-                            "Settings" -> LinkTubeSettingsScreen(onBack = { activeTab = "Home" })
+                            "Settings" -> LinkTubeSettingsScreen(
+                                onBack = { activeTab = "Home" },
+                                onOpenDownloads = { activeTab = "Downloads" },
+                                onOpenPass = { activeTab = "LinkTube Pass" },
+                                onOpenMonetization = { activeTab = "Monetization" }
+                            )
                             "Profile" -> SectionPage("Your profile", "Your creator profile, videos and account settings.")
                             "Notifications" -> SectionPage("Notifications", "Your LinkTube notifications will appear here.")
                             else -> SectionPage(activeTab, "This LinkTube section will be built in the next UI stages.")
