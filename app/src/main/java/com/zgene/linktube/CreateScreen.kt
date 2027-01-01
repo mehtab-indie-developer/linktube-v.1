@@ -252,6 +252,7 @@ internal fun LinkTubeCreateScreen(
     }
 
     val contentTypeLabel = if (contentType == "Video") "Video" else "Short"
+    val reviewDurationSeconds = if (contentType == "Video") 30 else 15
     val categoriesForType = if (contentType == "Video") LINKTUBE_VIDEO_CATEGORIES else LINKTUBE_SHORT_CATEGORIES
     val selectedDailyUsage = if (contentType == "Video") videoUploadsToday else shortUploadsToday
     val selectedDailyLimit = if (contentType == "Video") 5 else 10
@@ -523,7 +524,7 @@ internal fun LinkTubeCreateScreen(
                     item {
                         CreateSectionCard(number = "03", heading = "Review & publish") {
                             Text(
-                                "Open the selected YouTube $contentTypeLabel and play it for 30 seconds. LinkTube checks actual HTML5 playback where the embedded player exposes its state.",
+                                "Open the selected YouTube $contentTypeLabel and play it for $reviewDurationSeconds seconds. LinkTube checks actual HTML5 playback where the embedded player exposes its state.",
                                 color = CreateMuted,
                                 fontSize = 12.sp
                             )
@@ -539,7 +540,7 @@ internal fun LinkTubeCreateScreen(
                             ) {
                                 Icon(Icons.Filled.PlayArrow, null)
                                 Spacer(Modifier.width(6.dp))
-                                Text("View 30-second preview")
+                                Text("View $reviewDurationSeconds-second preview")
                             }
                             AnimatedVisibility(
                                 visible = playbackVerified,
@@ -548,7 +549,7 @@ internal fun LinkTubeCreateScreen(
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF15803D))
                                     Spacer(Modifier.width(6.dp))
-                                    Text("30 seconds of $contentTypeLabel playback checked", color = Color(0xFF15803D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
+                                    Text("$reviewDurationSeconds seconds of $contentTypeLabel playback checked", color = Color(0xFF15803D), fontSize = 12.sp, fontWeight = FontWeight.Bold)
                                 }
                             }
                             Row(verticalAlignment = Alignment.Top) {
@@ -624,7 +625,7 @@ internal fun LinkTubeCreateScreen(
                                         }
                                     }
                                     !playbackVerified -> {
-                                        validationMessage = "Complete the 30-second video review first."
+                                        validationMessage = "Complete the $reviewDurationSeconds-second $contentTypeLabel review first."
                                     }
                                     !guidelinesAccepted -> {
                                         validationMessage = "Accept the creator guidelines before creating."
@@ -727,6 +728,8 @@ internal fun LinkTubeCreateScreen(
         VideoReviewDialog(
             url = sourceUrl,
             online = online,
+            contentTypeLabel = contentTypeLabel,
+            requiredSeconds = reviewDurationSeconds,
             onVerified = { playbackVerified = true },
             onDismiss = { previewOpen = false }
         )
@@ -1130,6 +1133,8 @@ private fun ClipboardHistoryPanel(
 private fun VideoReviewDialog(
     url: String,
     online: Boolean,
+    contentTypeLabel: String,
+    requiredSeconds: Int,
     onVerified: () -> Unit,
     onDismiss: () -> Unit
 ) {
@@ -1139,18 +1144,18 @@ private fun VideoReviewDialog(
     var playbackDetected by remember { mutableStateOf(false) }
     var pageFailed by remember { mutableStateOf(false) }
 
-    LaunchedEffect(reviewWebView, pageReady, online) {
+    LaunchedEffect(reviewWebView, pageReady, online, requiredSeconds) {
         val view = reviewWebView
-        if (view != null && pageReady && online && verifiedSeconds < 30) {
-            while (verifiedSeconds < 30 && !pageFailed) {
+        if (view != null && pageReady && online && verifiedSeconds < requiredSeconds) {
+            while (verifiedSeconds < requiredSeconds && !pageFailed) {
                 delay(1000)
                 view.evaluateJavascript(
                     "(function(){var v=document.querySelector('video');if(!v||v.paused||v.readyState<2)return false;var t=v.currentTime;var p=window.__linktubePreviousVideoTime;window.__linktubePreviousVideoTime=t;return typeof p==='number'&&Math.abs(t-p)>0.05;})()"
                 ) { result ->
                     if (result == "true") {
                         playbackDetected = true
-                        verifiedSeconds = (verifiedSeconds + 1).coerceAtMost(30)
-                        if (verifiedSeconds >= 30) onVerified()
+                        verifiedSeconds = (verifiedSeconds + 1).coerceAtMost(requiredSeconds)
+                        if (verifiedSeconds >= requiredSeconds) onVerified()
                     }
                 }
             }
@@ -1169,8 +1174,8 @@ private fun VideoReviewDialog(
                     verticalAlignment = Alignment.CenterVertically
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
-                        Text("Review your video", color = CreateInk, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
-                        Text("30 seconds of active playback required", color = CreateMuted, fontSize = 10.sp)
+                        Text("Review your $contentTypeLabel", color = CreateInk, fontWeight = FontWeight.ExtraBold, fontSize = 16.sp)
+                        Text("$requiredSeconds seconds of active playback required", color = CreateMuted, fontSize = 10.sp)
                     }
                     IconButton(onClick = onDismiss) {
                         Icon(Icons.Filled.Close, contentDescription = "Close review")
@@ -1209,34 +1214,34 @@ private fun VideoReviewDialog(
                 Column(modifier = Modifier.padding(13.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Playback checked", color = CreateInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, modifier = Modifier.weight(1f))
-                        Text("$verifiedSeconds / 30 sec", color = CreateBlue, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("$verifiedSeconds / $requiredSeconds sec", color = CreateBlue, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
                     }
                     Box(
                         modifier = Modifier.fillMaxWidth().height(6.dp).clip(CircleShape).background(Color(0xFFE5E7EB))
                     ) {
                         Box(
-                            modifier = Modifier.fillMaxWidth(verifiedSeconds / 30f).fillMaxHeight()
+                            modifier = Modifier.fillMaxWidth(verifiedSeconds.toFloat() / requiredSeconds.toFloat()).fillMaxHeight()
                                 .background(Brush.horizontalGradient(listOf(CreateRed, CreateBlue)))
                         )
                     }
                     Text(
                         when {
-                            !online -> "Connect to the internet to review this video."
+                            !online -> "Connect to the internet to review this $contentTypeLabel."
                             pageFailed -> "This platform did not allow the preview to load in the embedded player."
-                            verifiedSeconds >= 30 -> "Video playback was detected for 30 seconds."
+                            verifiedSeconds >= requiredSeconds -> "$contentTypeLabel playback was detected for $requiredSeconds seconds."
                             playbackDetected -> "Keep the video playing. Only active video playback counts."
                             else -> "Tap play in the website above. Paused time does not count."
                         },
-                        color = if (verifiedSeconds >= 30) Color(0xFF15803D) else CreateMuted,
+                        color = if (verifiedSeconds >= requiredSeconds) Color(0xFF15803D) else CreateMuted,
                         fontSize = 11.sp
                     )
                     Button(
                         onClick = onDismiss,
-                        enabled = verifiedSeconds >= 30,
+                        enabled = verifiedSeconds >= requiredSeconds,
                         modifier = Modifier.fillMaxWidth(),
                         colors = ButtonDefaults.buttonColors(containerColor = CreateBlue)
                     ) {
-                        Text(if (verifiedSeconds >= 30) "Verification complete" else "Continue watching")
+                        Text(if (verifiedSeconds >= requiredSeconds) "Verification complete" else "Continue watching")
                     }
                 }
             }
