@@ -3947,7 +3947,6 @@ private fun LinkTubeWatchPage(
     onPlatformClick: (LinkTubePlatform) -> Unit,
     onAspectRatioDetected: (Float) -> Unit = {},
     onToggleLike: () -> Unit = {},
-    onQualifiedView: () -> Unit = {},
     watchLaterSaved: Boolean = false,
     playlists: List<LinkTubePlaylist> = emptyList(),
     onToggleWatchLater: () -> Unit = {},
@@ -5455,7 +5454,6 @@ private fun YouTubeShortFeedPage(
     onSaveToPlaylist: () -> Unit,
     onDownload: () -> Unit,
     onAspectRatioDetected: (Float) -> Unit = {},
-    onQualifiedView: () -> Unit = {}
 ) {
     Box(
         modifier = Modifier.fillMaxSize().background(Color(0xFF08090D)),
