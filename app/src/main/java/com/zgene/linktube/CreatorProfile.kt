@@ -970,6 +970,7 @@ internal fun LinkTubeSubscribePill(
 
 @Composable
 internal fun LinkTubeCreatorUniverseScreen(
+    client: SupabaseClient,
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
     products: List<LinkTubeShopProduct>, publishedVideos: List<DemoVideo>,
     publishedShorts: List<DemoVideo>, publishedMemes: List<LinkTubeMeme> = emptyList(),
