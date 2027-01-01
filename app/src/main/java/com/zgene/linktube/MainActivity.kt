@@ -560,98 +560,50 @@ private fun LinkTubeRoot() {
     }
 
     var activeTab by remember { mutableStateOf("Home") }
-    var pendingVideoTransitionTab by remember { mutableStateOf<String?>(null) }
-    var pendingVideoTransitionAction by remember { mutableStateOf<(() -> Unit)?>(null) }
-    var pendingVideoTransitionKind by remember { mutableStateOf("INTERSTITIAL") }
-    var pendingVideoTransitionReturnTab by remember { mutableStateOf("Home") }
-    var adTransitionSecondsRemaining by remember { mutableIntStateOf(5) }
 
+    // Rewarded and interstitial ads are preloaded during app initialization.
+    // Do not show an artificial five-second video-preparation countdown.
     val runAdTransition: (String, String, () -> Unit) -> Unit = { destinationTab, transitionKind, continueToDestination ->
-        pendingVideoTransitionTab = destinationTab
-        pendingVideoTransitionAction = continueToDestination
-        pendingVideoTransitionKind = transitionKind
-        pendingVideoTransitionReturnTab = activeTab
-        adTransitionSecondsRemaining = 5
-        activeTab = "Ad Transition"
-    }
-    val runVideoTransition: (String, () -> Unit) -> Unit = { destinationTab, continueToVideo ->
-        runAdTransition(destinationTab, "INTERSTITIAL", continueToVideo)
-    }
+        val activity = linkTubeActivity
+        val continueOnce: () -> Unit = {
+            continueToDestination()
+            activeTab = destinationTab
+        }
 
-    LaunchedEffect(activeTab, pendingVideoTransitionKind) {
-        if (activeTab == "Ad Transition") {
-            val transitionKind = pendingVideoTransitionKind
-            val activity = linkTubeActivity
-
-            // Start loading during the same five-second full-screen transition.
-            if (activity != null) {
-                if (transitionKind == "REWARDED") {
-                    LinkTubeAds.loadRewarded(activity.applicationContext)
+        when (transitionKind) {
+            "REWARDED" -> {
+                if (activity == null) {
+                    Toast.makeText(context, "Unable to open the rewarded ad. Please try again.", Toast.LENGTH_SHORT).show()
                 } else {
-                    LinkTubeAds.loadInterstitial(activity.applicationContext)
-                }
-            }
-
-            for (seconds in 5 downTo 1) {
-                adTransitionSecondsRemaining = seconds
-                delay(1000)
-            }
-
-            val destinationTab = pendingVideoTransitionTab ?: "Home"
-            val continueToDestination = pendingVideoTransitionAction
-            var continued = false
-            val continueOnce: () -> Unit = {
-                if (!continued) {
-                    continued = true
-                    continueToDestination?.invoke()
-                    activeTab = destinationTab
-                    pendingVideoTransitionAction = null
-                    pendingVideoTransitionTab = null
-                    pendingVideoTransitionKind = "INTERSTITIAL"
-                }
-            }
-
-            when (transitionKind) {
-                "REWARDED" -> {
-                    if (activity != null && LinkTubeAds.isRewardedAdReady) {
-                        val adStarted = LinkTubeAds.showRewardedAndWaitForDismissal(
-                            activity = activity,
-                            onCompleted = continueOnce,
-                            onDismissedWithoutReward = {
-                                Toast.makeText(context, "Complete the rewarded ad to unlock this video.", Toast.LENGTH_SHORT).show()
-                                activeTab = pendingVideoTransitionReturnTab
-                                pendingVideoTransitionAction = null
-                                pendingVideoTransitionTab = null
-                                pendingVideoTransitionKind = "INTERSTITIAL"
-                            }
-                        )
-                        if (!adStarted && activeTab == "Ad Transition") {
-                            activeTab = pendingVideoTransitionReturnTab
-                            pendingVideoTransitionAction = null
-                            pendingVideoTransitionTab = null
-                            pendingVideoTransitionKind = "INTERSTITIAL"
+                    // If no rewarded ad is ready, the ad loader starts/retries it.
+                    // Keep the current page open; never open the video before its ad.
+                    LinkTubeAds.showRewardedAndWaitForDismissal(
+                        activity = activity,
+                        onCompleted = continueOnce,
+                        onDismissedWithoutReward = {
+                            Toast.makeText(context, "Complete the rewarded ad to unlock this video.", Toast.LENGTH_SHORT).show()
                         }
-                    } else {
-                        // No rewarded ad became available during the five-second window.
-                        continueOnce()
-                    }
+                    )
                 }
-                "PROFILE" -> {
-                    if (activity != null) {
-                        LinkTubeAds.showInterstitialForProfile(activity, continueOnce)
-                    } else {
-                        continueOnce()
-                    }
+            }
+            "PROFILE" -> {
+                if (activity != null) {
+                    LinkTubeAds.showInterstitialForProfile(activity, continueOnce)
+                } else {
+                    continueOnce()
                 }
-                else -> {
-                    if (activity != null) {
-                        LinkTubeAds.showInterstitialBetweenVideos(activity, continueOnce)
-                    } else {
-                        continueOnce()
-                    }
+            }
+            else -> {
+                if (activity != null) {
+                    LinkTubeAds.showInterstitialBetweenVideos(activity, continueOnce)
+                } else {
+                    continueOnce()
                 }
             }
         }
+    }
+    val runVideoTransition: (String, () -> Unit) -> Unit = { destinationTab, continueToVideo ->
+        runAdTransition(destinationTab, "INTERSTITIAL", continueToVideo)
     }
     var selectedHomeCategories by remember { mutableStateOf(setOf("All")) }
     var searchQuery by remember { mutableStateOf("") }
@@ -1583,7 +1535,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Memes" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games" && activeTab != "Ad Transition") {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Memes" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games" ) {
                     LinkTubeNavigation(
                         selected = if (activeTab == "Creator Profile") publicCreatorReturnTab else activeTab,
                         onSelected = {
@@ -1612,9 +1564,7 @@ private fun LinkTubeRoot() {
                         .fillMaxSize()
                         .padding(padding)
                 ) {
-                if (activeTab == "Ad Transition") {
-                    LinkTubeAdTransitionScreen(secondsRemaining = adTransitionSecondsRemaining)
-                } else if (activeTab == "Profile Setup" || activeTab == "Profile Edit") {
+                if (activeTab == "Profile Setup" || activeTab == "Profile Edit") {
                     val user = signedInUser
                     if (user == null) {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
@@ -1805,17 +1755,6 @@ private fun LinkTubeRoot() {
                             onRemoveItem = removeCloudPlaylistItem,
                             onOpenContent = openSavedContent
                         )
-                    }
-                } else if (activeTab == "Ad Transition") {
-                    Box(
-                        modifier = Modifier.fillMaxSize().background(PageBackground),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            CircularProgressIndicator(color = LinkBlue)
-                            Spacer(modifier = Modifier.height(12.dp))
-                            Text("Opening next video…", color = Ink, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        }
                     }
                 } else if (activeTab == "Monetization") {
                     if (signedInUser == null) {
@@ -2054,7 +1993,7 @@ private fun LinkTubeRoot() {
                     Column(
                         modifier = Modifier.fillMaxSize()
                     ) {
-                        if (activeTab != "LinkTube Games" && activeTab != "Ad Transition") {
+                        if (activeTab != "LinkTube Games" ) {
                             LinkTubeHeader(
                                 onSearch = { activeTab = "Search";  },
                                 onNotifications = { activeTab = "Notifications" },
@@ -2071,7 +2010,7 @@ private fun LinkTubeRoot() {
                             )
                         }
     
-                        if (!online && activeTab != "Ad Transition") {
+                        if (!online ) {
                             OfflineNotice()
                         }
 
@@ -2552,38 +2491,6 @@ private fun LinkTubeIntro() {
     }
 }
 
-
-@Composable
-private fun LinkTubeAdTransitionScreen(secondsRemaining: Int) {
-    Box(
-        modifier = Modifier.fillMaxSize().background(Color(0xFF10141D)),
-        contentAlignment = Alignment.Center
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(16.dp)
-        ) {
-            Text(
-                "Preparing your video",
-                color = Color.White,
-                fontSize = 21.sp,
-                fontWeight = FontWeight.ExtraBold
-            )
-            CircularProgressIndicator(color = LinkRed, strokeWidth = 3.dp)
-            Text(
-                secondsRemaining.toString().padStart(2, '0'),
-                color = Color.White,
-                fontSize = 30.sp,
-                fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Loading advertisement…",
-                color = Color(0xFFC5CCD6),
-                fontSize = 13.sp
-            )
-        }
-    }
-}
 
 @Composable
 private fun LinkTubeHeader(
