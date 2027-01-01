@@ -2913,10 +2913,27 @@ private fun LinkTubeMemesScreen(
     var viewCounted by remember { mutableStateOf(false) }
     var checkingViewStatus by remember { mutableStateOf(false) }
     var viewTrackingError by remember { mutableStateOf<String?>(null) }
+    val downloadCounts = remember { mutableStateMapOf<String, Long>() }
+    var selectedMemeTag by remember { mutableStateOf<String?>(null) }
+    val availableMemeTags = remember(memes) {
+        memes.flatMap { it.tags }
+            .map { it.trim() }
+            .filter { it.isNotBlank() }
+            .distinctBy { it.lowercase() }
+    }
+    val filteredMemes = remember(memes, selectedMemeTag) {
+        val tag = selectedMemeTag
+        if (tag.isNullOrBlank()) memes
+        else memes.filter { meme -> meme.tags.any { it.equals(tag, ignoreCase = true) } }
+    }
     val pagerState = rememberPagerState(
         initialPage = 0,
-        pageCount = { memes.size }
+        pageCount = { filteredMemes.size }
     )
+
+    LaunchedEffect(selectedMemeTag) {
+        if (pagerState.currentPage != 0) pagerState.scrollToPage(0)
+    }
 
     LaunchedEffect(viewerId, viewerAvatarUrl) {
         memesLoading = true
@@ -2928,13 +2945,22 @@ private fun LinkTubeMemesScreen(
                 currentCreatorAvatarUrl = viewerAvatarUrl
             )
             memes = loaded
+            selectedMemeTag = null
             likedMemes.clear()
             likeCounts.clear()
             viewCounts.clear()
+            downloadCounts.clear()
+            val loadedDownloadCounts = runCatching {
+                LinkTubeMemeEngagementStore.loadDownloadCounts(
+                    LinkTubeAuth.client,
+                    loaded.map { it.id }
+                )
+            }.getOrDefault(emptyMap())
             loaded.forEach { meme ->
                 likedMemes[meme.id] = meme.isLiked
                 likeCounts[meme.id] = meme.likeCount
                 viewCounts[meme.id] = meme.viewCount
+                downloadCounts[meme.id] = loadedDownloadCounts[meme.id] ?: 0L
             }
         } catch (error: Exception) {
             memesError = error.message?.take(180) ?: "Could not load public memes."
@@ -2943,8 +2969,8 @@ private fun LinkTubeMemesScreen(
         }
     }
 
-    val activeMeme = memes.getOrNull(
-        pagerState.settledPage.coerceIn(0, (memes.size - 1).coerceAtLeast(0))
+    val activeMeme = filteredMemes.getOrNull(
+        pagerState.settledPage.coerceIn(0, (filteredMemes.size - 1).coerceAtLeast(0))
     )
 
     LaunchedEffect(activeMeme?.id, viewerId) {
@@ -2978,7 +3004,7 @@ private fun LinkTubeMemesScreen(
                 delay(1000)
             }
 
-            val stillViewingMeme = memes.getOrNull(pagerState.settledPage)?.id == memeId
+            val stillViewingMeme = filteredMemes.getOrNull(pagerState.settledPage)?.id == memeId
             if (stillViewingMeme) {
                 val saved = LinkTubeMemeViewStore.complete(
                     LinkTubeAuth.client,
@@ -3032,6 +3058,29 @@ private fun LinkTubeMemesScreen(
             }
         }
 
+        if (!memesLoading && memes.isNotEmpty()) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .horizontalScroll(rememberScrollState()),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                HomeTopNavigationChip(
+                    label = "All",
+                    selected = selectedMemeTag == null,
+                    onClick = { selectedMemeTag = null }
+                )
+                availableMemeTags.forEach { tag ->
+                    HomeTopNavigationChip(
+                        label = tag,
+                        selected = selectedMemeTag.equals(tag, ignoreCase = true),
+                        onClick = { selectedMemeTag = tag }
+                    )
+                }
+            }
+        }
+
         when {
             memesLoading -> {
                 Box(
@@ -3042,7 +3091,7 @@ private fun LinkTubeMemesScreen(
                 }
             }
 
-            memes.isEmpty() -> {
+            filteredMemes.isEmpty() -> {
                 Surface(
                     modifier = Modifier.weight(1f).fillMaxWidth(),
                     color = LinkTubeAppTheme.surfaceElevated,
@@ -3058,14 +3107,22 @@ private fun LinkTubeMemesScreen(
                             verticalArrangement = Arrangement.spacedBy(8.dp)
                         ) {
                             Text(
-                                if (memesError == null) "No memes published yet" else "Memes could not load",
+                                when {
+                                    memesError != null -> "Memes could not load"
+                                    memes.isEmpty() -> "No memes published yet"
+                                    else -> "No memes found for this tag"
+                                },
                                 color = LinkTubeAppTheme.text,
                                 fontSize = 17.sp,
                                 fontWeight = FontWeight.ExtraBold,
                                 textAlign = TextAlign.Center
                             )
                             Text(
-                                memesError ?: "Public memes uploaded by creators will appear here.",
+                                memesError ?: if (memes.isEmpty()) {
+                                    "Public memes uploaded by creators will appear here."
+                                } else {
+                                    "Choose another tag or select All to see more memes."
+                                },
                                 color = LinkTubeAppTheme.mutedText,
                                 fontSize = 11.sp,
                                 textAlign = TextAlign.Center
@@ -3082,9 +3139,9 @@ private fun LinkTubeMemesScreen(
                     beyondViewportPageCount = 1,
                     userScrollEnabled = true,
                     pageSpacing = 4.dp,
-                    key = { page -> memes[page].id }
+                    key = { page -> filteredMemes[page].id }
                 ) { page ->
-                    val meme = memes[page]
+                    val meme = filteredMemes[page]
                     val liked = likedMemes[meme.id] ?: meme.isLiked
                     val currentLikes = likeCounts[meme.id] ?: meme.likeCount
                     val currentViews = viewCounts[meme.id] ?: meme.viewCount
@@ -3205,7 +3262,7 @@ private fun LinkTubeMemesScreen(
                                 modifier = Modifier.fillMaxSize().padding(horizontal = 5.dp, vertical = 4.dp),
                                 verticalAlignment = Alignment.CenterVertically
                             ) {
-                                Column(
+                                Row(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable(
@@ -3232,20 +3289,22 @@ private fun LinkTubeMemesScreen(
                                                     likesSaving[meme.id] = false
                                                 }
                                             }
-                                        },
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                        }
+                                        .padding(horizontal = 2.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text(
-                                        if (liked) "♥" else "♡",
-                                        color = if (liked) LinkRed else LinkTubeAppTheme.mutedText,
-                                        fontSize = 19.sp,
-                                        fontWeight = FontWeight.Bold
+                                    Icon(
+                                        Icons.Filled.ThumbUp,
+                                        contentDescription = if (liked) "Unlike meme" else "Like meme",
+                                        tint = if (liked) LinkBlue else LinkTubeAppTheme.mutedText,
+                                        modifier = Modifier.size(16.dp)
                                     )
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
-                                        formatLinkTubeMemeCount(currentLikes) + " Likes",
+                                        formatLinkTubeMemeCount(currentLikes),
                                         color = LinkTubeAppTheme.text,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -3256,16 +3315,22 @@ private fun LinkTubeMemesScreen(
                                         .background(LinkTubeAppTheme.outline)
                                 )
 
-                                Column(
+                                Row(
                                     modifier = Modifier.weight(1f).fillMaxHeight(),
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("◉", color = LinkBlue, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+                                    Icon(
+                                        Icons.Filled.Visibility,
+                                        contentDescription = "Meme views",
+                                        tint = LinkBlue,
+                                        modifier = Modifier.size(17.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
-                                        formatLinkTubeMemeCount(currentViews) + " Views",
+                                        formatLinkTubeMemeCount(currentViews),
                                         color = LinkTubeAppTheme.text,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold,
                                         maxLines = 1
                                     )
@@ -3280,7 +3345,12 @@ private fun LinkTubeMemesScreen(
                                     title = meme.title,
                                     imageUrl = meme.imageUrl,
                                     contentId = meme.id,
-                                    modifier = Modifier.weight(1f).fillMaxHeight()
+                                    modifier = Modifier.weight(1f).fillMaxHeight(),
+                                    downloadCount = downloadCounts[meme.id] ?: 0L,
+                                    onDownloadCompleted = {
+                                        downloadCounts[meme.id] =
+                                            (downloadCounts[meme.id] ?: 0L) + 1L
+                                    }
                                 )
 
                                 Box(
@@ -3288,7 +3358,7 @@ private fun LinkTubeMemesScreen(
                                         .background(LinkTubeAppTheme.outline)
                                 )
 
-                                Column(
+                                Row(
                                     modifier = Modifier.weight(1f).fillMaxHeight()
                                         .clip(RoundedCornerShape(10.dp))
                                         .clickable {
@@ -3309,15 +3379,22 @@ private fun LinkTubeMemesScreen(
                                                     Toast.LENGTH_SHORT
                                                 ).show()
                                             }
-                                        },
-                                    horizontalAlignment = Alignment.CenterHorizontally,
-                                    verticalArrangement = Arrangement.Center
+                                        }
+                                        .padding(horizontal = 2.dp),
+                                    horizontalArrangement = Arrangement.Center,
+                                    verticalAlignment = Alignment.CenterVertically
                                 ) {
-                                    Text("↗", color = LinkBlue, fontSize = 20.sp, fontWeight = FontWeight.Bold)
+                                    Icon(
+                                        Icons.Filled.Share,
+                                        contentDescription = "Share meme",
+                                        tint = LinkBlue,
+                                        modifier = Modifier.size(16.dp)
+                                    )
+                                    Spacer(Modifier.width(4.dp))
                                     Text(
                                         "Share",
                                         color = LinkTubeAppTheme.text,
-                                        fontSize = 9.sp,
+                                        fontSize = 11.sp,
                                         fontWeight = FontWeight.SemiBold
                                     )
                                 }
