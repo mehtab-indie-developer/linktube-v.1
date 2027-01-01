@@ -3784,6 +3784,21 @@ private fun LinkTubeAnimatedSelectButton(
  * The player is intentionally not sticky or fixed in this version.
  */
 
+private fun linkTubeCreatorSocialIconUrl(platform: String): String? {
+    val simpleIconSlug = when (platform.trim().lowercase()) {
+        "youtube" -> "youtube/FF0033"
+        "instagram" -> "instagram/E4405F"
+        "facebook" -> "facebook/0866FF"
+        "tiktok" -> "tiktok/111111"
+        "x", "twitter" -> "x/111111"
+        "linkedin" -> "linkedin/0A66C2"
+        "twitch" -> "twitch/9146FF"
+        "discord" -> "discord/5865F2"
+        else -> null
+    }
+    return simpleIconSlug?.let { "https://cdn.simpleicons.org/$it" }
+}
+
 @Composable
 private fun LinkTubeWatchPage(
     video: DemoVideo,
@@ -3816,12 +3831,27 @@ private fun LinkTubeWatchPage(
     val displayTitle = cleanLinkTubeContentTitle(video.title)
     val displayViews = cleanLinkTubeMetadata(video.views)
     val displayAge = cleanLinkTubeMetadata(video.age)
+    val context = LocalContext.current
     var showSavePlaylistDialog by remember(video.id) { mutableStateOf(false) }
     var descriptionExpanded by remember(video.id) { mutableStateOf(false) }
     var isVideoLiked by remember(video.id) { mutableStateOf(false) }
+    var creatorProvidedLinks by remember(video.creatorId) {
+        mutableStateOf<List<LinkTubeSocialLink>>(emptyList())
+    }
     val watchScrollState = rememberScrollState()
-    val creatorPlatformLinks = video.connectedPlatforms.mapNotNull { name ->
-        availablePlatforms.firstOrNull { it.name.equals(name, ignoreCase = true) }
+
+    LaunchedEffect(video.creatorId) {
+        val creatorId = video.creatorId?.takeIf { it.isNotBlank() }
+        creatorProvidedLinks = emptyList()
+        if (creatorId != null) {
+            runCatching {
+                LinkTubeProfileStore.load(LinkTubeAuth.client, creatorId).links
+                    .filter { it.isVisible && it.url.isNotBlank() }
+                    .sortedBy { it.sortOrder }
+            }.onSuccess { links ->
+                creatorProvidedLinks = links
+            }
+        }
     }
 
     LaunchedEffect(video.id) {
@@ -3989,8 +4019,9 @@ private fun LinkTubeWatchPage(
                 }
             }
 
-            // Every creator-provided channel link is shown as a compact, scrollable icon.
-            if (creatorPlatformLinks.isNotEmpty()) {
+            // Show every visible channel/social link saved on this creator's profile.
+            if (creatorProvidedLinks.isNotEmpty()) {
+                val socialIconLoader = PlatformIconImageLoader.get(context)
                 Row(
                     modifier = Modifier.fillMaxWidth().background(LinkTubeAppTheme.surfaceElevated)
                         .padding(horizontal = 14.dp).horizontalScroll(rememberScrollState())
@@ -3998,8 +4029,46 @@ private fun LinkTubeWatchPage(
                     horizontalArrangement = Arrangement.spacedBy(7.dp),
                     verticalAlignment = Alignment.CenterVertically
                 ) {
-                    creatorPlatformLinks.forEach { platform ->
-                        CompactPlatformLink(platform = platform, onClick = { onPlatformClick(platform) })
+                    creatorProvidedLinks.forEach { creatorLink ->
+                        val iconUrl = linkTubeCreatorSocialIconUrl(creatorLink.platform)
+                        Box(
+                            modifier = Modifier
+                                .size(29.dp)
+                                .clip(CircleShape)
+                                .background(LinkTubeAppTheme.surfaceMuted)
+                                .border(1.dp, LinkTubeAppTheme.outline, CircleShape)
+                                .clickable {
+                                    runCatching {
+                                        context.startActivity(
+                                            Intent(Intent.ACTION_VIEW, Uri.parse(creatorLink.url))
+                                        )
+                                    }.onFailure {
+                                        Toast.makeText(
+                                            context,
+                                            "Could not open ${creatorLink.platform} link.",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                    }
+                                },
+                            contentAlignment = Alignment.Center
+                        ) {
+                            if (iconUrl != null) {
+                                AsyncImage(
+                                    model = iconUrl,
+                                    imageLoader = socialIconLoader,
+                                    contentDescription = "Open ${creatorLink.platform}",
+                                    modifier = Modifier.size(19.dp),
+                                    contentScale = ContentScale.Fit
+                                )
+                            } else {
+                                Icon(
+                                    Icons.Filled.Language,
+                                    contentDescription = "Open ${creatorLink.platform}",
+                                    tint = LinkTubeAppTheme.text,
+                                    modifier = Modifier.size(18.dp)
+                                )
+                            }
+                        }
                     }
                 }
             }
