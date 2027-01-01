@@ -242,7 +242,7 @@ Deno.serve(async (request) => {
           dimensions: ["DATE", "APP", "FORMAT", "COUNTRY"],
           dimensionFilters: [{
             dimension: "APP",
-            matchesAny: { values: [{ value: appId }] },
+            matchesAny: { values: [appId] },
           }],
           metrics: [
             "ESTIMATED_EARNINGS",
