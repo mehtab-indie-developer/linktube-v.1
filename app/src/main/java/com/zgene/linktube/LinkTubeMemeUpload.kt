@@ -426,14 +426,18 @@ internal fun LinkTubeMemeDownloadPngAction(
     title: String,
     imageUrl: String,
     contentId: String? = null,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    downloadCount: Long = 0L,
+    onDownloadCompleted: () -> Unit = {}
 ) {
     LinkTubeMemePngDownloadControl(
         title = title,
         imageUrl = imageUrl,
         contentId = contentId,
         compact = true,
-        modifier = modifier
+        modifier = modifier,
+        downloadCount = downloadCount,
+        onDownloadCompleted = onDownloadCompleted
     )
 }
 
@@ -443,7 +447,9 @@ private fun LinkTubeMemePngDownloadControl(
     imageUrl: String,
     contentId: String? = null,
     compact: Boolean,
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    downloadCount: Long = 0L,
+    onDownloadCompleted: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
@@ -501,6 +507,7 @@ private fun LinkTubeMemePngDownloadControl(
                 }
                 check(confirmed) { "The file was saved, but LinkTube could not confirm the download. Please retry." }
                 completed = true
+                onDownloadCompleted()
 
                 val remaining = reservation.remainingCount
                 val message = if (reservation.dailyLimit == null) {
@@ -559,23 +566,25 @@ private fun LinkTubeMemePngDownloadControl(
     }
 
     if (compact) {
-        Column(
+        Row(
             modifier = modifier
                 .clip(RoundedCornerShape(10.dp))
-                .clickable(enabled = !saving, onClick = startDownload),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
+                .clickable(enabled = !saving, onClick = startDownload)
+                .padding(horizontal = 2.dp),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically
         ) {
             Icon(
                 Icons.Filled.Download,
-                contentDescription = "Download meme as PNG",
+                contentDescription = "Download meme PNG · $downloadCount completed downloads",
                 tint = LinkTubeAppTheme.text,
-                modifier = Modifier.size(19.dp)
+                modifier = Modifier.size(17.dp)
             )
+            Spacer(Modifier.size(4.dp))
             Text(
-                if (saving) "Saving…" else "Download",
+                if (saving) "…" else formatLinkTubeMemeCount(downloadCount),
                 color = LinkTubeAppTheme.text,
-                fontSize = 9.sp,
+                fontSize = 11.sp,
                 fontWeight = FontWeight.SemiBold,
                 maxLines = 1
             )
