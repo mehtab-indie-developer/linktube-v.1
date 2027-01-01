@@ -541,14 +541,27 @@ private fun LinkTubeEmbeddedWebPlayer(
                 }
 
                 if (!shortsOverlayViewsLabel.isNullOrBlank()) {
-                    val viewsPill = android.widget.TextView(context).apply {
-                        text = "👁  $shortsOverlayViewsLabel"
-                        setTextColor(android.graphics.Color.WHITE)
-                        textSize = 10f
-                        typeface = android.graphics.Typeface.DEFAULT_BOLD
-                        gravity = android.view.Gravity.CENTER
-                        setPadding(dp(9), dp(7), dp(9), dp(7))
+                    val viewsPill = android.widget.LinearLayout(context).apply {
+                        orientation = android.widget.LinearLayout.HORIZONTAL
+                        gravity = android.view.Gravity.CENTER_VERTICAL
+                        setPadding(dp(12), dp(9), dp(12), dp(9))
                         background = pillBackground()
+
+                        addView(android.widget.TextView(context).apply {
+                            text = "👁"
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 20f
+                            gravity = android.view.Gravity.CENTER
+                        })
+                        addView(android.widget.TextView(context).apply {
+                            text = shortsOverlayViewsLabel
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 14f
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            gravity = android.view.Gravity.CENTER
+                            setPadding(dp(6), 0, 0, 0)
+                            maxLines = 1
+                        })
                     }
                     addView(
                         viewsPill,
@@ -557,8 +570,8 @@ private fun LinkTubeEmbeddedWebPlayer(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             android.view.Gravity.BOTTOM or android.view.Gravity.START
                         ).apply {
-                            leftMargin = dp(12)
-                            bottomMargin = dp(12)
+                            leftMargin = dp(16)
+                            bottomMargin = dp(16)
                         }
                     )
                 }
@@ -569,43 +582,70 @@ private fun LinkTubeEmbeddedWebPlayer(
                         gravity = android.view.Gravity.CENTER_HORIZONTAL
                     }
 
-                    val likeButton = android.widget.TextView(context).apply {
-                        text = "👍\n$shortsOverlayLikeCount\n" +
-                            (if (shortsOverlayLiked) "Liked" else "Like")
-                        setTextColor(android.graphics.Color.WHITE)
-                        textSize = 8f
-                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    val likeButton = android.widget.LinearLayout(context).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
                         gravity = android.view.Gravity.CENTER
-                        maxLines = 3
-                        setPadding(dp(2), dp(5), dp(2), dp(5))
+                        setPadding(dp(4), dp(5), dp(4), dp(5))
                         isClickable = true
                         isFocusable = true
                         background = pillBackground()
                         setOnClickListener { latestShortsOverlayLike.value?.invoke() }
+
+                        addView(android.widget.TextView(context).apply {
+                            text = "👍"
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 26f
+                            gravity = android.view.Gravity.CENTER
+                        })
+                        addView(android.widget.TextView(context).apply {
+                            text = shortsOverlayLikeCount
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 13f
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            gravity = android.view.Gravity.CENTER
+                            maxLines = 1
+                        })
+                        addView(android.widget.TextView(context).apply {
+                            text = if (shortsOverlayLiked) "Liked" else "Like"
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 11f
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            gravity = android.view.Gravity.CENTER
+                        })
                     }
                     actions.addView(
                         likeButton,
-                        android.widget.LinearLayout.LayoutParams(dp(56), dp(58)).apply {
+                        android.widget.LinearLayout.LayoutParams(dp(76), dp(82)).apply {
                             bottomMargin = dp(8)
                         }
                     )
 
-                    val shareButton = android.widget.TextView(context).apply {
-                        text = "↗\nShare"
-                        setTextColor(android.graphics.Color.WHITE)
-                        textSize = 9f
-                        typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    val shareButton = android.widget.LinearLayout(context).apply {
+                        orientation = android.widget.LinearLayout.VERTICAL
                         gravity = android.view.Gravity.CENTER
-                        maxLines = 2
-                        setPadding(dp(2), dp(6), dp(2), dp(6))
+                        setPadding(dp(4), dp(5), dp(4), dp(5))
                         isClickable = true
                         isFocusable = true
                         background = pillBackground()
                         setOnClickListener { latestShortsOverlayShare.value?.invoke() }
+
+                        addView(android.widget.TextView(context).apply {
+                            text = "↗"
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 26f
+                            gravity = android.view.Gravity.CENTER
+                        })
+                        addView(android.widget.TextView(context).apply {
+                            text = "Share"
+                            setTextColor(android.graphics.Color.WHITE)
+                            textSize = 11f
+                            typeface = android.graphics.Typeface.DEFAULT_BOLD
+                            gravity = android.view.Gravity.CENTER
+                        })
                     }
                     actions.addView(
                         shareButton,
-                        android.widget.LinearLayout.LayoutParams(dp(56), dp(48))
+                        android.widget.LinearLayout.LayoutParams(dp(76), dp(76))
                     )
 
                     addView(
@@ -615,8 +655,8 @@ private fun LinkTubeEmbeddedWebPlayer(
                             ViewGroup.LayoutParams.WRAP_CONTENT,
                             android.view.Gravity.BOTTOM or android.view.Gravity.END
                         ).apply {
-                            rightMargin = dp(12)
-                            bottomMargin = dp(12)
+                            rightMargin = dp(16)
+                            bottomMargin = dp(16)
                         }
                     )
                 }
