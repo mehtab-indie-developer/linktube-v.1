@@ -1260,7 +1260,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Downloads") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Memes" || activeTab == "Downloads") {
         when {
             browserPlatform != null -> {
                 browserPlatform = null
@@ -1273,6 +1273,7 @@ private fun LinkTubeRoot() {
             activeTab == "Shop Editor" -> activeTab = "Profile"
             activeTab == "Profile" -> activeTab = "Home"
             activeTab == "Open Web" -> activeTab = "Home"
+            activeTab == "Memes" -> activeTab = "Home"
             activeTab == "Create" -> activeTab = "Home"
             activeTab == "Search" -> activeTab = "Home"
             activeTab == "Watch" -> {
