@@ -128,6 +128,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.BarChart
 import androidx.compose.material.icons.filled.CreditCard
 import androidx.compose.material.icons.filled.ArrowBack
 import androidx.compose.material.icons.filled.Add
@@ -1446,7 +1447,7 @@ private fun LinkTubeRoot() {
         showIntro = false
     }
 
-    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "History" || activeTab == "Your Videos" || activeTab == "Monetization" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Memes" || activeTab == "Downloads") {
+    BackHandler(enabled = browserPlatform != null || activeTab == "Open Web" || activeTab == "Profile" || activeTab == "Creator Profile" || activeTab == "Features" || activeTab == "Create" || activeTab == "Search" || activeTab == "Watch" || activeTab == "Shorts" || activeTab == "Profile Setup" || activeTab == "Profile Edit" || activeTab == "Shop Editor" || activeTab == "Playlists" || activeTab == "Watch Later" || activeTab == "History" || activeTab == "Your Videos" || activeTab == "Monetization" || activeTab == "Analytics" || activeTab == "LinkTube Pass" || activeTab == "Settings" || activeTab == "Memes" || activeTab == "Downloads") {
         when {
             browserPlatform != null -> {
                 browserPlatform = null
@@ -1473,6 +1474,7 @@ private fun LinkTubeRoot() {
             activeTab == "Your Videos" -> activeTab = "Home"
             activeTab == "Playlists" -> activeTab = "Home"
             activeTab == "Monetization" -> activeTab = "Home"
+            activeTab == "Analytics" -> activeTab = "Home"
             activeTab == "LinkTube Pass" -> activeTab = "Home"
             activeTab == "Settings" -> activeTab = "Home"
             activeTab == "Downloads" -> activeTab = "Home"
@@ -1500,7 +1502,7 @@ private fun LinkTubeRoot() {
                         Text("YOUR SPACE TO WATCH & EXPLORE", color = Muted, fontSize = 10.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.sp, modifier = Modifier.padding(start = 8.dp, bottom = 14.dp))
                         val primaryDestinations = listOf(
                             "Home", "Shorts", "Memes", "Subscriptions", "Library", "Downloads",
-                            "Create", "LinkTube Games", "Profile", "Monetization", "LinkTube Pass", "Settings"
+                            "Create", "LinkTube Games", "Profile", "Analytics", "Monetization", "LinkTube Pass", "Settings"
                         )
                         val libraryDestinations = listOf("History", "Your Videos", "Watch Later", "Playlists")
                         primaryDestinations.forEach { destination ->
@@ -1514,6 +1516,7 @@ private fun LinkTubeRoot() {
                                 "Create" -> Icons.Filled.Add
                                 "LinkTube Games" -> Icons.Filled.SportsEsports
                                 "Profile" -> Icons.Filled.AccountCircle
+                                "Analytics" -> Icons.Filled.BarChart
                                 "Monetization" -> Icons.Filled.AccountBalanceWallet
                                 "LinkTube Pass" -> Icons.Filled.Star
                                 else -> Icons.Filled.Settings
@@ -1591,7 +1594,7 @@ private fun LinkTubeRoot() {
         Scaffold(
             containerColor = PageBackground,
             bottomBar = {
-                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Memes" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games" ) {
+                if (browserPlatform == null && activeTab != "Open Web" && activeTab != "Features" && activeTab != "Create" && activeTab != "Search" && activeTab != "Watch" && activeTab != "Shorts" && activeTab != "Memes" && activeTab != "Profile Setup" && activeTab != "Profile Edit" && activeTab != "Shop Editor" && activeTab != "Monetization" && activeTab != "Analytics" && activeTab != "LinkTube Pass" && activeTab != "LinkTube Games" ) {
                     LinkTubeNavigation(
                         selected = if (activeTab == "Creator Profile") publicCreatorReturnTab else activeTab,
                         onSelected = {
@@ -1832,6 +1835,15 @@ private fun LinkTubeRoot() {
                         UniverseAuthRequired(onBack = { activeTab = "Home" })
                     } else {
                         LinkTubeCreatorEarningsDashboard(
+                            client = LinkTubeAuth.client,
+                            onBack = { activeTab = "Home" }
+                        )
+                    }
+                } else if (activeTab == "Analytics") {
+                    if (signedInUser == null) {
+                        UniverseAuthRequired(onBack = { activeTab = "Home" })
+                    } else {
+                        LinkTubeVideoAnalyticsDashboard(
                             client = LinkTubeAuth.client,
                             onBack = { activeTab = "Home" }
                         )
