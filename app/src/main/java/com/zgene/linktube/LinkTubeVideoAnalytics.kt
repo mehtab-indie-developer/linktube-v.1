@@ -158,14 +158,14 @@ internal fun LinkTubeVideoAnalyticsDashboard(
 ) {
     var data by remember { mutableStateOf<LinkTubeAnalyticsData?>(null) }
     var loading by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
+    var loadError by remember { mutableStateOf<String?>(null) }
     var selectedDays by remember { mutableStateOf(28) }
     var selectedContentId by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
 
     suspend fun loadAnalytics() {
         loading = true
-        error = null
+        loadError = null
         runCatching {
             val row = client.postgrest.rpc("get_my_linktube_video_analytics")
                 .decodeList<JsonObject>()
@@ -176,7 +176,7 @@ internal fun LinkTubeVideoAnalyticsDashboard(
         }.onSuccess {
             data = it
         }.onFailure {
-            error = it.message?.take(220) ?: "Could not load analytics."
+            loadError = it.message?.take(220) ?: "Could not load analytics."
         }
         loading = false
     }
@@ -219,7 +219,7 @@ internal fun LinkTubeVideoAnalyticsDashboard(
             ) {
                 Icon(Icons.Filled.Info, null, tint = AnalyticsBlue, modifier = Modifier.size(38.dp))
                 Text("Analytics unavailable", color = AnalyticsInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                Text(error.orEmpty(), color = AnalyticsMuted, fontSize = 11.sp)
+                Text(loadError.orEmpty(), color = AnalyticsMuted, fontSize = 11.sp)
                 TextButton(onClick = { scope.launch { loadAnalytics() } }) { Text("Try again") }
             }
         } else {
@@ -233,8 +233,8 @@ internal fun LinkTubeVideoAnalyticsDashboard(
                     .padding(horizontal = 14.dp, vertical = 13.dp),
                 verticalArrangement = Arrangement.spacedBy(13.dp)
             ) {
-                if (error != null) {
-                    AnalyticsNotice("Refresh incomplete", error.orEmpty())
+                if (loadError != null) {
+                    AnalyticsNotice("Refresh incomplete", loadError.orEmpty())
                 }
 
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
