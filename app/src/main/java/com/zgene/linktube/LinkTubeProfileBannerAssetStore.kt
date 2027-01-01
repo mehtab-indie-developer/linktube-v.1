@@ -2,6 +2,8 @@ package com.zgene.linktube
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import android.graphics.Canvas
 import android.graphics.Color
 import android.graphics.LinearGradient
@@ -14,6 +16,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import java.io.File
 import java.io.FileOutputStream
+import java.io.BufferedInputStream
+import java.util.zip.ZipInputStream
 
 /**
  * Creates and caches the 50 built-in creator banner artworks in app-private storage.
@@ -41,6 +45,85 @@ internal object LinkTubeProfileBannerAssetStore {
     fun bannerFile(context: Context, index: Int): File {
         val safeIndex = index.coerceIn(0, BANNER_COUNT - 1)
         return File(bannerDirectory(context), "banner_${(safeIndex + 1).toString().padStart(2, '0')}.jpg")
+    }
+
+    /**
+     * Installs the official 50-banner ZIP into app-private storage.
+     * Every image is validated before any live banner file is replaced.
+     */
+    suspend fun importZip(context: Context, uri: Uri): Int {
+        return withContext(Dispatchers.IO) {
+            val extracted = linkedMapOf<Int, ByteArray>()
+            val filePattern = Regex("banner_(\\d{2})_.*\\.jpg", RegexOption.IGNORE_CASE)
+            val input = context.contentResolver.openInputStream(uri)
+                ?: error("Could not open the selected banner ZIP.")
+
+            ZipInputStream(BufferedInputStream(input)).use { zip ->
+                while (true) {
+                    val entry = zip.nextEntry ?: break
+                    if (!entry.isDirectory) {
+                        val filename = entry.name.substringAfterLast('/')
+                        val match = filePattern.matchEntire(filename)
+                        if (match != null) {
+                            val number = match.groupValues[1].toIntOrNull()
+                                ?: error("A banner file has an invalid number.")
+                            require(number in 1..BANNER_COUNT) {
+                                "The banner pack contains an unsupported banner number."
+                            }
+                            require(number !in extracted) {
+                                "The banner pack contains duplicate banner $number."
+                            }
+                            val bytes = zip.readBytes()
+                            require(bytes.isNotEmpty() && bytes.size <= 2_500_000) {
+                                "Banner $number is empty or too large."
+                            }
+                            val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+                            BitmapFactory.decodeByteArray(bytes, 0, bytes.size, bounds)
+                            require(bounds.outWidth == WIDTH && bounds.outHeight == HEIGHT) {
+                                "Banner $number must be exactly 1200 × 340 pixels."
+                            }
+                            extracted[number] = bytes
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+
+            require(extracted.size == BANNER_COUNT && (1..BANNER_COUNT).all { it in extracted }) {
+                "This ZIP must contain all 50 LinkTube banners (5 free and 45 Pro)."
+            }
+
+            val directory = bannerDirectory(context)
+            if (!directory.exists() && !directory.mkdirs()) {
+                error("Could not prepare LinkTube banner storage.")
+            }
+            val staging = File(directory, "import_staging")
+            if (staging.exists()) staging.deleteRecursively()
+            require(staging.mkdirs()) { "Could not prepare banner import staging." }
+
+            try {
+                extracted.forEach { (number, bytes) ->
+                    FileOutputStream(File(staging, "banner_${number.toString().padStart(2, '0')}.jpg")).use {
+                        it.write(bytes)
+                    }
+                }
+                for (number in 1..BANNER_COUNT) {
+                    val staged = File(staging, "banner_${number.toString().padStart(2, '0')}.jpg")
+                    val target = bannerFile(context, number - 1)
+                    val replacement = File(directory, "banner_${number.toString().padStart(2, '0')}.jpg.importing")
+                    staged.copyTo(replacement, overwrite = true)
+                    if (target.exists() && !target.delete()) {
+                        error("Could not replace banner $number.")
+                    }
+                    if (!replacement.renameTo(target)) {
+                        error("Could not install banner $number.")
+                    }
+                }
+            } finally {
+                staging.deleteRecursively()
+            }
+            BANNER_COUNT
+        }
     }
 
     suspend fun ensureGenerated(context: Context) {
