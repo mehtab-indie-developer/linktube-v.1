@@ -1,5 +1,8 @@
 package com.zgene.linktube
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -96,6 +99,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.request.ImageRequest
 import io.github.jan.supabase.SupabaseClient
 import io.github.jan.supabase.auth.user.UserInfo
 import io.github.jan.supabase.postgrest.from
@@ -989,6 +993,29 @@ internal fun LinkTubeCreatorUniverseScreen(
     savedWatchLaterContentCodes: Set<String> = emptySet()
 ) {
     val context = LocalContext.current
+    val bannerImportScope = rememberCoroutineScope()
+    var bannerImportInProgress by remember(profile.id) { mutableStateOf(false) }
+    var bannerImportMessage by remember(profile.id) { mutableStateOf<String?>(null) }
+    val bannerPackPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument()
+    ) { uri: Uri? ->
+        if (uri != null) {
+            bannerImportScope.launch {
+                bannerImportInProgress = true
+                bannerImportMessage = null
+                try {
+                    val count = LinkTubeProfileBannerAssetStore.importZip(context, uri)
+                    bannerAssetsReady = true
+                    bannerImportMessage = "$count banners imported successfully. The first five are free; banners 6–50 are Pro."
+                } catch (error: Exception) {
+                    bannerImportMessage = error.message?.take(180)
+                        ?: "Could not import the banner pack."
+                } finally {
+                    bannerImportInProgress = false
+                }
+            }
+        }
+    }
     val canonicalProfileAvatarUrl = profile.avatarUrl
         ?.takeIf { it.startsWith("https://") || it.startsWith("http://") }
     val profileVideos = remember(profile.id, canonicalProfileAvatarUrl, publishedVideos) {
@@ -1076,6 +1103,23 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                     Text("5 free static banners · 45 animated Pro banners", color = UniverseMuted, fontSize = 11.sp)
+                    OutlinedButton(
+                        onClick = {
+                            bannerPackPicker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
+                        },
+                        enabled = bannerAssetsReady && !bannerImportInProgress,
+                        modifier = Modifier.fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text(
+                            if (bannerImportInProgress) "IMPORTING BANNER PACK…" else "IMPORT 50-BANNER ZIP",
+                            fontSize = 10.sp,
+                            fontWeight = FontWeight.ExtraBold
+                        )
+                    }
+                    bannerImportMessage?.let { message ->
+                        Text(message, color = UniverseMuted, fontSize = 10.sp, lineHeight = 14.sp)
+                    }
                     (0 until 50).toList().chunked(5).forEach { bannerRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             bannerRow.forEach { bannerIndex ->
@@ -1859,22 +1903,68 @@ private fun ProfileBannerArtwork(
     val bannerFile = remember(context, index) {
         LinkTubeProfileBannerAssetStore.bannerFile(context, index)
     }
-    if (ready && bannerFile.isFile) {
-        AsyncImage(
-            model = bannerFile,
-            contentDescription = "Profile banner ${index + 1}",
-            modifier = modifier.graphicsLayer {
-                if (index >= 5) {
-                    val zoom = 1.025f + phase * 0.012f
-                    scaleX = zoom
-                    scaleY = zoom
-                    translationX = (phase - 0.5f) * 7.dp.toPx()
+    val modifiedAt = bannerFile.lastModified()
+    val imageRequest = remember(context, index, modifiedAt) {
+        ImageRequest.Builder(context)
+            .data(bannerFile)
+            .memoryCacheKey("linktube-profile-banner-$index-$modifiedAt")
+            .diskCacheKey("linktube-profile-banner-$index-$modifiedAt")
+            .crossfade(true)
+            .build()
+    }
+
+    Box(modifier) {
+        if (ready && bannerFile.isFile) {
+            AsyncImage(
+                model = imageRequest,
+                contentDescription = "Profile banner ${index + 1}",
+                modifier = Modifier.fillMaxSize().graphicsLayer {
+                    if (index >= 5) {
+                        val zoom = 1.018f + phase * 0.014f
+                        scaleX = zoom
+                        scaleY = zoom
+                        translationX = (phase - 0.5f) * 5.dp.toPx()
+                    }
+                },
+                contentScale = ContentScale.Crop
+            )
+        } else {
+            ProfileBannerFallbackArtwork(index, phase, Modifier.fillMaxSize())
+        }
+
+        if (index >= 5) {
+            Canvas(Modifier.fillMaxSize()) {
+                val bandWidth = size.width * 0.23f
+                val centerX = -bandWidth + (size.width + bandWidth * 2f) * phase
+                val sheen = Path().apply {
+                    moveTo(centerX - bandWidth, 0f)
+                    lineTo(centerX - bandWidth * 0.22f, 0f)
+                    lineTo(centerX + bandWidth, size.height)
+                    lineTo(centerX + bandWidth * 0.12f, size.height)
+                    close()
                 }
-            },
-            contentScale = ContentScale.Crop
-        )
-    } else {
-        ProfileBannerFallbackArtwork(index, phase, modifier)
+                drawPath(
+                    path = sheen,
+                    brush = Brush.linearGradient(
+                        colors = listOf(
+                            Color.Transparent,
+                            Color.White.copy(alpha = 0.24f),
+                            Color(0xFFC9DFFF).copy(alpha = 0.18f),
+                            Color.White.copy(alpha = 0.08f),
+                            Color.Transparent
+                        ),
+                        start = Offset(centerX - bandWidth, 0f),
+                        end = Offset(centerX + bandWidth, size.height)
+                    )
+                )
+                drawLine(
+                    color = Color.White.copy(alpha = 0.10f),
+                    start = Offset(0f, 1.dp.toPx()),
+                    end = Offset(size.width, 1.dp.toPx()),
+                    strokeWidth = 1.dp.toPx()
+                )
+            }
+        }
     }
 }
 
