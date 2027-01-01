@@ -210,7 +210,10 @@ Deno.serve(async (request) => {
     } else {
       const accountsPayload = await googleGet("https://admob.googleapis.com/v1/accounts", accessToken);
       const accounts = Array.isArray(accountsPayload.account) ? accountsPayload.account : [];
-      account = (accounts[0] ?? {}) as Record<string, unknown>;
+      if (accounts.length !== 1) {
+        throw new Error("The AdMob Google account has multiple publisher accounts. Add the exact LinkTube publisher ID to Supabase Vault as linktube_admob_publisher_id.");
+      }
+      account = accounts[0] as Record<string, unknown>;
     }
 
     const resolvedPublisherId = String(account.publisherId ?? publisherId).trim();
