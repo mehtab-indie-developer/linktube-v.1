@@ -147,11 +147,7 @@ internal data class LinkTubeSocialLink(
 
 internal data class LinkTubeShopProduct(
     val id: String,
-    val title: String,
     val affiliateUrl: String,
-    val merchantName: String?,
-    val description: String?,
-    val imageUrl: String?,
     val isVisible: Boolean,
     val sortOrder: Int
 )
@@ -349,11 +345,7 @@ internal object LinkTubeProfileStore {
             .map {
                 LinkTubeShopProduct(
                     id = it.stringValue("id"),
-                    title = it.stringValue("title"),
                     affiliateUrl = it.stringValue("affiliate_url"),
-                    merchantName = it.nullableStringValue("merchant_name"),
-                    description = it.nullableStringValue("description"),
-                    imageUrl = it.nullableStringValue("image_url"),
                     isVisible = it.booleanValue("is_visible"),
                     sortOrder = it.intValue("sort_order")
                 )
@@ -554,16 +546,15 @@ internal object LinkTubeProfileStore {
     suspend fun addShopProduct(
         client: SupabaseClient,
         userId: String,
-        title: String,
         affiliateUrl: String
     ) {
-        val uri = runCatching { URI(affiliateUrl) }.getOrNull()
-        val merchant = uri?.host?.removePrefix("www.")
+        val uri = runCatching { URI(affiliateUrl.trim()) }.getOrNull()
+        require(uri?.scheme == "https" && !uri.host.isNullOrBlank()) {
+            "Enter a valid HTTPS affiliate product link."
+        }
         val payload = buildJsonObject {
             put("user_id", JsonPrimitive(userId))
-            put("title", JsonPrimitive(title.trim()))
             put("affiliate_url", JsonPrimitive(affiliateUrl.trim()))
-            put("merchant_name", merchant?.let { JsonPrimitive(it) } ?: JsonNull)
             put("is_visible", JsonPrimitive(true))
             put("sort_order", JsonPrimitive(0))
         }
@@ -955,7 +946,7 @@ internal fun LinkTubeCreatorUniverseScreen(
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
     products: List<LinkTubeShopProduct>, publishedVideos: List<DemoVideo>,
     publishedShorts: List<DemoVideo>, publishedMemes: List<LinkTubeMeme> = emptyList(),
-    availablePlatforms: List<LinkTubePlatform>,
+    availablePlatforms: List<LinkTubePlatform>, shopClient: SupabaseClient,
     onPlatformClick: (LinkTubePlatform) -> Unit, onOpenVideo: (DemoVideo) -> Unit,
     onBack: () -> Unit, onEditProfile: () -> Unit,
     onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit,
@@ -1006,6 +997,32 @@ internal fun LinkTubeCreatorUniverseScreen(
     val enabledModules = modules.filter { it.isEnabled }.sortedBy { it.sortOrder }
     val visibleLinks = links.filter { it.isVisible }.sortedBy { it.sortOrder }
     val visibleProducts = products.filter { it.isVisible }.sortedBy { it.sortOrder }
+    val shopProductKey = visibleProducts.joinToString("|") { "\${it.id}:\${it.affiliateUrl}" }
+    var shopProductPreviews by remember(profile.id) {
+        mutableStateOf<Map<String, LinkTubeShopProductPreview>>(emptyMap())
+    }
+    var shopPreviewLoading by remember(profile.id) { mutableStateOf(false) }
+    var shopPreviewError by remember(profile.id) { mutableStateOf<String?>(null) }
+    LaunchedEffect(profile.id, shopProductKey) {
+        if (visibleProducts.isEmpty()) {
+            shopProductPreviews = emptyMap()
+            shopPreviewError = null
+        } else {
+            shopPreviewLoading = true
+            shopPreviewError = null
+            try {
+                shopProductPreviews = LinkTubeShopCatalogStore.fetchPreviews(
+                    shopClient,
+                    visibleProducts.map { it.affiliateUrl }
+                )
+            } catch (error: Exception) {
+                shopPreviewError = error.message?.take(220)
+                    ?: "Could not load product details from the affiliate marketplace."
+            } finally {
+                shopPreviewLoading = false
+            }
+        }
+    }
     val tabs = listOf("Videos", "Shorts", "Memes", "Shop", "About")
 
     if (showBannerPicker) {
@@ -2014,34 +2031,106 @@ private fun ProfileLightInfoCard(label: String, value: String) {
 }
 
 @Composable
-private fun ProfileLightProductCard(product: LinkTubeShopProduct, onClick: () -> Unit) {
+private fun ProfileShopProductCard(
+    product: LinkTubeShopProduct,
+    preview: LinkTubeShopProductPreview?,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
     Surface(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
-        color = LinkTubeAppTheme.surfaceElevated, shape = RoundedCornerShape(13.dp),
-        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+        modifier = modifier.clickable(onClick = onClick),
+        color = LinkTubeAppTheme.surfaceElevated,
+        shape = RoundedCornerShape(16.dp),
+        border = BorderStroke(1.dp, LinkTubeAppTheme.outline),
+        shadowElevation = if (LinkTubeAppTheme.isDark) 0.dp else 2.dp
     ) {
-        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column {
             Box(
-                Modifier.size(76.dp).clip(RoundedCornerShape(10.dp)).background(LinkTubeAppTheme.surfaceMuted),
+                modifier = Modifier.fillMaxWidth().height(148.dp)
+                    .clip(RoundedCornerShape(topStart = 16.dp, topEnd = 16.dp))
+                    .background(LinkTubeAppTheme.surfaceMuted),
                 contentAlignment = Alignment.Center
             ) {
-                if (!product.imageUrl.isNullOrBlank()) {
-                    AsyncImage(product.imageUrl, product.title, Modifier.fillMaxSize(), contentScale = ContentScale.Crop)
+                if (!preview?.imageUrl.isNullOrBlank()) {
+                    AsyncImage(
+                        model = preview?.imageUrl,
+                        contentDescription = preview?.title ?: "Shop product",
+                        modifier = Modifier.fillMaxSize().padding(8.dp),
+                        contentScale = ContentScale.Fit
+                    )
                 } else {
-                    Icon(Icons.Filled.ShoppingBag, null, tint = UniverseBlue, modifier = Modifier.size(28.dp))
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(5.dp)
+                    ) {
+                        Icon(Icons.Filled.ShoppingBag, null, tint = UniverseBlue, modifier = Modifier.size(34.dp))
+                        Text("PRODUCT", color = UniverseMuted, fontSize = 8.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 1.sp)
+                    }
+                }
+                if (!preview?.provider.isNullOrBlank()) {
+                    Surface(
+                        modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+                        color = Color.Black.copy(alpha = 0.72f),
+                        shape = RoundedCornerShape(6.dp)
+                    ) {
+                        Text(
+                            preview?.provider.orEmpty(),
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 4.dp),
+                            color = Color.White,
+                            fontSize = 8.sp,
+                            fontWeight = FontWeight.Bold,
+                            maxLines = 1
+                        )
+                    }
                 }
             }
-            Column(Modifier.weight(1f).padding(start = 11.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(product.title, color = UniverseInk, fontSize = 12.sp, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                Text(product.merchantName ?: "Product", color = UniverseMuted, fontSize = 10.sp)
-                if (!product.description.isNullOrBlank()) {
-                    Text(product.description, color = UniverseMuted, fontSize = 10.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(10.dp),
+                verticalArrangement = Arrangement.spacedBy(5.dp)
+            ) {
+                Text(
+                    preview?.title ?: "Product details unavailable",
+                    color = UniverseInk,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    minLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (!preview?.brand.isNullOrBlank()) {
+                    Text(preview?.brand.orEmpty(), color = UniverseMuted, fontSize = 9.sp, maxLines = 1)
+                }
+                if (!preview?.price.isNullOrBlank()) {
+                    Text(
+                        preview?.price.orEmpty(),
+                        color = UniverseInk,
+                        fontSize = 14.sp,
+                        fontWeight = FontWeight.ExtraBold,
+                        maxLines = 1
+                    )
+                } else if (!preview?.error.isNullOrBlank()) {
+                    Text("Live details unavailable", color = UniverseMuted, fontSize = 9.sp, maxLines = 1)
+                }
+                Surface(
+                    modifier = Modifier.fillMaxWidth(),
+                    color = UniverseBlue,
+                    shape = RoundedCornerShape(9.dp)
+                ) {
+                    Row(
+                        modifier = Modifier.padding(vertical = 9.dp, horizontal = 8.dp),
+                        horizontalArrangement = Arrangement.Center,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        Text("BUY NOW", color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.5.sp)
+                        Spacer(Modifier.width(5.dp))
+                        Icon(Icons.Filled.OpenInNew, null, tint = Color.White, modifier = Modifier.size(13.dp))
+                    }
                 }
             }
-            Icon(Icons.Filled.OpenInNew, null, tint = UniverseBlue, modifier = Modifier.size(17.dp))
         }
     }
 }
+
 
 @Composable
 private fun CreatorSocialBadge(platform: String, onClick: () -> Unit) {
