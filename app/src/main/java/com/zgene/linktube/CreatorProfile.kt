@@ -2304,80 +2304,215 @@ private fun UniverseEmptyCard(icon: String, title: String, detail: String) {
 }
 
 @Composable
-internal fun LinkTubeShopEditorScreen(client: SupabaseClient, userId: String, onBack: () -> Unit, onSaved: () -> Unit) {
-    var title by remember { mutableStateOf("") }
-    var affiliateUrl by remember { mutableStateOf("") }
-    var saving by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
+internal fun LinkTubeShopEditorScreen(
+    client: SupabaseClient,
+    userId: String,
+    existingProductCount: Int,
+    onBack: () -> Unit,
+    onSaved: () -> Unit
+) {
+    var affiliateUrl by remember(userId) { mutableStateOf("") }
+    var preview by remember(userId) { mutableStateOf<LinkTubeShopProductPreview?>(null) }
+    var previewing by remember(userId) { mutableStateOf(false) }
+    var saving by remember(userId) { mutableStateOf(false) }
+    var error by remember(userId) { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
+    val remaining = (10 - existingProductCount).coerceAtLeast(0)
+
+    fun normalizedAffiliateUrl(): String {
+        val raw = affiliateUrl.trim()
+        return if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) {
+            raw
+        } else {
+            "https://$raw"
+        }
+    }
+
     val detectedMerchant = remember(affiliateUrl) {
         runCatching {
-            val candidate = if (affiliateUrl.startsWith("http://", true) || affiliateUrl.startsWith("https://", true)) affiliateUrl else "https://$affiliateUrl"
-            URI(candidate).host?.removePrefix("www.")
+            val host = URI(normalizedAffiliateUrl()).host?.lowercase()?.removePrefix("www.")
+            when {
+                host == "amazon.in" || host == "amzn.in" || host == "amzn.to" -> "Amazon India"
+                host == "flipkart.com" || host?.endsWith(".flipkart.com") == true || host == "fkrt.it" -> "Flipkart"
+                else -> null
+            }
         }.getOrNull()
     }
+
     Column(Modifier.fillMaxSize().background(UniverseNavy).verticalScroll(rememberScrollState())) {
         Box(Modifier.fillMaxWidth().background(Brush.linearGradient(listOf(UniverseRed, UniversePurple, UniverseBlue)))) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp, vertical = 12.dp), verticalAlignment = Alignment.CenterVertically) {
                 IconButton(onClick = onBack) { Icon(Icons.Filled.ArrowBack, "Back", tint = Color.White) }
                 Column(Modifier.weight(1f)) {
                     Text("CREATOR SHOP", color = Color.White.copy(alpha = 0.75f), fontSize = 9.sp, fontWeight = FontWeight.Bold, letterSpacing = 1.3.sp)
-                    Text("Add a recommendation", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
+                    Text("Add a product link", color = Color.White, fontSize = 19.sp, fontWeight = FontWeight.ExtraBold)
                 }
                 Icon(Icons.Filled.Storefront, null, tint = Color.White, modifier = Modifier.size(24.dp))
             }
         }
-        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(15.dp)) {
-            UniverseFormSection("01", "Product details", "Tell people what you recommend") {
-                PremiumProfileField("PRODUCT NAME", title, { title = it }, "e.g. Wireless headphones")
-                PremiumProfileField("AFFILIATE PRODUCT URL", affiliateUrl, { affiliateUrl = it }, "Paste your complete affiliate link")
-                AnimatedVisibility(detectedMerchant != null, enter = fadeIn(tween(180)) + slideInVertically(tween(220)) { it / 8 }) {
-                    Surface(color = Color(0xFF0D765F).copy(alpha = 0.25f), shape = RoundedCornerShape(12.dp), border = BorderStroke(1.dp, Color(0xFF27B28A).copy(alpha = 0.4f))) {
-                        Row(Modifier.padding(11.dp), verticalAlignment = Alignment.CenterVertically) {
+        Column(Modifier.fillMaxWidth().padding(16.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            Surface(
+                color = LinkTubeAppTheme.surfaceElevated,
+                shape = RoundedCornerShape(14.dp),
+                border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+            ) {
+                Row(Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                    Icon(Icons.Filled.ShoppingBag, null, tint = UniverseBlue, modifier = Modifier.size(23.dp))
+                    Spacer(Modifier.width(10.dp))
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                        Text("Your storefront", color = UniverseInk, fontSize = 12.sp, fontWeight = FontWeight.ExtraBold)
+                        Text("$existingProductCount of 10 products added · $remaining slots left", color = UniverseMuted, fontSize = 10.sp)
+                    }
+                }
+            }
+
+            UniverseFormSection("01", "Paste your affiliate link", "LinkTube fetches product details from the marketplace API") {
+                PremiumProfileField(
+                    "AMAZON INDIA OR FLIPKART AFFILIATE URL",
+                    affiliateUrl,
+                    {
+                        affiliateUrl = it
+                        preview = null
+                        error = null
+                    },
+                    "Paste the complete affiliate product link"
+                )
+                if (detectedMerchant != null) {
+                    Surface(
+                        color = Color(0xFF0D765F).copy(alpha = 0.2f),
+                        shape = RoundedCornerShape(10.dp),
+                        border = BorderStroke(1.dp, Color(0xFF27B28A).copy(alpha = 0.35f))
+                    ) {
+                        Row(Modifier.padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Filled.CheckCircle, null, tint = Color(0xFF5DE0B5), modifier = Modifier.size(17.dp))
                             Spacer(Modifier.width(7.dp))
-                            Text("Merchant detected: ${detectedMerchant.orEmpty()}", color = Color(0xFFB8F4DF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                            Text("$detectedMerchant link detected", color = Color(0xFFB8F4DF), fontSize = 10.sp, fontWeight = FontWeight.Bold)
                         }
                     }
                 }
             }
-            UniverseEmptyCard("shop", "No image uploads needed", "LinkTube uses approved affiliate-feed product images. When a source does not provide an image, your LinkTube-branded tile is shown.")
-            AnimatedVisibility(!error.isNullOrBlank(), enter = fadeIn(tween(150))) { Text(error.orEmpty(), color = Color(0xFFFFA4B5), fontSize = 11.sp) }
+
+            UniverseEmptyCard(
+                "shop",
+                "No manual product details or image uploads",
+                "The official affiliate API supplies the product title, image and current price. LinkTube saves only your affiliate URL."
+            )
+
             Button(
                 onClick = {
-                    val raw = affiliateUrl.trim()
-                    val normalized = if (raw.startsWith("http://", true) || raw.startsWith("https://", true)) raw else "https://$raw"
-                    val parsed = runCatching { URI(normalized) }.getOrNull()
+                    val normalized = normalizedAffiliateUrl()
+                    val uri = runCatching { URI(normalized) }.getOrNull()
                     when {
-                        title.trim().isBlank() -> error = "Enter a product name."
-                        parsed?.host.isNullOrBlank() || parsed?.scheme !in listOf("http", "https") -> error = "Enter a valid affiliate product URL."
+                        existingProductCount >= 10 -> error = "Your Shop already has 10 products."
+                        uri?.scheme != "https" || uri.host.isNullOrBlank() -> error = "Enter a valid HTTPS affiliate product URL."
+                        detectedMerchant == null -> error = "Only Amazon India and Flipkart affiliate links are supported right now."
                         else -> {
-                            saving = true
+                            previewing = true
                             error = null
                             scope.launch {
                                 try {
-                                    LinkTubeProfileStore.addShopProduct(client, userId, title.trim(), normalized)
-                                    onSaved()
+                                    preview = LinkTubeShopCatalogStore.preview(client, normalized)
                                 } catch (e: Exception) {
-                                    error = e.message?.take(240) ?: "Could not add the product."
-                                } finally { saving = false }
+                                    error = e.message?.take(240)
+                                        ?: "The marketplace API could not verify this affiliate link."
+                                    preview = null
+                                } finally {
+                                    previewing = false
+                                }
                             }
                         }
                     }
                 },
-                enabled = !saving,
-                modifier = Modifier.fillMaxWidth().height(55.dp),
-                shape = RoundedCornerShape(16.dp),
+                enabled = !previewing && !saving && remaining > 0 && affiliateUrl.isNotBlank(),
+                modifier = Modifier.fillMaxWidth().height(50.dp),
+                shape = RoundedCornerShape(13.dp),
                 colors = ButtonDefaults.buttonColors(containerColor = UniverseBlue)
+            ) {
+                if (previewing) {
+                    CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Checking marketplace API…", fontWeight = FontWeight.Bold)
+                } else {
+                    Icon(Icons.Filled.CheckCircle, null)
+                    Spacer(Modifier.width(8.dp))
+                    Text("Verify link and preview", fontWeight = FontWeight.ExtraBold)
+                }
+            }
+
+            preview?.let { item ->
+                Surface(
+                    color = LinkTubeAppTheme.surfaceElevated,
+                    shape = RoundedCornerShape(16.dp),
+                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                ) {
+                    Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                        Text("LIVE MARKETPLACE PREVIEW", color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold, letterSpacing = 0.8.sp)
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Box(
+                                Modifier.size(104.dp).clip(RoundedCornerShape(11.dp)).background(LinkTubeAppTheme.surfaceMuted),
+                                contentAlignment = Alignment.Center
+                            ) {
+                                if (!item.imageUrl.isNullOrBlank()) {
+                                    AsyncImage(
+                                        item.imageUrl,
+                                        item.title,
+                                        Modifier.fillMaxSize().padding(5.dp),
+                                        contentScale = ContentScale.Fit
+                                    )
+                                } else {
+                                    Icon(Icons.Filled.ShoppingBag, null, tint = UniverseBlue, modifier = Modifier.size(32.dp))
+                                }
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                                Text(item.provider, color = UniverseMuted, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                                Text(item.title.orEmpty(), color = UniverseInk, fontSize = 13.sp, fontWeight = FontWeight.ExtraBold, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                                if (!item.brand.isNullOrBlank()) Text(item.brand.orEmpty(), color = UniverseMuted, fontSize = 10.sp)
+                                if (!item.price.isNullOrBlank()) Text(item.price.orEmpty(), color = UniverseInk, fontSize = 17.sp, fontWeight = FontWeight.Black)
+                            }
+                        }
+                        if (!item.description.isNullOrBlank()) {
+                            Text(item.description.orEmpty(), color = UniverseMuted, fontSize = 10.sp, maxLines = 3, overflow = TextOverflow.Ellipsis)
+                        }
+                        Text("Product data is live and is not saved in LinkTube.", color = UniverseMuted, fontSize = 9.sp)
+                    }
+                }
+            }
+
+            AnimatedVisibility(!error.isNullOrBlank(), enter = fadeIn(tween(150))) {
+                Surface(color = Color(0xFF6F2433).copy(alpha = 0.18f), shape = RoundedCornerShape(10.dp)) {
+                    Text(error.orEmpty(), modifier = Modifier.padding(11.dp), color = Color(0xFFFFA4B5), fontSize = 11.sp)
+                }
+            }
+
+            Button(
+                onClick = {
+                    val normalized = normalizedAffiliateUrl()
+                    saving = true
+                    error = null
+                    scope.launch {
+                        try {
+                            LinkTubeProfileStore.addShopProduct(client, userId, normalized)
+                            onSaved()
+                        } catch (e: Exception) {
+                            error = e.message?.take(240) ?: "Could not add this affiliate link."
+                        } finally {
+                            saving = false
+                        }
+                    }
+                },
+                enabled = !saving && !previewing && preview != null && remaining > 0,
+                modifier = Modifier.fillMaxWidth().height(54.dp),
+                shape = RoundedCornerShape(15.dp),
+                colors = ButtonDefaults.buttonColors(containerColor = if (preview == null) UniverseMuted else UniverseBlue)
             ) {
                 if (saving) {
                     CircularProgressIndicator(Modifier.size(18.dp), color = Color.White, strokeWidth = 2.dp)
                     Spacer(Modifier.width(8.dp))
-                    Text("Adding to your shop…", fontWeight = FontWeight.Bold)
+                    Text("Saving affiliate URL…", fontWeight = FontWeight.Bold)
                 } else {
                     Icon(Icons.Filled.AddShoppingCart, null)
                     Spacer(Modifier.width(8.dp))
-                    Text("Add to my shop", fontWeight = FontWeight.ExtraBold)
+                    Text("Save affiliate link to my Shop", fontWeight = FontWeight.ExtraBold)
                 }
             }
         }
