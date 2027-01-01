@@ -1215,52 +1215,6 @@ internal fun LinkTubeCreatorUniverseScreen(
             }
 
             Row(
-                Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                Surface(
-                    Modifier.weight(1f),
-                    color = LinkTubeAppTheme.surfaceElevated,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(profileVideos.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Videos", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-                Surface(
-                    Modifier.weight(1f),
-                    color = LinkTubeAppTheme.surfaceElevated,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(profileShorts.size.toString(), color = UniverseInk, fontSize = 20.sp, fontWeight = FontWeight.ExtraBold)
-                        Text("Shorts", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-                Surface(
-                    Modifier.weight(1f),
-                    color = LinkTubeAppTheme.surfaceElevated,
-                    shape = RoundedCornerShape(16.dp),
-                    border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
-                ) {
-                    Column(Modifier.fillMaxWidth().padding(vertical = 13.dp, horizontal = 5.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(3.dp)) {
-                        Text(
-                            totalViews?.takeIf { it >= 0 }?.let { String.format("%,d", it) } ?: "—",
-                            color = UniverseInk,
-                            fontSize = 20.sp,
-                            fontWeight = FontWeight.ExtraBold,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis
-                        )
-                        Text("Views", color = UniverseMuted, fontSize = 11.sp, fontWeight = FontWeight.Medium)
-                    }
-                }
-            }
-
-            Row(
                 Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(7.dp)
             ) {
@@ -1272,13 +1226,38 @@ internal fun LinkTubeCreatorUniverseScreen(
                         border = BorderStroke(1.dp, if (selected) UniverseBlue else LinkTubeAppTheme.outline),
                         modifier = Modifier.clickable { selectedSection = tab }
                     ) {
-                        Text(
-                            tab,
-                            color = if (selected) Color.White else UniverseInk,
-                            fontSize = 11.sp,
-                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium,
-                            modifier = Modifier.padding(horizontal = 15.dp, vertical = 10.dp)
-                        )
+                        Row(
+                            modifier = Modifier.padding(horizontal = 13.dp, vertical = 9.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp)
+                        ) {
+                            Text(
+                                tab,
+                                color = if (selected) Color.White else UniverseInk,
+                                fontSize = 11.sp,
+                                fontWeight = if (selected) FontWeight.Bold else FontWeight.Medium
+                            )
+                            val categoryCount = when (tab) {
+                                "Videos" -> profileVideos.size
+                                "Shorts" -> profileShorts.size
+                                "Memes" -> publishedMemes.size
+                                else -> null
+                            }
+                            if (categoryCount != null) {
+                                Surface(
+                                    shape = CircleShape,
+                                    color = if (selected) Color.White.copy(alpha = 0.16f) else LinkTubeAppTheme.surfaceMuted
+                                ) {
+                                    Text(
+                                        categoryCount.toString(),
+                                        color = if (selected) Color.White else UniverseMuted,
+                                        fontSize = 9.sp,
+                                        fontWeight = FontWeight.Bold,
+                                        modifier = Modifier.padding(horizontal = 6.dp, vertical = 3.dp)
+                                    )
+                                }
+                            }
+                        }
                     }
                 }
             }
@@ -1386,6 +1365,36 @@ internal fun LinkTubeCreatorUniverseScreen(
                                 fontWeight = FontWeight.ExtraBold
                             )
                             Text("All-time creator views", color = UniverseMuted, fontSize = 10.sp)
+                        }
+                    }
+                    Surface(
+                        modifier = Modifier.fillMaxWidth(),
+                        color = LinkTubeAppTheme.surfaceElevated,
+                        shape = RoundedCornerShape(13.dp),
+                        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(14.dp),
+                            verticalArrangement = Arrangement.spacedBy(10.dp)
+                        ) {
+                            Text("CONTENT TOTALS", color = UniverseBlue, fontSize = 9.sp, fontWeight = FontWeight.ExtraBold)
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.SpaceBetween
+                            ) {
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Videos", color = UniverseMuted, fontSize = 10.sp)
+                                    Text(profileVideos.size.toString(), color = UniverseInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Shorts", color = UniverseMuted, fontSize = 10.sp)
+                                    Text(profileShorts.size.toString(), color = UniverseInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                                Column(verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                                    Text("Memes", color = UniverseMuted, fontSize = 10.sp)
+                                    Text(publishedMemes.size.toString(), color = UniverseInk, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                                }
+                            }
                         }
                     }
                     if (profile.bio.isNotBlank()) ProfileLightInfoCard("BIO", profile.bio)
