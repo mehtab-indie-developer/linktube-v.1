@@ -49,6 +49,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Link
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Button
@@ -338,7 +339,9 @@ internal fun LinkTubeCreateScreen(
 
     val sourceValid = youtubeSourceIdForType(sourceUrl, contentType) != null
     val descriptionWords = descriptionWordCount(description)
-    BackHandler(enabled = true, onBack = onBack)
+    BackHandler(enabled = true, onBack = {
+        if (contentType == "Meme") changeContentType("Video") else onBack()
+    })
 
     var entered by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
@@ -353,7 +356,7 @@ internal fun LinkTubeCreateScreen(
             .imePadding()
     ) {
         AnimatedVisibility(
-            visible = entered,
+            visible = entered && contentType != "Meme",
             modifier = Modifier.fillMaxSize(),
             enter = fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { it / 18 }, animationSpec = tween(280))
         ) {
@@ -693,6 +696,20 @@ internal fun LinkTubeCreateScreen(
         }
 
         AnimatedVisibility(
+            visible = entered && contentType == "Meme",
+            modifier = Modifier.fillMaxSize(),
+            enter = fadeIn(tween(220)) + slideInHorizontally(initialOffsetX = { it / 18 }, animationSpec = tween(280))
+        ) {
+            LinkTubeMemeUploadScreen(
+                online = online,
+                client = client,
+                creatorId = creatorId,
+                onBack = { changeContentType("Video") },
+                onPublished = onPublished
+            )
+        }
+
+        AnimatedVisibility(
             visible = clipboardOpen,
             modifier = Modifier.align(Alignment.BottomCenter),
             enter = fadeIn(tween(160)) + slideInVertically(initialOffsetY = { it }),
@@ -947,8 +964,8 @@ private fun CreatorAvatarView(name: String, avatarUrl: String, isLoggedIn: Boole
 
 @Composable
 private fun ContentTypeSelector(selected: String, onSelect: (String) -> Unit) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-        listOf("Video", "Shot (Reel)").forEach { type ->
+    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("Video", "Shot (Reel)", "Meme").forEach { type ->
             val chosen = selected == type
             Surface(
                 modifier = Modifier.weight(1f).clickable { onSelect(type) },
@@ -960,21 +977,39 @@ private fun ContentTypeSelector(selected: String, onSelect: (String) -> Unit) {
                 )
             ) {
                 Column(
-                    modifier = Modifier.padding(13.dp),
+                    modifier = Modifier.padding(horizontal = 5.dp, vertical = 13.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Icon(
-                        if (type == "Video") Icons.Filled.VideoLibrary else Icons.Filled.PlayArrow,
+                        when (type) {
+                            "Video" -> Icons.Filled.VideoLibrary
+                            "Shot (Reel)" -> Icons.Filled.PlayArrow
+                            else -> Icons.Filled.Image
+                        },
                         contentDescription = null,
                         tint = if (chosen) CreateBlue else CreateMuted,
                         modifier = Modifier.size(25.dp)
                     )
                     Spacer(Modifier.height(5.dp))
-                    Text(if (type == "Video") "Video" else "Short", color = if (chosen) CreateBlue else CreateInk, fontWeight = FontWeight.Bold, fontSize = 13.sp)
                     Text(
-                        if (type == "Video") "YouTube watch link" else "YouTube Shorts link",
+                        when (type) {
+                            "Video" -> "Video"
+                            "Shot (Reel)" -> "Short"
+                            else -> "Meme"
+                        },
+                        color = if (chosen) CreateBlue else CreateInk,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        when (type) {
+                            "Video" -> "YouTube link"
+                            "Shot (Reel)" -> "Shorts link"
+                            else -> "Image upload"
+                        },
                         color = CreateMuted,
-                        fontSize = 10.sp
+                        fontSize = 9.sp,
+                        maxLines = 1
                     )
                 }
             }

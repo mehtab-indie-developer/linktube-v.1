@@ -161,13 +161,23 @@ internal data class LinkTubeProfileModule(
     val sortOrder: Int
 )
 
+internal data class LinkTubeMeme(
+    val id: String,
+    val memeCode: String,
+    val title: String,
+    val tags: List<String>,
+    val imageUrl: String,
+    val createdAt: String
+)
+
 internal data class LinkTubeProfileBundle(
     val profile: LinkTubeProfile? = null,
     val links: List<LinkTubeSocialLink> = emptyList(),
     val modules: List<LinkTubeProfileModule> = emptyList(),
     val products: List<LinkTubeShopProduct> = emptyList(),
     val publishedVideos: List<DemoVideo> = emptyList(),
-    val publishedShorts: List<DemoVideo> = emptyList()
+    val publishedShorts: List<DemoVideo> = emptyList(),
+    val publishedMemes: List<LinkTubeMeme> = emptyList()
 )
 
 private fun JsonObject.stringValue(key: String): String =
@@ -372,6 +382,33 @@ internal object LinkTubeProfileStore {
                 )
             }
 
+        // Memes live in a separate table so the existing video/Short publishing
+        // constraints and daily upload accounting are not changed.
+        val publishedMemes = client.from("creator_memes")
+            .select {
+                filter {
+                    eq("creator_id", userId)
+                    eq("visibility", "public")
+                }
+            }
+            .decodeList<JsonObject>()
+            .sortedByDescending { it.stringValue("created_at") }
+            .mapNotNull { item ->
+                val imageUrl = item.nullableStringValue("image_url")
+                    ?.takeIf { it.startsWith("https://") } ?: return@mapNotNull null
+                val tags = (item["tags"] as? JsonArray)
+                    ?.mapNotNull { tag -> tag.jsonPrimitive.contentOrNull }
+                    .orEmpty()
+                LinkTubeMeme(
+                    id = item.stringValue("id"),
+                    memeCode = item.stringValue("meme_code"),
+                    title = item.stringValue("title"),
+                    tags = tags,
+                    imageUrl = imageUrl,
+                    createdAt = item.stringValue("created_at")
+                )
+            }
+
         val profile = profileJson?.let {
             LinkTubeProfile(
                 id = it.stringValue("id"),
@@ -392,7 +429,8 @@ internal object LinkTubeProfileStore {
             modules = modules,
             products = products,
             publishedVideos = publishedContent.filterNot { it.isShortForm },
-            publishedShorts = publishedContent.filter { it.isShortForm }
+            publishedShorts = publishedContent.filter { it.isShortForm },
+            publishedMemes = publishedMemes
         )
     }
 
@@ -861,7 +899,8 @@ internal fun LinkTubeSubscribePill(
 internal fun LinkTubeCreatorUniverseScreen(
     profile: LinkTubeProfile, links: List<LinkTubeSocialLink>, modules: List<LinkTubeProfileModule>,
     products: List<LinkTubeShopProduct>, publishedVideos: List<DemoVideo>,
-    publishedShorts: List<DemoVideo>, availablePlatforms: List<LinkTubePlatform>,
+    publishedShorts: List<DemoVideo>, publishedMemes: List<LinkTubeMeme> = emptyList(),
+    availablePlatforms: List<LinkTubePlatform>,
     onPlatformClick: (LinkTubePlatform) -> Unit, onOpenVideo: (DemoVideo) -> Unit,
     onBack: () -> Unit, onEditProfile: () -> Unit,
     onAddProduct: () -> Unit, onOpenProduct: (String) -> Unit, onShareProfile: () -> Unit,
@@ -900,7 +939,7 @@ internal fun LinkTubeCreatorUniverseScreen(
     val enabledModules = modules.filter { it.isEnabled }.sortedBy { it.sortOrder }
     val visibleLinks = links.filter { it.isVisible }.sortedBy { it.sortOrder }
     val visibleProducts = products.filter { it.isVisible }.sortedBy { it.sortOrder }
-    val tabs = listOf("Videos", "Shorts", "Shop", "About")
+    val tabs = listOf("Videos", "Shorts", "Memes", "Shop", "About")
 
     if (showBannerPicker) {
         Dialog(onDismissRequest = { showBannerPicker = false }) {
@@ -1236,6 +1275,24 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                 }
+                "Memes" -> {
+                    ProfileLightSectionHeading("Memes")
+                    if (publishedMemes.isEmpty()) {
+                        ProfileLightEmptyCard("This creator has not uploaded any memes yet.")
+                    } else {
+                        publishedMemes.chunked(2).forEach { memeRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                memeRow.forEach { meme ->
+                                    ProfileMemeCard(meme, Modifier.weight(1f))
+                                }
+                                if (memeRow.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                }
                 "About" -> {
                     ProfileLightSectionHeading("About")
                     Surface(
@@ -1368,6 +1425,28 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                     Row(verticalAlignment = Alignment.CenterVertically) {
+                        ProfileLightSectionHeading("My Memes")
+                        Spacer(Modifier.weight(1f))
+                        TextButton(onClick = { selectedSection = "Memes" }) {
+                            Text("View all", color = UniverseBlue, fontSize = 11.sp)
+                        }
+                    }
+                    if (publishedMemes.isEmpty()) {
+                        ProfileLightEmptyCard("Your published memes will appear here.")
+                    } else {
+                        publishedMemes.take(2).chunked(2).forEach { memeRow ->
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                horizontalArrangement = Arrangement.spacedBy(10.dp)
+                            ) {
+                                memeRow.forEach { meme ->
+                                    ProfileMemeCard(meme, Modifier.weight(1f))
+                                }
+                                if (memeRow.size == 1) Spacer(Modifier.weight(1f))
+                            }
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
                         ProfileLightSectionHeading("My Shop")
                         Spacer(Modifier.weight(1f))
                         TextButton(onClick = { selectedSection = "Shop" }) { Text("View all", color = UniverseBlue, fontSize = 11.sp) }
@@ -1390,6 +1469,48 @@ internal fun LinkTubeCreatorUniverseScreen(
                 }
             }
             Spacer(Modifier.height(10.dp))
+        }
+    }
+}
+
+@Composable
+private fun ProfileMemeCard(meme: LinkTubeMeme, modifier: Modifier = Modifier) {
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(13.dp),
+        colors = CardDefaults.cardColors(containerColor = LinkTubeAppTheme.surfaceElevated),
+        border = BorderStroke(1.dp, LinkTubeAppTheme.outline)
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            AsyncImage(
+                model = meme.imageUrl,
+                contentDescription = meme.title,
+                modifier = Modifier.fillMaxWidth().height(142.dp),
+                contentScale = ContentScale.Crop
+            )
+            Column(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 9.dp),
+                verticalArrangement = Arrangement.spacedBy(3.dp)
+            ) {
+                Text(
+                    meme.title,
+                    color = UniverseInk,
+                    fontSize = 12.sp,
+                    fontWeight = FontWeight.Bold,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (meme.tags.isNotEmpty()) {
+                    Text(
+                        meme.tags.joinToString(" · "),
+                        color = UniverseMuted,
+                        fontSize = 9.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+            }
+            LinkTubeMemeDownloadPngButton(meme)
         }
     }
 }

@@ -1668,6 +1668,7 @@ private fun LinkTubeRoot() {
                             products = publicCreatorBundle.products,
                             publishedVideos = publicCreatorBundle.publishedVideos,
                             publishedShorts = publicCreatorBundle.publishedShorts,
+                            publishedMemes = publicCreatorBundle.publishedMemes,
                             availablePlatforms = availablePlatforms,
                             onPlatformClick = openPlatform,
                             onOpenVideo = { video ->
@@ -1744,6 +1745,7 @@ private fun LinkTubeRoot() {
                             products = creatorBundle.products,
                             publishedVideos = creatorBundle.publishedVideos,
                             publishedShorts = creatorBundle.publishedShorts,
+                            publishedMemes = creatorBundle.publishedMemes,
                             availablePlatforms = availablePlatforms,
                             onPlatformClick = openPlatform,
                             onOpenVideo = { video ->
