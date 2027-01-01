@@ -739,7 +739,14 @@ private fun LinkTubeRoot() {
     var browserStartUrl by remember { mutableStateOf("https://www.google.com") }
     var browserReturnTab by remember { mutableStateOf("Home") }
     val likedIds = remember { mutableStateListOf<Int>() }
-    val likedShortContentCodes = remember { mutableStateListOf<String>() }
+    val shortsLikePreferences = remember(context) {
+        context.getSharedPreferences("linktube_shorts_likes", Context.MODE_PRIVATE)
+    }
+    val likedShortContentCodes = remember(shortsLikePreferences) {
+        mutableStateListOf<String>().apply {
+            addAll(shortsLikePreferences.getStringSet("liked_short_content_codes", emptySet()).orEmpty())
+        }
+    }
     val drawerState = rememberDrawerState(initialValue = DrawerValue.Closed)
     val scope = rememberCoroutineScope()
 
@@ -2073,6 +2080,12 @@ private fun LinkTubeRoot() {
                                     } else {
                                         likedShortContentCodes.add(short.contentCode)
                                     }
+                                    shortsLikePreferences.edit()
+                                        .putStringSet(
+                                            "liked_short_content_codes",
+                                            likedShortContentCodes.toSet()
+                                        )
+                                        .apply()
                                 },
                                 onShare = { short ->
                                     val shareIntent = Intent(Intent.ACTION_SEND).apply {
