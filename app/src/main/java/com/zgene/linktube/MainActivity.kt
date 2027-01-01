@@ -302,27 +302,6 @@ internal data class DemoVideo(
         }
 }
 
-private val demoVideos = listOf(
-    DemoVideo(
-        103,
-        "Blender",
-        "[EMBED TEST] YouTube — Big Buck Bunny",
-        "Public external test link • official iframe embed",
-        "Platform test",
-        "Platform Tests",
-        "YouTube",
-        "09:56",
-        false,
-        Color(0xFF1B4B42),
-        Color(0xFF4B9E77),
-        R.drawable.home_featured,
-        R.drawable.home_featured,
-        listOf(0, 0, 0, 0, 0),
-        listOf("YouTube"),
-        contentUrl = "https://youtu.be/YE7VzlLtp-4"
-    )
-)
-
 private data class DemoPlaylist(
     val id: Long,
     val name: String,
@@ -382,23 +361,6 @@ private data class DemoShort(
         }
 }
 
-private val demoShorts = listOf(
-    DemoShort(
-        102, "BBC Earth", "[EMBED TEST] YouTube Shorts — BBC Earth",
-        "Public external test link • YouTube Shorts embed", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("YouTube"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.youtube.com/shorts/grz0q-EiuyA"
-    ),
-    DemoShort(
-        103, "BBC Earth", "[EMBED TEST] YouTube Shorts — BBC Earth 2",
-        "Public external test link • YouTube Shorts embed", "Platform test",
-        R.drawable.short_creator, R.drawable.short_creator,
-        listOf("YouTube"), listOf(0, 0, 0, 0, 0),
-        contentUrl = "https://www.youtube.com/shorts/Lk_oI04WKpg"
-    )
-)
-
 private fun DemoVideo.toSavedContent() = LinkTubeSavedContent(
     contentCode = contentCode,
     contentType = "video",
@@ -443,7 +405,7 @@ private fun DemoShort.toDemoVideo() = DemoVideo(
     title = title,
     views = views,
     age = age,
-    category = "Platform Tests",
+    category = "Other",
     source = connectedPlatforms.firstOrNull() ?: "LinkTube",
     duration = "Test",
     live = false,
@@ -672,23 +634,17 @@ private fun LinkTubeRoot() {
     }
     var selectedHomeCategories by remember { mutableStateOf(setOf("All")) }
     var searchQuery by remember { mutableStateOf("") }
-    var videoItems by remember {
-        mutableStateOf(demoVideos + demoShorts.filterNot { it.isShortForm }.map { it.toDemoVideo() })
-    }
+    var videoItems by remember { mutableStateOf<List<DemoVideo>>(emptyList()) }
     var publicCreatorFeed by remember { mutableStateOf<List<DemoVideo>>(emptyList()) }
     val homeVideoItems = remember(videoItems, publicCreatorFeed) {
         (publicCreatorFeed + videoItems).distinctBy { it.contentCode }
     }
     val aspectRatioOverrides = remember { mutableStateMapOf<String, Float>() }
     val shortFeedItems = remember(videoItems, publicCreatorFeed, aspectRatioOverrides.toMap()) {
-        val savedShortSamples = demoShorts.map { short ->
-            aspectRatioOverrides[short.contentCode]?.let { short.copy(aspectRatio = it) } ?: short
-        }.filter { it.isShortForm }
-        val portraitVideos = (publicCreatorFeed + videoItems)
+        (publicCreatorFeed + videoItems)
             .distinctBy { it.contentCode }
             .filter { it.isShortForm }
             .map { it.toDemoShort() }
-        (savedShortSamples + portraitVideos).distinctBy { it.contentCode }
     }
     var selectedWatchVideo by remember { mutableStateOf<DemoVideo?>(null) }
     var autoPlaySelectedWatchVideo by remember { mutableStateOf(false) }
@@ -1930,7 +1886,7 @@ private fun LinkTubeRoot() {
                             "Home" -> {
                                 val homeFilterCategories = remember(homeVideoItems) {
                                     (
-                                        listOf("All", "Trending", "Platform Tests") +
+                                        listOf("All", "Trending") +
                                             LINKTUBE_VIDEO_CATEGORIES +
                                             homeVideoItems.map { it.category }
                                     ).map { it.trim() }.filter { it.isNotBlank() }.distinct()
