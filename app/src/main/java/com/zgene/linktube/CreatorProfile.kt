@@ -1,8 +1,5 @@
 package com.zgene.linktube
 
-import androidx.activity.compose.rememberLauncherForActivityResult
-import androidx.activity.result.contract.ActivityResultContracts
-import android.net.Uri
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.animateContentSize
@@ -1008,29 +1005,6 @@ internal fun LinkTubeCreatorUniverseScreen(
         }
     }
     var bannerAssetsReady by remember(profile.id) { mutableStateOf(false) }
-    val bannerImportScope = rememberCoroutineScope()
-    var bannerImportInProgress by remember(profile.id) { mutableStateOf(false) }
-    var bannerImportMessage by remember(profile.id) { mutableStateOf<String?>(null) }
-    val bannerPackPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocument()
-    ) { uri: Uri? ->
-        if (uri != null) {
-            bannerImportScope.launch {
-                bannerImportInProgress = true
-                bannerImportMessage = null
-                try {
-                    val count = LinkTubeProfileBannerAssetStore.importZip(context, uri)
-                    bannerAssetsReady = true
-                    bannerImportMessage = "$count banners imported successfully. The first five are free; banners 6–50 are Pro."
-                } catch (error: Exception) {
-                    bannerImportMessage = error.message?.take(180)
-                        ?: "Could not import the banner pack."
-                } finally {
-                    bannerImportInProgress = false
-                }
-            }
-        }
-    }
     LaunchedEffect(profile.id) {
         bannerAssetsReady = runCatching {
             LinkTubeProfileBannerAssetStore.ensureGenerated(context)
@@ -1115,24 +1089,6 @@ internal fun LinkTubeCreatorUniverseScreen(
                         }
                     }
                     Text("5 free static banners · 45 animated Pro banners", color = UniverseMuted, fontSize = 11.sp)
-                    OutlinedButton(
-                        onClick = {
-                            bannerPackPicker.launch(arrayOf("application/zip", "application/x-zip-compressed"))
-                        },
-                        enabled = bannerAssetsReady && !bannerImportInProgress,
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(
-                            if (bannerImportInProgress) "IMPORTING BANNER PACK…" else "IMPORT 50-BANNER ZIP",
-                            fontSize = 10.sp,
-                            fontWeight = FontWeight.ExtraBold
-                        )
-                    }
-                    bannerImportMessage?.let { message ->
-                        Text(message, color = UniverseMuted, fontSize = 10.sp, lineHeight = 14.sp)
-                    }
-                    (0 until 50).toList().chunked(5).forEach { bannerRow ->
                         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(7.dp)) {
                             bannerRow.forEach { bannerIndex ->
                                 val locked = bannerIndex >= 5
@@ -1943,7 +1899,7 @@ private fun ProfileBannerArtwork(
                 contentScale = ContentScale.Crop
             )
         } else {
-            ProfileBannerFallbackArtwork(index, phase, Modifier.fillMaxSize())
+            Box(Modifier.fillMaxSize().background(LinkTubeAppTheme.surfaceMuted))
         }
 
         if (index >= 5) {
@@ -2127,269 +2083,6 @@ private fun ProfileBannerAtmosphere(index: Int, phase: Float, modifier: Modifier
     }
 }
 
-/**
- * Artwork-only profile covers. Five scene families × ten restrained colour treatments
- * provide fifty distinct choices without adding a logo, text, badge, or centre icon.
- */
-@Composable
-private fun ProfileBannerFallbackArtwork(
-    index: Int,
-    phase: Float,
-    modifier: Modifier = Modifier.fillMaxSize()
-) {
-    val palettes = listOf(
-        listOf(Color(0xFF081727), Color(0xFF173D57), Color(0xFFE5B47B), Color(0xFF07111C)),
-        listOf(Color(0xFF101B2C), Color(0xFF344B63), Color(0xFFC5D1D8), Color(0xFF09121D)),
-        listOf(Color(0xFF092A3B), Color(0xFF14758A), Color(0xFF8ED1D0), Color(0xFF061923)),
-        listOf(Color(0xFF211A30), Color(0xFF60465C), Color(0xFFE0A875), Color(0xFF130F1D)),
-        listOf(Color(0xFF24201B), Color(0xFF65523D), Color(0xFFD8B88A), Color(0xFF17130F)),
-        listOf(Color(0xFF09252B), Color(0xFF236C65), Color(0xFFB5D1B5), Color(0xFF06191C)),
-        listOf(Color(0xFF191D36), Color(0xFF424B80), Color(0xFFA9B5E0), Color(0xFF101324)),
-        listOf(Color(0xFF2B1724), Color(0xFF783C4B), Color(0xFFF0B58C), Color(0xFF1D1018)),
-        listOf(Color(0xFF18272A), Color(0xFF506B64), Color(0xFFC5C2A1), Color(0xFF10191A)),
-        listOf(Color(0xFF1C2330), Color(0xFF536174), Color(0xFFD2D8DE), Color(0xFF10161F))
-    )
-    val colors = palettes[(index / 5).coerceIn(0, palettes.lastIndex)]
-    val scene = index.mod(5)
-
-    Canvas(modifier) {
-        val w = size.width
-        val h = size.height
-        val drift = (phase - 0.5f) * w * 0.022f
-        val light = 0.12f + (phase * 0.08f)
-
-        drawRect(
-            brush = Brush.verticalGradient(
-                colors = listOf(colors[0], colors[1], colors[3]),
-                startY = 0f,
-                endY = h
-            )
-        )
-
-        when (scene) {
-            0 -> {
-                // Layered glass-city skyline and a calm reflective foreground.
-                drawRect(
-                    color = Color(0xFF06111B).copy(alpha = 0.34f),
-                    topLeft = Offset(0f, h * 0.58f),
-                    size = Size(w, h * 0.42f)
-                )
-                for (i in 0 until 19) {
-                    val x = w * i / 19f + drift * (0.25f + (i % 4) * 0.06f)
-                    val bw = w * (0.022f + (i % 4) * 0.005f)
-                    val bh = h * (0.16f + ((i * 11) % 9) * 0.035f)
-                    val top = h * 0.72f - bh
-                    drawRect(
-                        color = colors[3].copy(alpha = 0.58f),
-                        topLeft = Offset(x, top),
-                        size = Size(bw, bh)
-                    )
-                    for (row in 0..3) {
-                        for (col in 0..2) {
-                            val wx = x + bw * (0.18f + col * 0.27f)
-                            val wy = top + h * (0.025f + row * 0.038f)
-                            drawRect(
-                                color = colors[2].copy(alpha = 0.18f + light * 0.38f),
-                                topLeft = Offset(wx, wy),
-                                size = Size(bw * 0.09f, h * 0.012f)
-                            )
-                        }
-                    }
-                }
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color.Transparent, colors[3].copy(alpha = 0.64f))
-                    ),
-                    topLeft = Offset(0f, h * 0.72f),
-                    size = Size(w, h * 0.28f)
-                )
-                for (line in 0..7) {
-                    val y = h * (0.79f + line * 0.026f)
-                    drawLine(
-                        color = colors[2].copy(alpha = 0.10f + light * 0.12f),
-                        start = Offset(w * 0.05f + drift, y),
-                        end = Offset(w * 0.95f + drift, y),
-                        strokeWidth = h * 0.003f
-                    )
-                }
-            }
-
-            1 -> {
-                // Mountain ridges with a quiet lake reflection.
-                val distant = Path().apply {
-                    moveTo(0f, h * 0.70f)
-                    lineTo(w * 0.14f, h * 0.40f)
-                    lineTo(w * 0.27f, h * 0.60f)
-                    lineTo(w * 0.43f, h * 0.29f)
-                    lineTo(w * 0.58f, h * 0.61f)
-                    lineTo(w * 0.76f, h * 0.36f)
-                    lineTo(w, h * 0.66f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(distant, colors[3].copy(alpha = 0.76f))
-                val near = Path().apply {
-                    moveTo(0f, h * 0.73f)
-                    lineTo(w * 0.18f, h * 0.56f)
-                    lineTo(w * 0.34f, h * 0.73f)
-                    lineTo(w * 0.53f, h * 0.50f)
-                    lineTo(w * 0.70f, h * 0.72f)
-                    lineTo(w * 0.88f, h * 0.54f)
-                    lineTo(w, h * 0.68f)
-                    lineTo(w, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                drawPath(near, colors[1].copy(alpha = 0.88f))
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        listOf(colors[1].copy(alpha = 0.72f), colors[3].copy(alpha = 0.94f))
-                    ),
-                    topLeft = Offset(0f, h * 0.73f),
-                    size = Size(w, h * 0.27f)
-                )
-                for (line in 0..8) {
-                    val y = h * (0.77f + line * 0.026f)
-                    drawLine(
-                        color = colors[2].copy(alpha = 0.12f),
-                        start = Offset(w * 0.12f + drift * 0.3f, y),
-                        end = Offset(w * 0.90f + drift * 0.3f, y + h * 0.003f),
-                        strokeWidth = h * 0.0035f
-                    )
-                }
-            }
-
-            2 -> {
-                // Open coast, distant horizon and layered water.
-                drawCircle(
-                    color = colors[2].copy(alpha = 0.22f + light * 0.18f),
-                    radius = h * 0.12f,
-                    center = Offset(w * 0.78f - drift * 0.15f, h * 0.30f)
-                )
-                drawCircle(
-                    color = colors[2].copy(alpha = 0.82f),
-                    radius = h * 0.052f,
-                    center = Offset(w * 0.78f - drift * 0.15f, h * 0.30f)
-                )
-                drawRect(
-                    color = colors[3].copy(alpha = 0.68f),
-                    topLeft = Offset(0f, h * 0.56f),
-                    size = Size(w, h * 0.44f)
-                )
-                for (line in 0..11) {
-                    val y = h * (0.60f + line * 0.032f)
-                    val inset = (line % 3) * w * 0.025f
-                    drawLine(
-                        color = colors[2].copy(alpha = 0.11f + (line % 4) * 0.025f),
-                        start = Offset(inset + drift * (line % 2), y),
-                        end = Offset(w - inset + drift * (line % 2), y),
-                        strokeWidth = h * (0.0025f + (line % 2) * 0.001f)
-                    )
-                }
-                val shoreline = Path().apply {
-                    moveTo(0f, h * 0.63f)
-                    quadraticTo(w * 0.25f, h * 0.58f, w * 0.48f, h * 0.64f)
-                    quadraticTo(w * 0.76f, h * 0.71f, w, h * 0.60f)
-                    lineTo(w, h * 0.70f)
-                    quadraticTo(w * 0.72f, h * 0.78f, w * 0.46f, h * 0.70f)
-                    quadraticTo(w * 0.22f, h * 0.64f, 0f, h * 0.72f)
-                    close()
-                }
-                drawPath(shoreline, colors[1].copy(alpha = 0.60f))
-            }
-
-            3 -> {
-                // Refined creative-studio architecture with warm indirect lighting.
-                for (i in 0..27) {
-                    val x = w * i / 27f + drift * 0.18f
-                    drawLine(
-                        color = colors[2].copy(alpha = if (i % 4 == 0) 0.16f else 0.055f),
-                        start = Offset(x, h * 0.06f),
-                        end = Offset(x, h * 0.76f),
-                        strokeWidth = if (i % 4 == 0) h * 0.008f else h * 0.002f
-                    )
-                }
-                val lightBeam = Path().apply {
-                    moveTo(w * 0.23f, 0f)
-                    lineTo(w * 0.70f, 0f)
-                    lineTo(w * 0.59f, h * 0.82f)
-                    lineTo(w * 0.38f, h * 0.82f)
-                    close()
-                }
-                drawPath(lightBeam, colors[2].copy(alpha = 0.045f + light * 0.12f))
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        listOf(Color.Transparent, colors[3].copy(alpha = 0.82f))
-                    ),
-                    topLeft = Offset(0f, h * 0.78f),
-                    size = Size(w, h * 0.22f)
-                )
-                for (line in 0..5) {
-                    val y = h * (0.84f + line * 0.027f)
-                    drawLine(
-                        color = colors[2].copy(alpha = 0.10f),
-                        start = Offset(w * 0.08f, y),
-                        end = Offset(w * 0.92f, y),
-                        strokeWidth = h * 0.0025f
-                    )
-                }
-            }
-
-            else -> {
-                // Architectural glass planes and fine structural detailing.
-                val leftPlane = Path().apply {
-                    moveTo(0f, 0f)
-                    lineTo(w * 0.40f, 0f)
-                    lineTo(w * 0.28f, h)
-                    lineTo(0f, h)
-                    close()
-                }
-                val rightPlane = Path().apply {
-                    moveTo(w * 0.61f, 0f)
-                    lineTo(w, 0f)
-                    lineTo(w, h)
-                    lineTo(w * 0.75f, h)
-                    close()
-                }
-                drawPath(leftPlane, colors[2].copy(alpha = 0.07f + light * 0.15f))
-                drawPath(rightPlane, colors[3].copy(alpha = 0.26f))
-                for (i in 0..9) {
-                    val x = w * (0.10f + i * 0.085f) + drift * 0.25f
-                    drawLine(
-                        color = Color.White.copy(alpha = 0.055f + (i % 3) * 0.018f),
-                        start = Offset(x, 0f),
-                        end = Offset(x - w * 0.09f, h),
-                        strokeWidth = h * 0.002f
-                    )
-                }
-                drawLine(
-                    color = colors[2].copy(alpha = 0.30f),
-                    start = Offset(0f, h * 0.76f),
-                    end = Offset(w, h * 0.64f),
-                    strokeWidth = h * 0.004f
-                )
-                drawLine(
-                    color = Color.White.copy(alpha = 0.12f),
-                    start = Offset(0f, h * 0.81f),
-                    end = Offset(w, h * 0.69f),
-                    strokeWidth = h * 0.0018f
-                )
-            }
-        }
-
-        // A soft edge vignette keeps the cover artwork composed without a centre overlay.
-        drawRect(
-            brush = Brush.horizontalGradient(
-                listOf(
-                    Color.Black.copy(alpha = 0.13f),
-                    Color.Transparent,
-                    Color.Black.copy(alpha = 0.13f)
-                )
-            )
-        )
-    }
-}
 
 @Composable
 private fun ProfileLightSectionHeading(title: String) {
