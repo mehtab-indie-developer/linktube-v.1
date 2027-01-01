@@ -81,7 +81,8 @@ private data class LinkTubeAnalyticsContent(
     val createdAt: String,
     val views: Long,
     val likes: Long,
-    val downloads: Long
+    val downloads: Long,
+    val dailyViews: List<LinkTubeAnalyticsDay>
 )
 private data class LinkTubeAnalyticsSummary(
     val allTimeViews: Long,
@@ -107,6 +108,15 @@ private fun JsonObject.analyticsLong(key: String): Long =
 private fun JsonObject.analyticsArray(key: String): JsonArray =
     this[key] as? JsonArray ?: JsonArray(emptyList())
 
+private fun JsonObject.analyticsDays(): List<LinkTubeAnalyticsDay> =
+    analyticsArray("daily_views").mapNotNull { item ->
+        val row = item as? JsonObject ?: return@mapNotNull null
+        LinkTubeAnalyticsDay(
+            date = row.analyticsString("date"),
+            views = row.analyticsLong("views")
+        )
+    }
+
 private fun JsonObject.toLinkTubeAnalyticsContent() = LinkTubeAnalyticsContent(
     id = analyticsString("id"),
     title = analyticsString("title").ifBlank { "Untitled content" },
@@ -115,18 +125,13 @@ private fun JsonObject.toLinkTubeAnalyticsContent() = LinkTubeAnalyticsContent(
     createdAt = analyticsString("created_at"),
     views = analyticsLong("views"),
     likes = analyticsLong("likes"),
-    downloads = analyticsLong("downloads")
+    downloads = analyticsLong("downloads"),
+    dailyViews = analyticsDays()
 )
 
 private fun JsonObject.toLinkTubeAnalytics(): LinkTubeAnalyticsData {
     val summaryJson = this["summary"] as? JsonObject ?: JsonObject(emptyMap())
-    val daily = analyticsArray("daily_views").mapNotNull { item ->
-        val row = item as? JsonObject ?: return@mapNotNull null
-        LinkTubeAnalyticsDay(
-            date = row.analyticsString("date"),
-            views = row.analyticsLong("views")
-        )
-    }
+    val daily = analyticsDays()
     val contentRows = analyticsArray("content").mapNotNull { it as? JsonObject }
         .map { it.toLinkTubeAnalyticsContent() }
     return LinkTubeAnalyticsData(
@@ -279,9 +284,9 @@ internal fun LinkTubeVideoAnalyticsDashboard(
                         )
                         AnalyticsMetricCard(
                             Modifier.weight(1f),
-                            "Watchers",
+                            "All-time views",
                             analyticsCount(analytics.summary.allTimeViews),
-                            "All-time tracked",
+                            "Tracked unique viewers",
                             Icons.Filled.BarChart,
                             Color(0xFF6952C8)
                         )
@@ -337,6 +342,18 @@ internal fun LinkTubeVideoAnalyticsDashboard(
                 } else {
                     val item = selectedContent
                     if (item != null) {
+                        Row(
+                            Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
+                            horizontalArrangement = Arrangement.spacedBy(7.dp)
+                        ) {
+                            listOf(7, 28, 90).forEach { days ->
+                                FilterChip(
+                                    selected = selectedDays == days,
+                                    onClick = { selectedDays = days },
+                                    label = { Text("Last $days days", fontSize = 10.sp) }
+                                )
+                            }
+                        }
                         Card(
                             Modifier.fillMaxWidth(),
                             shape = RoundedCornerShape(18.dp),
@@ -373,6 +390,15 @@ internal fun LinkTubeVideoAnalyticsDashboard(
                             "What these views mean",
                             "Each view is counted once per signed-in LinkTube viewer for this published item. Reopening the same content does not add another view."
                         )
+                        AnalyticsMetricCard(
+                            Modifier.fillMaxWidth(),
+                            "Views in selected period",
+                            analyticsCount(item.dailyViews.takeLast(selectedDays).sumOf { it.views }),
+                            "First-time tracked views",
+                            Icons.Filled.ShowChart,
+                            Color(0xFF2867D8)
+                        )
+                        AnalyticsChartCard(item.dailyViews.takeLast(selectedDays), "This video over time")
                         AnalyticsNotTrackedSection()
                     }
                 }
@@ -416,7 +442,10 @@ private fun AnalyticsMetricCard(
 }
 
 @Composable
-private fun AnalyticsChartCard(days: List<LinkTubeAnalyticsDay>) {
+private fun AnalyticsChartCard(
+    days: List<LinkTubeAnalyticsDay>,
+    chartTitle: String = "Views over time"
+) {
     Card(
         Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(17.dp),
@@ -426,7 +455,7 @@ private fun AnalyticsChartCard(days: List<LinkTubeAnalyticsDay>) {
         Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                    Text("Views over time", color = AnalyticsInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+                    Text(chartTitle, color = AnalyticsInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
                     Text("Daily first-time tracked views", color = AnalyticsMuted, fontSize = 9.sp)
                 }
                 Icon(Icons.Filled.BarChart, null, tint = AnalyticsBlue, modifier = Modifier.size(22.dp))
