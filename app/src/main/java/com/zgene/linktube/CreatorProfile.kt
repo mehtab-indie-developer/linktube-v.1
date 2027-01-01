@@ -1038,7 +1038,6 @@ internal fun LinkTubeCreatorUniverseScreen(
             shopPreviewError = null
             try {
                 shopProductPreviews = LinkTubeShopCatalogStore.fetchPreviews(
-                    shopClient,
                     visibleProducts.map { it.affiliateUrl }
                 )
             } catch (error: Exception) {
@@ -2411,7 +2410,7 @@ internal fun LinkTubeShopEditorScreen(
                             error = null
                             scope.launch {
                                 try {
-                                    preview = LinkTubeShopCatalogStore.preview(client, normalized)
+                                    preview = LinkTubeShopCatalogStore.preview(normalized)
                                 } catch (e: Exception) {
                                     error = e.message?.take(240)
                                         ?: "The marketplace API could not verify this affiliate link."
