@@ -824,121 +824,131 @@ private fun DynamicAdRateInfo(summary: JsonObject?) {
 
 @Composable
 private fun AdMarketAdminPage(data: JsonObject?) {
-    Text("Ad Market Intelligence", color = MonetizationInk, fontSize = 20.sp, fontWeight = FontWeight.Bold)
-    Text("Internal network reporting · format and country analysis", color = MonetizationMuted, fontSize = 10.sp)
+    StudioPageHeading("Ad Market Intelligence", "Internal AdMob network reporting and format performance.")
     if (data == null) {
-        EmptyCard("Administrator access required", "This internal market board is visible only to accounts with the trusted LinkTube admin role.")
+        StudioEmptyState("Administrator access required", "This market board is restricted to trusted LinkTube administrators.")
         return
     }
 
     val sync = data.obj("last_sync")
     val status = sync?.str("status").orEmpty()
     val accountCurrency = data.str("account_currency").ifBlank { sync?.str("account_currency").orEmpty() }
-    Card(
-        Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(18.dp),
-        colors = CardDefaults.cardColors(containerColor = Color(0xFF122B4D))
-    ) {
-        Column(Modifier.fillMaxWidth().padding(15.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
+
+    StudioSurfaceCard {
+        Column(Modifier.fillMaxWidth().padding(14.dp), verticalArrangement = Arrangement.spacedBy(7.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Icon(Icons.Filled.ShowChart, null, tint = Color(0xFF9FD8FF), modifier = Modifier.size(22.dp))
-                Spacer(Modifier.width(8.dp))
-                Text("DAILY ADMOB NETWORK FEED", color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Bold)
+                Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text("ADMOB NETWORK FEED", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                    Text(
+                        if (accountCurrency.isBlank()) "Account currency pending" else "Source currency · " + monetizationCurrencyLabel(accountCurrency),
+                        color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold
+                    )
+                }
+                Surface(
+                    color = if (status == "success") Color(0xFFE8F7F0) else Color(0xFFFFF4E2),
+                    shape = RoundedCornerShape(5.dp)
+                ) {
+                    Text(
+                        if (status.isBlank()) "WAITING" else status.replace('_', ' ').uppercase(Locale.US),
+                        color = if (status == "success") MonetizationGreen else Color(0xFF94620C),
+                        fontSize = 8.sp, fontWeight = FontWeight.Bold,
+                        modifier = Modifier.padding(horizontal = 8.dp, vertical = 5.dp)
+                    )
+                }
             }
-            Text(
-                if (accountCurrency.isBlank()) "Account currency awaiting first report" else "Source currency · " + monetizationCurrencyLabel(accountCurrency),
-                color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Bold
-            )
-            Text(
-                "Last sync: " + (sync?.str("finished_at")?.replace("T", " ")?.take(16) ?: "No successful report yet"),
-                color = Color(0xFFC6D8F2), fontSize = 9.sp
-            )
-            Text(
-                "Status: " + if (status.isBlank()) "Waiting for first run" else status.replace('_', ' '),
-                color = if (status == "success") Color(0xFF8BE0BA) else Color(0xFFFFD18B),
-                fontSize = 10.sp, fontWeight = FontWeight.Bold
+            HorizontalDivider(color = MonetizationLine)
+            SimpleRow(
+                "Last successful sync",
+                sync?.str("finished_at")?.replace("T", " ")?.take(16) ?: "No successful report yet",
+                sync?.str("report_end_date") ?: "—"
             )
             sync?.str("error_message")?.takeIf { it.isNotBlank() }?.let {
-                Text(it, color = Color(0xFFFFD18B), fontSize = 9.sp, lineHeight = 13.sp)
+                Text(it, color = Color(0xFF94620C), fontSize = 9.sp, lineHeight = 14.sp)
             }
         }
     }
 
     val formats = data.array("formats").mapNotNull { it as? JsonObject }
-    Text("Advertising formats", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    StudioSectionHeading("Advertising formats", "Network eCPM and revenue, independently calculated by format.")
     if (formats.isEmpty()) {
-        EmptyCard("Waiting for AdMob report data", "The daily sync is scheduled. Add the AdMob OAuth credentials to Supabase Vault to start importing actual network reports.")
-    } else formats.forEach { row ->
-        val format = row.str("ad_format")
-        val currency = row.str("currency_code").ifBlank { accountCurrency.ifBlank { "USD" } }
-        Card(
-            Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(15.dp),
-            colors = CardDefaults.cardColors(containerColor = MonetizationSurface),
-            border = BorderStroke(1.dp, MonetizationLine)
-        ) {
-            Column(Modifier.fillMaxWidth().padding(13.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    AdFormatIcon(format, 42)
-                    Spacer(Modifier.width(10.dp))
-                    Column(Modifier.weight(1f)) {
-                        Text(adFormatStyle(format).title, color = MonetizationInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
-                        Text(monetizationCurrencyLabel(currency), color = MonetizationMuted, fontSize = 9.sp)
+        StudioEmptyState("Waiting for AdMob report data", "The daily sync is scheduled. Configure the production AdMob App ID and OAuth credentials in Supabase Vault to begin importing reports.")
+    } else {
+        StudioSurfaceCard {
+            Column(Modifier.fillMaxWidth()) {
+                formats.forEachIndexed { index, row ->
+                    val format = row.str("ad_format")
+                    val currency = row.str("currency_code").ifBlank { accountCurrency.ifBlank { "USD" } }
+                    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 11.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            AdFormatIcon(format, 34)
+                            Spacer(Modifier.width(10.dp))
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text(adFormatStyle(format).title, color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.SemiBold)
+                                Text(monetizationCurrencyLabel(currency), color = MonetizationMuted, fontSize = 8.sp)
+                            }
+                            Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("7-DAY eCPM", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text(row.decimal("ecpm_7d")?.let { monetizationMoney(it, currency) } ?: "—",
+                                    color = MonetizationInk, fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                            }
+                        }
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("7-DAY REVENUE", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text(monetizationMoney(row.decimal("earnings_7d") ?: 0.0, currency), color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("IMPRESSIONS", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text(monetizationCount(row.long("impressions_7d")), color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                                Text("30-DAY eCPM", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
+                                Text(row.decimal("ecpm_30d")?.let { monetizationMoney(it, currency) } ?: "—", color = MonetizationInk, fontSize = 10.sp, fontWeight = FontWeight.SemiBold)
+                            }
+                        }
+                        Text("Latest report date · " + row.str("latest_report_date").ifBlank { "—" }, color = MonetizationMuted, fontSize = 8.sp)
                     }
-                    Column(horizontalAlignment = Alignment.End) {
-                        Text("7-DAY eCPM", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        Text(row.decimal("ecpm_7d")?.let { monetizationMoney(it, currency) } ?: "—",
-                            color = MonetizationBlue, fontSize = 14.sp, fontWeight = FontWeight.ExtraBold)
-                    }
+                    if (index < formats.lastIndex) HorizontalDivider(color = MonetizationLine)
                 }
-                HorizontalDivider(color = MonetizationLine)
-                Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    Column(Modifier.weight(1f)) {
-                        Text("7-DAY REVENUE", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        Text(monetizationMoney(row.decimal("earnings_7d") ?: 0.0, currency), color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("IMPRESSIONS", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        Text(monetizationCount(row.long("impressions_7d")), color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("30-DAY eCPM", color = MonetizationMuted, fontSize = 8.sp, fontWeight = FontWeight.Bold)
-                        Text(row.decimal("ecpm_30d")?.let { monetizationMoney(it, currency) } ?: "—", color = MonetizationInk, fontSize = 11.sp, fontWeight = FontWeight.Bold)
-                    }
-                }
-                Text("Latest report date: " + row.str("latest_report_date").ifBlank { "—" }, color = MonetizationMuted, fontSize = 8.sp)
             }
         }
     }
 
     val countries = data.array("countries").mapNotNull { it as? JsonObject }
-    Text("Country performance · 7 days", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    StudioSectionHeading("Country performance", "Seven-day figures by country and ad format.")
     if (countries.isEmpty()) {
-        Text("Country breakdown will appear with the first AdMob report.", color = MonetizationMuted, fontSize = 9.sp)
-    } else countries.take(30).forEach { row ->
-        val currency = row.str("currency_code").ifBlank { accountCurrency.ifBlank { "USD" } }
-        SimpleRow(
-            row.str("country_code") + " · " + adFormatStyle(row.str("ad_format")).title,
-            monetizationCount(row.long("impressions_7d")) + " impressions · " + monetizationMoney(row.decimal("earnings_7d") ?: 0.0, currency),
-            row.decimal("ecpm_7d")?.let { monetizationMoney(it, currency) } ?: "—"
-        )
+        StudioEmptyState("Country data pending", "Country-level performance appears after the first successful AdMob report.")
+    } else {
+        StudioSurfaceCard {
+            Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 7.dp)) {
+                countries.take(30).forEachIndexed { index, row ->
+                    val currency = row.str("currency_code").ifBlank { accountCurrency.ifBlank { "USD" } }
+                    SimpleRow(
+                        row.str("country_code") + " · " + adFormatStyle(row.str("ad_format")).title,
+                        monetizationCount(row.long("impressions_7d")) + " impressions · " + monetizationMoney(row.decimal("earnings_7d") ?: 0.0, currency),
+                        row.decimal("ecpm_7d")?.let { monetizationMoney(it, currency) } ?: "—"
+                    )
+                    if (index < countries.take(30).lastIndex) HorizontalDivider(color = MonetizationLine)
+                }
+            }
+        }
     }
 
-    Text("Currency conversion and fees", color = MonetizationInk, fontSize = 14.sp, fontWeight = FontWeight.Bold)
+    StudioSectionHeading("Currency conversion and fees", "Recorded independently from the creator revenue split.")
     val feeRules = data.array("conversion_rules").mapNotNull { it as? JsonObject }
     if (feeRules.isEmpty()) {
-        Notice(
-            "No conversion fee has been assumed",
-            "AdMob earnings stay in the account's reporting currency. When creator payouts use another currency, record the payout provider's actual exchange rate, conversion fee and fee currency. Do not apply a made-up fixed percentage.",
-            Tone.Info
-        )
+        StudioEmptyState("No conversion fee configured", "AdMob revenue remains in the account reporting currency. Record actual payout provider exchange rates and charges; do not apply an assumed fee.")
     } else feeRules.forEach { rule ->
         val fee = rule.decimal("conversion_fee_bps")
-        SimpleRow(
-            rule.str("source_currency") + " → " + rule.str("payout_currency"),
-            (rule.str("provider_name").ifBlank { "Payout provider" }) + " · fee bearer: " + rule.str("fee_bearer"),
-            fee?.let { String.format(Locale.US, "%.2f%%", it / 100.0) } ?: "Provider actual fee"
-        )
+        StudioSurfaceCard {
+            Column(Modifier.fillMaxWidth().padding(12.dp)) {
+                SimpleRow(
+                    rule.str("source_currency") + " → " + rule.str("payout_currency"),
+                    (rule.str("provider_name").ifBlank { "Payout provider" }) + " · fee bearer: " + rule.str("fee_bearer"),
+                    fee?.let { String.format(Locale.US, "%.2f%%", it / 100.0) } ?: "Provider actual fee"
+                )
+            }
+        }
     }
 }
 
