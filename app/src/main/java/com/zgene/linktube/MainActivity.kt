@@ -395,7 +395,7 @@ private fun DemoShort.toSavedContent() = LinkTubeSavedContent(
     contentId = contentId
 )
 
-internal fun DemoVideo.toDemoShort() = DemoShort(
+private fun DemoVideo.toDemoShort() = DemoShort(
     id = 300_000 + id,
     creator = creator,
     title = title,
@@ -3485,7 +3485,7 @@ private fun ShortsStrip(shorts: List<DemoShort>, onSeeAll: () -> Unit, onShortCl
 }
 
 @Composable
-internal fun ShortsCard(
+private fun ShortsCard(
     short: DemoShort,
     modifier: Modifier = Modifier,
     onRemoveClick: (() -> Unit)? = null,
